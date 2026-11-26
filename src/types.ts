@@ -1,0 +1,102 @@
+export interface QuoteLine {
+  designation: string;
+  qty: number;
+  unit: string;
+  unitPrice: number;
+}
+
+export interface QuotePhoto {
+  name: string;
+  dataUrl: string;
+}
+
+export type QuoteTemplate =
+  | 'classique'
+  | 'moderne'
+  | 'artisanal'
+  | 'industriel'
+  | 'compact'
+  | 'premium';
+
+export interface ArtisanProfile {
+  companyName: string;
+  initials: string;
+  siret: string;
+  address: string;
+  phone: string;
+  email: string;
+  defaultVat: number;
+  hourlyRate: number;
+  travelFee: number;
+  defaultDeposit: number;
+  signatureDataUrl: string;
+  theme: 'dark' | 'light';
+}
+
+export interface DefaultService {
+  id: number;
+  designation: string;
+  unit: string;
+  unitPrice: number;
+}
+
+export interface Client {
+  id: number;
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+}
+
+export type QuoteStatus = 'Brouillon' | 'Envoyé' | 'Accepté';
+
+export type InvoiceStatus = 'Brouillon' | 'Envoyée' | 'Payée' | 'En retard';
+
+export interface Quote {
+  id: number;
+  number: string;
+  title: string;
+  clientId: number | null;
+  status: QuoteStatus;
+  vatRate: number;
+  validUntil: string;
+  createdAt: string;
+  totalHT: number;
+  totalTTC: number;
+  depositPercent: number;
+  includePhotosInPdf: boolean;
+  lines: QuoteLine[];
+  photos: QuotePhoto[];
+  clientSignature: string;
+  clientSignedAt: string;
+  quoteTemplate: QuoteTemplate;
+}
+
+export interface Invoice {
+  id: number;
+  number: string;
+  title: string;
+  clientId: number | null;
+  status: InvoiceStatus;
+  vatRate: number;
+  validUntil: string;
+  createdAt: string;
+  totalHT: number;
+  totalTTC: number;
+  depositPercent: number;
+  includePhotosInPdf: boolean;
+  lines: QuoteLine[];
+  photos: QuotePhoto[];
+  clientSignature: string;
+  clientSignedAt: string;
+  quoteTemplate: QuoteTemplate;
+  sourceQuoteId?: number | null;
+}
+
+export interface BootstrapPayload {
+  profile: ArtisanProfile;
+  defaultServices: DefaultService[];
+  clients: Client[];
+  quotes: Quote[];
+  invoices: Invoice[];
+}

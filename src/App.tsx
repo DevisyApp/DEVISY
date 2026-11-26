@@ -1,0 +1,1294 @@
+import { useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  CheckSquare,
+  ChevronDown,
+  Download,
+  FileSearch,
+  FileText,
+  HelpCircle,
+  Home,
+  Info,
+  Loader2,
+  Mail,
+  MapPin,
+  Mic,
+  Pencil,
+  Phone,
+  Plus,
+  Search,
+  Send,
+  Square,
+  User as UserIcon,
+  Users,
+  X,
+} from 'lucide-react';
+import { auth } from './lib/firebase.ts';
+import { api } from './lib/api.ts';
+import {
+  formatDateFr,
+  formatMoney,
+  getClientInitials,
+  getInvoiceStatusStyle,
+  getStatusStyle,
+  parseQuoteNumberSeq,
+} from './lib/format.ts';
+import { exportQuoteToPdf } from './lib/pdf.ts';
+import { AuthGate } from './components/AuthGate.tsx';
+import { SplashScreen } from './components/SplashScreen.tsx';
+import { OnboardingWelcome } from './components/OnboardingWelcome.tsx';
+import { VoiceGeneratorModal } from './components/VoiceGeneratorModal.tsx';
+import { QuoteEditorModal } from './components/QuoteEditorModal.tsx';
+import { QuotePreviewView } from './components/QuotePreviewView.tsx';
+import { InvoicePreviewView } from './components/InvoicePreviewView.tsx';
+import { ProfileView } from './components/ProfileView.tsx';
+import { ClientFormModal } from './components/ClientFormModal.tsx';
+import { TutorialModal } from './components/TutorialModal.tsx';
+import type {
+  ArtisanProfile,
+  Client,
+  DefaultService,
+  Invoice,
+  InvoiceStatus,
+  Quote,
+  QuoteStatus,
+} from './types.ts';
+
+type TabId = 'home' | 'quotes' | 'clients' | 'profile';
+type HomeFilter = 'Tous' | 'Brouillons' | 'Envoyés' | 'Acceptés';
+
+interface ToastItem {
+  id: number;
+  message: string;
+  type: 'success' | 'error' | 'info';
+}
+
+function StatusBadge({ status }: { status: QuoteStatus }) {
+  const style = getStatusStyle(status);
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${style.pill}`}
+    >
+      <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
+      {status}
+    </span>
+  );
+}
+
+export default function App() {
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [showSplash, setShowSplash] = useState(true);
+  const [onboardingCompleted, setOnboardingCompleted] = useState<boolean>(() => {
+    return localStorage.getItem('devisy_onboarding_completed') === 'true';
+  });
+
+  const [profile, setProfile] = useState<ArtisanProfile>({
+    companyName: 'Zagaroli Plomberie',
+    initials: 'ZP',
+    siret: '842 519 304 00028',
+    address: '14 Rue des Artisans, 69003 Lyon',
+    phone: '06 12 45 78 90',
+    email: 'contact@zagaroli-plomberie.fr',
+    defaultVat: 10,
+    hourlyRate: 65,
+    travelFee: 50,
+    defaultDeposit: 30,
+    signatureDataUrl: '',
+    theme: 'dark',
+  });
+  const [defaultServices, setDefaultServices] = useState<DefaultService[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [quoteSubTab, setQuoteSubTab] = useState<'quotes' | 'invoices'>('quotes');
+
+  const [activeTab, setActiveTab] = useState<TabId>('home');
+  const [homeSearch, setHomeSearch] = useState('');
+  const [homeFilter, setHomeFilter] = useState<HomeFilter>('Tous');
+
+  const [quotesSearch, setQuotesSearch] = useState('');
+  const [quotesStatusFilter, setQuotesStatusFilter] = useState<'all' | QuoteStatus>('all');
+  const [quotesClientFilter, setQuotesClientFilter] = useState<string>('all');
+
+  const [invoicesSearch, setInvoicesSearch] = useState('');
+  const [invoicesStatusFilter, setInvoicesStatusFilter] = useState<'all' | InvoiceStatus>('all');
+  const [invoicesClientFilter, setInvoicesClientFilter] = useState<string>('all');
+  const [previewInvoiceState, setPreviewInvoiceState] = useState<{ invoiceId: number } | null>(null);
+
+  // Mode sélection multiple de devis pour envoi / export groupé
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedQuoteIds, setSelectedQuoteIds] = useState<number[]>([]);
+  const [batchBusy, setBatchBusy] = useState(false);
+
+  const [clientsSearch, setClientsSearch] = useState('');
+
+  // Modales
+  const [showVoiceModal, setShowVoiceModal] = useState(false);
+  const [showTutorialModal, setShowTutorialModal] = useState(false);
+  const [previewQuoteState, setPreviewQuoteState] = useState<{
+    quoteId: number;
+    justGeneratedByAI?: boolean;
+  } | null>(null);
+  const [editorState, setEditorState] = useState<{
+    mode: 'create' | 'edit';
+    quote: Quote | null;
+    prefillClientId?: number | null;
+    justGeneratedByAI?: boolean;
+  } | null>(null);
+  const [clientModalState, setClientModalState] = useState<{
+    open: boolean;
+    client: Client | null;
+  }>({ open: false, client: null });
+
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
+    const id = Date.now() + Math.floor(Math.random() * 1000);
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3000);
+  };
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setAuthUser(user);
+      setAuthLoading(false);
+    });
+    return () => unsub();
+  }, []);
+
+  const loadBootstrap = async () => {
+    setDataLoading(true);
+    setLoadError('');
+    try {
+      const data = await api.bootstrap();
+      setProfile(data.profile);
+      setDefaultServices(data.defaultServices);
+      setClients(data.clients);
+      setQuotes(data.quotes);
+      setInvoices(data.invoices || []);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Erreur lors du chargement de vos données.');
+    } finally {
+      setDataLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (authUser) {
+      loadBootstrap();
+    } else {
+      setClients([]);
+      setQuotes([]);
+      setInvoices([]);
+      setDefaultServices([]);
+      setSelectedQuoteIds([]);
+      setSelectMode(false);
+      setPreviewQuoteState(null);
+      setPreviewInvoiceState(null);
+    }
+  }, [authUser]);
+
+  const isLight = false;
+
+  useEffect(() => {
+    document.documentElement.classList.remove('light');
+    document.documentElement.classList.add('dark');
+    document.body.style.backgroundColor = '#060A14';
+    document.body.style.color = '#F8FAFC';
+  }, []);
+
+  const clientMap = useMemo(() => {
+    const map = new Map<number, Client>();
+    clients.forEach((c) => map.set(c.id, c));
+    return map;
+  }, [clients]);
+
+  const previewQuote = useMemo(() => {
+    if (!previewQuoteState) return null;
+    return quotes.find((q) => q.id === previewQuoteState.quoteId) || null;
+  }, [previewQuoteState, quotes]);
+
+  const previewInvoice = useMemo(() => {
+    if (!previewInvoiceState) return null;
+    return invoices.find((i) => i.id === previewInvoiceState.invoiceId) || null;
+  }, [previewInvoiceState, invoices]);
+
+  const openQuotePreview = (quoteId: number, justGeneratedByAI = false) => {
+    setPreviewQuoteState({ quoteId, justGeneratedByAI });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const openInvoicePreview = (invoiceId: number) => {
+    setPreviewInvoiceState({ invoiceId });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const filteredAllInvoices = useMemo(() => {
+    const qLower = invoicesSearch.trim().toLowerCase();
+    return [...invoices]
+      .filter((inv) => {
+        if (invoicesStatusFilter !== 'all' && inv.status !== invoicesStatusFilter) return false;
+        if (invoicesClientFilter !== 'all' && String(inv.clientId || '') !== invoicesClientFilter) {
+          return false;
+        }
+        if (!qLower) return true;
+        const cl = inv.clientId ? clientMap.get(inv.clientId) : null;
+        return (
+          (inv.title || '').toLowerCase().includes(qLower) ||
+          (inv.number || '').toLowerCase().includes(qLower) ||
+          (cl?.name || '').toLowerCase().includes(qLower)
+        );
+      })
+      .sort((a, b) => parseQuoteNumberSeq(b.number) - parseQuoteNumberSeq(a.number));
+  }, [invoices, invoicesSearch, invoicesStatusFilter, invoicesClientFilter, clientMap]);
+
+  const stats = useMemo(() => {
+    let pendingTotal = 0;
+    let acceptedTotal = 0;
+    quotes.forEach((q) => {
+      if (q.status === 'Brouillon' || q.status === 'Envoyé') {
+        pendingTotal += Number(q.totalTTC) || 0;
+      } else if (q.status === 'Accepté') {
+        acceptedTotal += Number(q.totalTTC) || 0;
+      }
+    });
+    return { pendingTotal, acceptedTotal };
+  }, [quotes]);
+
+  const filteredHomeQuotes = useMemo(() => {
+    const mapFilter: Record<HomeFilter, QuoteStatus | null> = {
+      Tous: null,
+      Brouillons: 'Brouillon',
+      Envoyés: 'Envoyé',
+      Acceptés: 'Accepté',
+    };
+    const target = mapFilter[homeFilter];
+    const qLower = homeSearch.trim().toLowerCase();
+
+    return [...quotes]
+      .filter((q) => {
+        if (target && q.status !== target) return false;
+        if (!qLower) return true;
+        const cl = q.clientId ? clientMap.get(q.clientId) : null;
+        return (
+          (cl?.name || '').toLowerCase().includes(qLower) ||
+          (q.title || '').toLowerCase().includes(qLower) ||
+          (q.number || '').toLowerCase().includes(qLower)
+        );
+      })
+      .sort((a, b) => {
+        const diff = (b.createdAt || '').localeCompare(a.createdAt || '');
+        if (diff !== 0) return diff;
+        return parseQuoteNumberSeq(b.number) - parseQuoteNumberSeq(a.number);
+      });
+  }, [quotes, homeFilter, homeSearch, clientMap]);
+
+  const filteredAllQuotes = useMemo(() => {
+    const qLower = quotesSearch.trim().toLowerCase();
+    return [...quotes]
+      .filter((q) => {
+        if (quotesStatusFilter !== 'all' && q.status !== quotesStatusFilter) return false;
+        if (quotesClientFilter !== 'all' && String(q.clientId || '') !== quotesClientFilter) {
+          return false;
+        }
+        if (!qLower) return true;
+        const cl = q.clientId ? clientMap.get(q.clientId) : null;
+        return (
+          (q.title || '').toLowerCase().includes(qLower) ||
+          (q.number || '').toLowerCase().includes(qLower) ||
+          (cl?.name || '').toLowerCase().includes(qLower)
+        );
+      })
+      .sort((a, b) => parseQuoteNumberSeq(b.number) - parseQuoteNumberSeq(a.number));
+  }, [quotes, quotesSearch, quotesStatusFilter, quotesClientFilter, clientMap]);
+
+  const filteredClients = useMemo(() => {
+    const qLower = clientsSearch.trim().toLowerCase();
+    return clients.filter((c) => {
+      if (!qLower) return true;
+      return (
+        c.name.toLowerCase().includes(qLower) ||
+        c.phone.toLowerCase().includes(qLower) ||
+        c.email.toLowerCase().includes(qLower) ||
+        c.address.toLowerCase().includes(qLower)
+      );
+    });
+  }, [clients, clientsSearch]);
+
+  const selectedQuotesTotalTTC = useMemo(() => {
+    return quotes
+      .filter((q) => selectedQuoteIds.includes(q.id))
+      .reduce((acc, q) => acc + (Number(q.totalTTC) || 0), 0);
+  }, [quotes, selectedQuoteIds]);
+
+  const toggleQuoteSelection = (id: number) => {
+    setSelectedQuoteIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const handleBatchSend = async () => {
+    if (selectedQuoteIds.length === 0) return;
+    setBatchBusy(true);
+    try {
+      const res = await api.batchUpdateStatus(selectedQuoteIds, 'Envoyé');
+      const updatedMap = new Map(res.quotes.map((q) => [q.id, q]));
+      setQuotes((prev) => prev.map((q) => updatedMap.get(q.id) || q));
+      showToast(
+        `${res.quotes.length} devis marqué${res.quotes.length > 1 ? 's' : ''} comme Envoyé.`,
+      );
+      setSelectedQuoteIds([]);
+      setSelectMode(false);
+    } catch (err: any) {
+      showToast(err?.message || 'Erreur lors de la mise à jour.', 'error');
+    } finally {
+      setBatchBusy(false);
+    }
+  };
+
+  const handleBatchExportPdf = () => {
+    const targets = quotes.filter((q) => selectedQuoteIds.includes(q.id));
+    if (targets.length === 0) return;
+    targets.forEach((q) => {
+      const cl = q.clientId ? clientMap.get(q.clientId) || null : null;
+      exportQuoteToPdf(q, profile, cl);
+    });
+    showToast(`${targets.length} PDF A4 exporté${targets.length > 1 ? 's' : ''}.`);
+  };
+
+  if (showSplash) {
+    return <SplashScreen onFinish={() => setShowSplash(false)} />;
+  }
+
+  if (authLoading) {
+    return <AuthGate loading={true} />;
+  }
+
+  if (!authUser) {
+    if (!onboardingCompleted) {
+      return (
+        <OnboardingWelcome
+          onComplete={() => {
+            localStorage.setItem('devisy_onboarding_completed', 'true');
+            setOnboardingCompleted(true);
+          }}
+        />
+      );
+    }
+    return <AuthGate loading={false} />;
+  }
+
+  return (
+    <div
+      className={
+        isLight
+          ? 'bg-slate-300 min-h-screen text-slate-950 selection:bg-[#2563EB]/25'
+          : 'bg-[#060A14] min-h-screen text-white selection:bg-[#2563EB]/30'
+      }
+    >
+      {/* Conteneur Mobile-First centré */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.3 }}
+        className={`max-w-md mx-auto min-h-screen ${
+          isLight ? 'bg-[#F8FAFC] text-slate-900' : 'bg-[#0B1120] text-white'
+        } relative flex flex-col shadow-[0_0_60px_rgba(0,0,0,0.65)] sm:border-x ${
+          isLight ? 'sm:border-slate-300' : 'sm:border-[#26334D]/50'
+        }`}
+      >
+        {/* Toasts */}
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-2rem)] max-w-sm pointer-events-none flex flex-col gap-2">
+          <AnimatePresence>
+            {toasts.map((t) => (
+              <motion.div
+                key={t.id}
+                initial={{ opacity: 0, y: -12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className={`pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-xl text-sm font-medium ${
+                  t.type === 'error'
+                    ? 'bg-[#1E1420] border-red-500/40 text-red-200'
+                    : t.type === 'info'
+                    ? 'bg-[#161F30] border-blue-500/40 text-blue-100'
+                    : 'bg-[#132420] border-emerald-500/40 text-emerald-100'
+                }`}
+              >
+                {t.type === 'error' ? (
+                  <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+                ) : t.type === 'info' ? (
+                  <Info className="w-4 h-4 shrink-0 text-blue-400" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+                )}
+                <span>{t.message}</span>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+
+        {/* Écran Aperçu & Envoi de la facture / du devis OU Navigation principale */}
+        {previewInvoice ? (
+          <InvoicePreviewView
+            invoice={previewInvoice}
+            profile={profile}
+            client={previewInvoice.clientId ? clientMap.get(previewInvoice.clientId) || null : null}
+            clients={clients}
+            defaultServices={defaultServices}
+            onBack={() => setPreviewInvoiceState(null)}
+            onInvoiceUpdated={(updated) => {
+              setInvoices((prev) => prev.map((inv) => (inv.id === updated.id ? updated : inv)));
+            }}
+            onInvoiceDeleted={(id) => {
+              setInvoices((prev) => prev.filter((inv) => inv.id !== id));
+              setPreviewInvoiceState(null);
+            }}
+            onToast={showToast}
+          />
+        ) : previewQuote ? (
+          <QuotePreviewView
+            quote={previewQuote}
+            profile={profile}
+            client={previewQuote.clientId ? clientMap.get(previewQuote.clientId) || null : null}
+            justGeneratedByAI={previewQuoteState?.justGeneratedByAI}
+            onBack={() => setPreviewQuoteState(null)}
+            onEdit={() =>
+              setEditorState({
+                mode: 'edit',
+                quote: previewQuote,
+                justGeneratedByAI: previewQuoteState?.justGeneratedByAI,
+              })
+            }
+            onQuoteUpdated={(updated) => {
+              setQuotes((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
+            }}
+            onInvoiceCreated={(newInvoice) => {
+              setInvoices((prev) => [newInvoice, ...prev]);
+              setPreviewQuoteState(null);
+              setPreviewInvoiceState({ invoiceId: newInvoice.id });
+              showToast(`Facture ${newInvoice.number} créée !`);
+            }}
+            onToast={showToast}
+          />
+        ) : (
+          <>
+        {/* Contenu principal */}
+        <main className="flex-1 px-4 pt-5 pb-32 overflow-x-hidden">
+          {dataLoading ? (
+            <div className="py-24 flex flex-col items-center justify-center text-slate-400">
+              <Loader2 className="w-8 h-8 animate-spin text-[#2563EB] mb-3" />
+              <p className="text-sm font-medium">Synchronisation de vos devis...</p>
+            </div>
+          ) : loadError ? (
+            <div className="bg-[#161F30] border border-red-500/30 rounded-[20px] p-6 text-center space-y-3 mt-8">
+              <AlertCircle className="w-8 h-8 text-red-400 mx-auto" />
+              <p className="text-sm font-bold text-white">{loadError}</p>
+              <button
+                type="button"
+                onClick={loadBootstrap}
+                className="px-4 py-2 rounded-xl bg-[#2563EB] text-xs font-bold text-white"
+              >
+                Réessayer
+              </button>
+            </div>
+          ) : activeTab === 'home' ? (
+            /* ==================== ÉCRAN ACCUEIL ==================== */
+            <div>
+              <header className="flex items-center justify-between gap-3 mb-5">
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('profile')}
+                    title="Mon profil entreprise"
+                    className="w-11 h-11 rounded-full bg-[#2B374B] border border-[#384760] flex items-center justify-center text-sm font-bold text-slate-300 shrink-0 hover:bg-[#34435B] transition-colors"
+                  >
+                    {(profile.initials || 'ZP').toUpperCase()}
+                  </button>
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-400 font-medium leading-tight">Bonjour</p>
+                    <h1 className="text-[17px] font-extrabold text-white truncate leading-snug tracking-tight">
+                      {profile.companyName}
+                    </h1>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowTutorialModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#161F30] border border-[#26334D] text-xs font-semibold text-white hover:bg-[#1E293B] transition-colors shrink-0 min-h-[38px]"
+                >
+                  <HelpCircle className="w-4 h-4 text-[#3B82F6]" />
+                  <span>Tutoriel</span>
+                </button>
+              </header>
+
+              {/* Grande carte bleue dictée vocale IA */}
+              <button
+                type="button"
+                onClick={() => setShowVoiceModal(true)}
+                className="w-full text-left bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.985] rounded-[24px] p-5 flex items-center gap-4 shadow-lg shadow-[#2563EB]/25 transition-all mb-5"
+              >
+                <div className="w-14 h-14 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+                  <Mic className="w-7 h-7 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[18px] font-extrabold text-white leading-tight">
+                    Nouveau devis
+                  </p>
+                  <p className="text-[13.5px] text-blue-100/90 mt-0.5 leading-snug">
+                    Dictez votre chantier à la voix
+                  </p>
+                </div>
+              </button>
+
+              {/* 2 Cartes Statistiques */}
+              <section className="grid grid-cols-2 gap-3 mb-5" aria-label="Statistiques">
+                <div className="bg-[#161F30] border border-[#26334D]/75 rounded-[20px] p-4">
+                  <p className="text-[13px] text-slate-400 font-medium">En attente</p>
+                  <p className="text-[24px] font-extrabold text-white mt-1.5 tabular-nums tracking-tight">
+                    {formatMoney(stats.pendingTotal, false)}
+                  </p>
+                </div>
+                <div className="bg-[#161F30] border border-[#26334D]/75 rounded-[20px] p-4">
+                  <p className="text-[13px] text-slate-400 font-medium">Acceptés ce mois</p>
+                  <p className="text-[24px] font-extrabold text-white mt-1.5 tabular-nums tracking-tight">
+                    {formatMoney(stats.acceptedTotal, false)}
+                  </p>
+                </div>
+              </section>
+
+              {/* Recherche client */}
+              <div className="relative mb-4">
+                <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={homeSearch}
+                  onChange={(e) => setHomeSearch(e.target.value)}
+                  placeholder="Rechercher un client..."
+                  className="w-full h-11 pl-11 pr-4 rounded-full bg-[#11192B] border border-[#26334D] text-sm text-white placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
+
+              {/* Filtres statut */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 mb-4">
+                {(['Tous', 'Brouillons', 'Envoyés', 'Acceptés'] as HomeFilter[]).map((tab) => {
+                  const active = homeFilter === tab;
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setHomeFilter(tab)}
+                      className={`px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all whitespace-nowrap shrink-0 ${
+                        active
+                          ? 'bg-[#2563EB] text-white shadow-md shadow-[#2563EB]/25'
+                          : 'bg-[#161F30] text-slate-200 border border-[#26334D] hover:bg-[#1C263B]'
+                      }`}
+                    >
+                      {tab}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Liste récente */}
+              <section className="space-y-3" aria-label="Devis récents">
+                {filteredHomeQuotes.length === 0 ? (
+                  <div className="bg-[#161F30] border border-[#26334D]/80 rounded-[20px] p-8 text-center">
+                    <div className="w-12 h-12 rounded-2xl bg-[#1E293B] flex items-center justify-center mx-auto mb-3 text-slate-400">
+                      <FileSearch className="w-6 h-6" />
+                    </div>
+                    <p className="text-sm font-semibold text-white">Aucun devis trouvé</p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Dictez un chantier pour générer votre prochain devis automatiquement.
+                    </p>
+                  </div>
+                ) : (
+                  filteredHomeQuotes.map((q) => {
+                    const cl = q.clientId ? clientMap.get(q.clientId) : null;
+                    return (
+                      <article
+                        key={q.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => openQuotePreview(q.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            openQuotePreview(q.id);
+                          }
+                        }}
+                        className="bg-[#161F30] hover:bg-[#1A253A] active:scale-[0.99] border border-[#26334D]/75 rounded-[20px] p-4 transition-all cursor-pointer"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <h3 className="text-[15px] font-bold text-white truncate">
+                              {cl ? cl.name : 'Client non assigné'}
+                            </h3>
+                            <p className="text-[13.5px] text-slate-400 truncate mt-0.5">
+                              {q.title || 'Sans titre'}
+                            </p>
+                            <p className="text-xs text-slate-500 mt-1.5">
+                              {formatDateFr(q.createdAt)}
+                            </p>
+                          </div>
+                          <div className="flex flex-col items-end gap-2 shrink-0">
+                            <span className="text-[15px] font-bold text-white tabular-nums">
+                              {formatMoney(q.totalTTC, true)}
+                            </span>
+                            <StatusBadge status={q.status} />
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })
+                )}
+              </section>
+            </div>
+          ) : activeTab === 'quotes' ? (
+            /* ==================== ÉCRAN DEVIS & FACTURES ==================== */
+            <div>
+              <header className="flex items-center justify-between gap-2 mb-4">
+                <h1 className="text-[28px] font-extrabold text-white tracking-tight">Devis & Factures</h1>
+                <div className="flex items-center gap-2 shrink-0">
+                  {quoteSubTab === 'quotes' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectMode((prev) => !prev);
+                        setSelectedQuoteIds([]);
+                      }}
+                      className={`h-10 px-3 rounded-full text-xs font-semibold border transition-colors inline-flex items-center gap-1.5 ${
+                        selectMode
+                          ? 'bg-[#2563EB]/20 border-[#2563EB] text-[#93C5FD]'
+                          : 'bg-[#161F30] border-[#26334D] text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      <CheckSquare className="w-3.5 h-3.5" />
+                      <span>{selectMode ? 'Annuler' : 'Sélectionner'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setEditorState({ mode: 'create', quote: null })}
+                    className="inline-flex items-center gap-1.5 px-3.5 h-10 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-bold text-white shadow-md shadow-[#2563EB]/25 whitespace-nowrap"
+                  >
+                    <Plus className="w-4 h-4 stroke-[2.5]" />
+                    <span>Nouveau</span>
+                  </button>
+                </div>
+              </header>
+
+              {/* Sélecteur Devis / Factures */}
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#161F30] border border-[#26334D] mb-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuoteSubTab('quotes');
+                    setPreviewInvoiceState(null);
+                  }}
+                  className={`h-10 rounded-xl text-xs font-bold transition-all ${
+                    quoteSubTab === 'quotes'
+                      ? 'bg-[#2563EB] text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Devis ({quotes.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuoteSubTab('invoices');
+                    setSelectMode(false);
+                  }}
+                  className={`h-10 rounded-xl text-xs font-bold transition-all ${
+                    quoteSubTab === 'invoices'
+                      ? 'bg-[#2563EB] text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Factures ({invoices.length})
+                </button>
+              </div>
+
+              {quoteSubTab === 'quotes' ? (
+                <>
+                  {/* Recherche devis */}
+                  <div className="relative mb-3.5">
+                    <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={quotesSearch}
+                      onChange={(e) => setQuotesSearch(e.target.value)}
+                      placeholder="Rechercher un devis..."
+                      className="w-full h-11 pl-11 pr-4 rounded-full bg-[#11192B] border border-[#26334D] text-sm text-white placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+
+                  {/* Filtres déroulants */}
+                  <div className="flex items-center gap-2.5 mb-5">
+                    <div className="relative flex-1 min-w-0">
+                      <select
+                        value={quotesStatusFilter}
+                        onChange={(e) =>
+                          setQuotesStatusFilter(e.target.value as 'all' | QuoteStatus)
+                        }
+                        className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-[#161F30] border border-[#26334D] text-[13px] font-medium text-white focus:outline-none focus:border-[#2563EB] cursor-pointer truncate"
+                      >
+                        <option value="all">Tous les statuts</option>
+                        <option value="Brouillon">Brouillon</option>
+                        <option value="Envoyé">Envoyé</option>
+                        <option value="Accepté">Accepté</option>
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+
+                    <div className="relative flex-1 min-w-0">
+                      <select
+                        value={quotesClientFilter}
+                        onChange={(e) => setQuotesClientFilter(e.target.value)}
+                        className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-[#161F30] border border-[#26334D] text-[13px] font-medium text-white focus:outline-none focus:border-[#2563EB] cursor-pointer truncate"
+                      >
+                        <option value="all">Tous les clients</option>
+                        {clients.map((c) => (
+                          <option key={c.id} value={String(c.id)}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                  </div>
+
+                  {/* Barre de sélection multiple active */}
+                  {selectMode && (
+                    <div className="mb-4 bg-[#161F30] border border-[#2563EB]/50 rounded-2xl p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-white">
+                          {selectedQuoteIds.length} devis sélectionné
+                          {selectedQuoteIds.length > 1 ? 's' : ''}
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <span className="font-bold text-[#60A5FA] tabular-nums">
+                            {formatMoney(selectedQuotesTotalTTC, true)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (selectedQuoteIds.length === filteredAllQuotes.length) {
+                                setSelectedQuoteIds([]);
+                              } else {
+                                setSelectedQuoteIds(filteredAllQuotes.map((q) => q.id));
+                              }
+                            }}
+                            className="text-[#93C5FD] font-semibold hover:underline"
+                          >
+                            {selectedQuoteIds.length === filteredAllQuotes.length
+                              ? 'Tout décocher'
+                              : 'Tout cocher'}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={selectedQuoteIds.length === 0 || batchBusy}
+                          onClick={handleBatchSend}
+                          className="h-10 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-40 text-xs font-bold text-white flex items-center justify-center gap-1.5"
+                        >
+                          {batchBusy ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Send className="w-3.5 h-3.5" />
+                          )}
+                          <span>Marquer Envoyés</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={selectedQuoteIds.length === 0}
+                          onClick={handleBatchExportPdf}
+                          className="h-10 rounded-xl bg-[#101829] hover:bg-[#1E293B] border border-[#26334D] disabled:opacity-40 text-xs font-bold text-slate-200 flex items-center justify-center gap-1.5"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Exporter PDF</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Liste complète des devis */}
+                  <section className="space-y-3" aria-label="Liste complète des devis">
+                    {filteredAllQuotes.length === 0 ? (
+                      <div className="bg-[#161F30] border border-[#26334D]/80 rounded-[20px] p-8 text-center">
+                        <p className="text-sm font-semibold text-white">Aucun devis correspondant</p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          Modifiez vos filtres ou créez un nouveau devis.
+                        </p>
+                      </div>
+                    ) : (
+                      filteredAllQuotes.map((q) => {
+                        const cl = q.clientId ? clientMap.get(q.clientId) : null;
+                        const metaLine = cl ? `${cl.name} • ${q.number}` : q.number;
+                        const checked = selectedQuoteIds.includes(q.id);
+                        return (
+                          <article
+                            key={q.id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => {
+                              if (selectMode) {
+                                toggleQuoteSelection(q.id);
+                              } else {
+                                openQuotePreview(q.id);
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                if (selectMode) toggleQuoteSelection(q.id);
+                                else openQuotePreview(q.id);
+                              }
+                            }}
+                            className={`rounded-[20px] p-4 transition-all cursor-pointer border flex items-start gap-3 ${
+                              selectMode && checked
+                                ? 'bg-[#192642] border-[#2563EB]'
+                                : 'bg-[#121A2C] hover:bg-[#162035] border-[#26334D]'
+                            }`}
+                          >
+                            {selectMode && (
+                              <div
+                                className={`w-5 h-5 mt-0.5 rounded-md flex items-center justify-center shrink-0 border ${
+                                  checked
+                                    ? 'bg-[#2563EB] border-[#2563EB] text-white'
+                                    : 'border-[#38496B] bg-[#0B1120] text-transparent'
+                                }`}
+                              >
+                                {checked ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <Square className="w-3.5 h-3.5" />}
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-start justify-between gap-3">
+                                <h3 className="text-[15.5px] font-bold text-white leading-snug truncate">
+                                  {q.title || 'Nouveau devis'}
+                                </h3>
+                                <StatusBadge status={q.status} />
+                              </div>
+                              <p className="text-[13px] text-slate-400 mt-1.5 truncate">{metaLine}</p>
+                              <p className="text-[16px] font-extrabold text-white mt-2.5 tabular-nums">
+                                {formatMoney(q.totalTTC, true)}
+                              </p>
+                            </div>
+                          </article>
+                        );
+                      })
+                    )}
+                  </section>
+                </>
+              ) : (
+                <>
+                  {/* Recherche factures */}
+                  <div className="relative mb-3.5">
+                    <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={invoicesSearch}
+                      onChange={(e) => setInvoicesSearch(e.target.value)}
+                      placeholder="Rechercher une facture..."
+                      className="w-full h-11 pl-11 pr-4 rounded-full bg-[#11192B] border border-[#26334D] text-sm text-white placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+
+                  {/* Filtres factures */}
+                  <div className="flex items-center gap-2.5 mb-5">
+                    <div className="relative flex-1 min-w-0">
+                      <select
+                        value={invoicesStatusFilter}
+                        onChange={(e) =>
+                          setInvoicesStatusFilter(e.target.value as 'all' | InvoiceStatus)
+                        }
+                        className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-[#161F30] border border-[#26334D] text-[13px] font-medium text-white focus:outline-none focus:border-[#2563EB] cursor-pointer truncate"
+                      >
+                        <option value="all">Tous les statuts</option>
+                        <option value="Brouillon">Brouillon</option>
+                        <option value="Envoyée">Envoyée</option>
+                        <option value="Payée">Payée</option>
+                        <option value="En retard">En retard</option>
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+
+                    <div className="relative flex-1 min-w-0">
+                      <select
+                        value={invoicesClientFilter}
+                        onChange={(e) => setInvoicesClientFilter(e.target.value)}
+                        className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-[#161F30] border border-[#26334D] text-[13px] font-medium text-white focus:outline-none focus:border-[#2563EB] cursor-pointer truncate"
+                      >
+                        <option value="all">Tous les clients</option>
+                        {clients.map((c) => (
+                          <option key={c.id} value={String(c.id)}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                  </div>
+
+                  {/* Liste des factures */}
+                  <section className="space-y-3" aria-label="Liste complète des factures">
+                    {filteredAllInvoices.length === 0 ? (
+                      <div className="bg-[#161F30] border border-[#26334D]/80 rounded-[20px] p-8 text-center">
+                        <p className="text-sm font-semibold text-white">Aucune facture trouvée</p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          Convertissez un devis accepté en facture pour commencer.
+                        </p>
+                      </div>
+                    ) : (
+                      filteredAllInvoices.map((inv) => {
+                        const cl = inv.clientId ? clientMap.get(inv.clientId) : null;
+                        const metaLine = cl ? `${cl.name} • ${inv.number}` : inv.number;
+                        const stStyle = getInvoiceStatusStyle(inv.status);
+                        return (
+                          <article
+                            key={inv.id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => openInvoicePreview(inv.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                openInvoicePreview(inv.id);
+                              }
+                            }}
+                            className="bg-[#121A2C] hover:bg-[#162035] border border-[#26334D] rounded-[20px] p-4 transition-all cursor-pointer"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <h3 className="text-[15.5px] font-bold text-white leading-snug truncate">
+                                {inv.title || 'Facture'}
+                              </h3>
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${stStyle.pill}`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${stStyle.dot}`} />
+                                {inv.status}
+                              </span>
+                            </div>
+                            <p className="text-[13px] text-slate-400 mt-1.5 truncate">{metaLine}</p>
+                            <p className="text-[16px] font-extrabold text-white mt-2.5 tabular-nums">
+                              {formatMoney(inv.totalTTC, true)}
+                            </p>
+                          </article>
+                        );
+                      })
+                    )}
+                  </section>
+                </>
+              )}
+            </div>
+          ) : activeTab === 'clients' ? (
+            /* ==================== ÉCRAN CLIENTS ==================== */
+            <div>
+              <header className="flex items-center justify-between gap-3 mb-5">
+                <div>
+                  <h1 className="text-[28px] font-extrabold text-white tracking-tight">Clients</h1>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {clients.length} client{clients.length > 1 ? 's' : ''} enregistré
+                    {clients.length > 1 ? 's' : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setClientModalState({ open: true, client: null })}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-sm font-semibold text-white shadow-md shadow-[#2563EB]/25 whitespace-nowrap shrink-0"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <span>Nouveau client</span>
+                </button>
+              </header>
+
+              <div className="relative mb-5">
+                <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={clientsSearch}
+                  onChange={(e) => setClientsSearch(e.target.value)}
+                  placeholder="Rechercher un client, téléphone, adresse..."
+                  className="w-full h-11 pl-11 pr-4 rounded-full bg-[#11192B] border border-[#26334D] text-sm text-white placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
+
+              <section className="space-y-3" aria-label="Liste des clients">
+                {filteredClients.length === 0 ? (
+                  <div className="bg-[#161F30] border border-[#26334D] rounded-[20px] p-8 text-center">
+                    <p className="text-sm font-semibold text-white">Aucun client trouvé</p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Ajoutez un client ou dictez son nom lors de la création d&apos;un devis.
+                    </p>
+                  </div>
+                ) : (
+                  filteredClients.map((c) => {
+                    const clientQuotes = quotes.filter((q) => q.clientId === c.id);
+                    const totalClient = clientQuotes.reduce(
+                      (acc, q) => acc + (Number(q.totalTTC) || 0),
+                      0,
+                    );
+                    return (
+                      <article
+                        key={c.id}
+                        className="bg-[#161F30] border border-[#26334D] rounded-[20px] p-4"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-11 h-11 rounded-full bg-[#2563EB]/15 border border-[#2563EB]/30 text-[#60A5FA] flex items-center justify-center text-sm font-bold shrink-0">
+                              {getClientInitials(c.name)}
+                            </div>
+                            <div className="min-w-0">
+                              <h3 className="text-[15.5px] font-bold text-white truncate">
+                                {c.name}
+                              </h3>
+                              <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
+                                {clientQuotes.length} devis • {formatMoney(totalClient, false)}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setClientModalState({ open: true, client: c })}
+                            aria-label={`Modifier ${c.name}`}
+                            className="w-9 h-9 rounded-xl bg-[#1E293B] hover:bg-[#26334D] text-slate-300 flex items-center justify-center shrink-0"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        {(c.phone || c.email || c.address) && (
+                          <div className="mt-3.5 pt-3 border-t border-[#26334D]/70 space-y-1.5 text-[13px] text-slate-300">
+                            {c.phone && (
+                              <div className="flex items-center gap-2.5">
+                                <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <a
+                                  href={`tel:${c.phone.replace(/\s+/g, '')}`}
+                                  className="hover:text-[#60A5FA]"
+                                >
+                                  {c.phone}
+                                </a>
+                              </div>
+                            )}
+                            {c.email && (
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <span className="truncate">{c.email}</span>
+                              </div>
+                            )}
+                            {c.address && (
+                              <div className="flex items-start gap-2.5">
+                                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                                <span className="text-slate-400 leading-snug">{c.address}</span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="mt-3.5 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQuotesClientFilter(String(c.id));
+                              setQuotesStatusFilter('all');
+                              setQuotesSearch('');
+                              setActiveTab('quotes');
+                            }}
+                            className="flex-1 h-9 rounded-xl bg-[#101829] hover:bg-[#1E293B] border border-[#26334D] text-xs font-semibold text-slate-200"
+                          >
+                            Voir ses devis ({clientQuotes.length})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditorState({
+                                mode: 'create',
+                                quote: null,
+                                prefillClientId: c.id,
+                              })
+                            }
+                            className="h-9 px-3.5 rounded-xl bg-[#2563EB]/15 hover:bg-[#2563EB]/25 border border-[#2563EB]/30 text-xs font-semibold text-[#60A5FA] whitespace-nowrap"
+                          >
+                            + Devis
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })
+                )}
+              </section>
+            </div>
+          ) : (
+            /* ==================== ÉCRAN PROFIL & TARIFS ==================== */
+            <ProfileView
+              profile={profile}
+              defaultServices={defaultServices}
+              userEmail={authUser.email || ''}
+              onProfileUpdated={(updated) => setProfile(updated)}
+              onServicesUpdated={(updated) => setDefaultServices(updated)}
+              onToast={showToast}
+            />
+          )}
+        </main>
+
+        {/* Barre de navigation fixe en bas */}
+        <nav
+          aria-label="Navigation principale"
+          className="fixed bottom-0 left-0 right-0 z-30 pointer-events-none"
+        >
+          <div className={`max-w-md mx-auto pointer-events-auto ${isLight ? 'bg-white/95 border-slate-200' : 'bg-[#101829]/95 border-[#26334D]/80'} backdrop-blur-md border-t px-2 pt-2 pb-3`}>
+            <div className="grid grid-cols-4 gap-1">
+              {(
+                [
+                  { id: 'home', label: 'Accueil', Icon: Home },
+                  { id: 'quotes', label: 'Devis', Icon: FileText },
+                  { id: 'clients', label: 'Clients', Icon: Users },
+                  { id: 'profile', label: 'Profil', Icon: UserIcon },
+                ] as const
+              ).map(({ id, label, Icon }) => {
+                const active = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(id);
+                      if (id !== 'quotes') {
+                        setSelectMode(false);
+                        setSelectedQuoteIds([]);
+                      }
+                      window.scrollTo({ top: 0, behavior: 'instant' });
+                    }}
+                    className={`flex flex-col items-center justify-center min-h-[48px] rounded-xl transition-colors focus:outline-none focus:ring-0 ring-0 outline-none ${
+                      active ? 'text-[#2563EB]' : isLight ? 'text-slate-500 hover:text-slate-800' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <Icon className={`w-[22px] h-[22px] ${active ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
+                    <span className="text-[11px] mt-1 font-medium tracking-tight">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </nav>
+          </>
+        )}
+
+        {/* Modale Dictée Vocale + IA Gemini */}
+        {showVoiceModal && (
+          <VoiceGeneratorModal
+            onClose={() => setShowVoiceModal(false)}
+            onManualCreate={() => {
+              setShowVoiceModal(false);
+              setEditorState({ mode: 'create', quote: null });
+            }}
+            onQuoteGenerated={({ quote: createdQuote, client: resolvedClient, clientCreated }) => {
+              if (resolvedClient) {
+                setClients((prev) => {
+                  const exists = prev.some((c) => c.id === resolvedClient.id);
+                  if (exists) {
+                    return prev.map((c) => (c.id === resolvedClient.id ? resolvedClient : c));
+                  }
+                  return [resolvedClient, ...prev];
+                });
+              }
+              setQuotes((prev) => [createdQuote, ...prev]);
+              setShowVoiceModal(false);
+              showToast(
+                clientCreated
+                  ? `Devis ${createdQuote.number} et client créés par l'IA.`
+                  : `Devis ${createdQuote.number} structuré par l'IA.`,
+              );
+              // Ouvre immédiatement l'écran d'aperçu A4 & d'envoi du devis généré
+              openQuotePreview(createdQuote.id, true);
+            }}
+          />
+        )}
+
+        {/* Modale Aperçu & Éditeur de devis */}
+        {editorState && (
+          <QuoteEditorModal
+            mode={editorState.mode}
+            quote={editorState.quote}
+            prefillClientId={editorState.prefillClientId}
+            justGeneratedByAI={editorState.justGeneratedByAI}
+            profile={profile}
+            clients={clients}
+            defaultServices={defaultServices}
+            onClose={() => setEditorState(null)}
+            onSaved={(saved, keepOpen) => {
+              const wasCreate = editorState.mode === 'create';
+              setQuotes((prev) => {
+                const exists = prev.some((q) => q.id === saved.id);
+                if (exists) return prev.map((q) => (q.id === saved.id ? saved : q));
+                return [saved, ...prev];
+              });
+              if (!keepOpen) {
+                setEditorState(null);
+                if (wasCreate) {
+                  openQuotePreview(saved.id, false);
+                }
+              } else if (editorState.mode === 'edit') {
+                setEditorState({ ...editorState, quote: saved });
+              }
+            }}
+            onDeleted={(id) => {
+              setQuotes((prev) => prev.filter((q) => q.id !== id));
+              setEditorState(null);
+              if (previewQuoteState?.quoteId === id) {
+                setPreviewQuoteState(null);
+              }
+            }}
+            onToast={showToast}
+          />
+        )}
+
+        {/* Modale Client */}
+        {clientModalState.open && (
+          <ClientFormModal
+            client={clientModalState.client}
+            onClose={() => setClientModalState({ open: false, client: null })}
+            onSaved={(saved, isNew) => {
+              if (isNew) {
+                setClients((prev) => [saved, ...prev]);
+              } else {
+                setClients((prev) => prev.map((c) => (c.id === saved.id ? saved : c)));
+              }
+              setClientModalState({ open: false, client: null });
+            }}
+            onDeleted={(id) => {
+              setClients((prev) => prev.filter((c) => c.id !== id));
+              setQuotes((prev) =>
+                prev.map((q) => (q.clientId === id ? { ...q, clientId: null } : q)),
+              );
+              setClientModalState({ open: false, client: null });
+            }}
+            onToast={showToast}
+          />
+        )}
+
+        {/* Modale Tutoriel */}
+        {showTutorialModal && (
+          <TutorialModal
+            onClose={() => setShowTutorialModal(false)}
+            onStartVoice={() => {
+              setShowTutorialModal(false);
+              setShowVoiceModal(true);
+            }}
+          />
+        )}
+      </motion.div>
+    </div>
+  );
+}
