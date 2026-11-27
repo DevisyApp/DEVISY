@@ -9,6 +9,7 @@ interface SubscriptionPageProps {
 
 export function SubscriptionPage({ onSubscribed, onToast }: SubscriptionPageProps) {
   const [promoCode, setPromoCode] = useState('');
+  const [billingInterval, setBillingInterval] = useState<'monthly' | 'annual'>('annual');
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -35,12 +36,18 @@ export function SubscriptionPage({ onSubscribed, onToast }: SubscriptionPageProp
     }
   };
 
+  const STRIPE_LINKS = {
+    monthly: 'https://buy.stripe.com/test_dRmcN5cje2fOgIn2Qvfbq00',
+    annual: 'https://buy.stripe.com/test_dRmbJ1972cUs63JaiXfbq01',
+  };
+
   const handleStripeCheckout = () => {
-    onToast("Redirection vers la passerelle de paiement sécurisée Stripe...", 'info');
+    const url = STRIPE_LINKS[billingInterval];
+    const planName = billingInterval === 'annual' ? '219,00 € / an' : '21,90 € / mois';
+    onToast(`Redirection vers le paiement Stripe (${planName})...`, 'info');
     setTimeout(() => {
-      // Simulate successful subscription for demo/placeholder
-      onSubscribed();
-    }, 1500);
+      window.location.href = url;
+    }, 800);
   };
 
   return (
@@ -79,7 +86,7 @@ export function SubscriptionPage({ onSubscribed, onToast }: SubscriptionPageProp
                   1 seul devis accepté = 1 an de Devisy rentabilisé.
                 </p>
                 <p className="text-xs text-slate-400 mt-1">
-                  À 19,90 € / mois, l&apos;application se paie dès votre premier petit chantier de la semaine.
+                  À 21,90 € / mois, l&apos;application se paie dès votre premier petit chantier de la semaine.
                 </p>
               </div>
             </div>
@@ -129,11 +136,40 @@ export function SubscriptionPage({ onSubscribed, onToast }: SubscriptionPageProp
               <h2 className="text-2xl font-black text-white">Devisy Pro</h2>
               <p className="text-xs text-slate-400 mt-1">Tout inclus, sans mauvaise surprise</p>
 
-              <div className="mt-5 flex items-baseline justify-center gap-1.5">
-                <span className="text-5xl font-black text-white tracking-tight">19,90 €</span>
+              {/* Monthly / Annual Selector */}
+              <div className="mt-4 mb-4 flex items-center justify-center bg-[#060A14] p-1 rounded-xl border border-white/10 max-w-[260px] mx-auto">
+                <button
+                  type="button"
+                  onClick={() => setBillingInterval('annual')}
+                  className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    billingInterval === 'annual' ? 'bg-[#2563EB] text-white shadow-md' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <span>Annuel</span>
+                  <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-extrabold ${billingInterval === 'annual' ? 'bg-white/20 text-white' : 'bg-emerald-500/20 text-emerald-400'}`}>
+                    -20%
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBillingInterval('monthly')}
+                  className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    billingInterval === 'monthly' ? 'bg-[#2563EB] text-white shadow-md' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Mensuel
+                </button>
+              </div>
+
+              <div className="mt-3 flex items-baseline justify-center gap-1.5">
+                <span className="text-5xl font-black text-white tracking-tight">
+                  {billingInterval === 'annual' ? '18,25 €' : '21,90 €'}
+                </span>
                 <span className="text-xs text-slate-400 font-medium">/ mois</span>
               </div>
-              <p className="text-[11px] text-emerald-400 font-semibold mt-1.5">Sans engagement • Résiliable à tout moment</p>
+              <p className="text-[11px] text-emerald-400 font-semibold mt-1.5">
+                {billingInterval === 'annual' ? '219,00 € / an (soit 2 mois offerts)' : '21,90 € / mois (sans engagement)'}
+              </p>
             </div>
 
             <div className="py-6 space-y-4">
@@ -146,7 +182,11 @@ export function SubscriptionPage({ onSubscribed, onToast }: SubscriptionPageProp
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </button>
 
-              <div className="relative flex py-2 items-center">
+              <div className="text-[11px] text-slate-400 text-center bg-blue-500/10 border border-blue-500/20 rounded-xl p-2">
+                💡 Vous pouvez entrer un code promo au moment du paiement sur Stripe.
+              </div>
+
+              <div className="relative flex py-1 items-center">
                 <div className="flex-grow border-t border-white/10"></div>
                 <span className="flex-shrink mx-4 text-slate-500 text-xs font-medium">OU</span>
                 <div className="flex-grow border-t border-white/10"></div>

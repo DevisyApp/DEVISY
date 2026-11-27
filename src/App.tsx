@@ -22,6 +22,7 @@ import {
   Plus,
   Search,
   Send,
+  Sparkles,
   Square,
   User as UserIcon,
   Users,
@@ -135,6 +136,16 @@ export default function App() {
   const [showTutorialModal, setShowTutorialModal] = useState<boolean>(() => {
     return localStorage.getItem('devisy_onboarding_tour_seen') !== 'true';
   });
+  const [showPaymentSuccessModal, setShowPaymentSuccessModal] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('payment') === 'success') {
+      const newUrl = window.location.pathname + window.location.hash;
+      window.history.replaceState({}, document.title, newUrl);
+      setShowPaymentSuccessModal(true);
+    }
+  }, []);
   const [previewQuoteState, setPreviewQuoteState] = useState<{
     quoteId: number;
     justGeneratedByAI?: boolean;
@@ -1345,6 +1356,37 @@ export default function App() {
               setShowTutorialModal(false);
             }}
           />
+        )}
+
+        {/* Modale de Remerciement après Paiement Stripe Réussi */}
+        {showPaymentSuccessModal && (
+          <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              className="bg-[#121A2C] border border-blue-500/40 rounded-[28px] p-6 sm:p-8 max-w-sm w-full text-center shadow-[0_0_50px_rgba(37,99,235,0.3)] space-y-5"
+            >
+              <div className="w-16 h-16 rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center mx-auto shadow-lg shadow-blue-500/20">
+                <Sparkles className="w-8 h-8" />
+              </div>
+              <div className="space-y-2">
+                <h2 className="text-xl font-black text-white">Merci et bienvenue sur Devisy ! 🎉</h2>
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  Votre Devisy Pass est désormais actif. Fini la paperasse le soir : découvrez en 30 secondes comment créer vos premiers devis à la voix.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPaymentSuccessModal(false);
+                  setShowTutorialModal(true);
+                }}
+                className="w-full h-12 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.985] text-sm font-bold text-white shadow-lg shadow-[#2563EB]/35 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>Commencer le tutoriel 🚀</span>
+              </button>
+            </motion.div>
+          </div>
         )}
       </motion.div>
     </div>
