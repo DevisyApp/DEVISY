@@ -1,14 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { 
   signInWithPopup, 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword,
-  signInWithPhoneNumber,
-  RecaptchaVerifier,
-  ConfirmationResult
+  sendSignInLinkToEmail
 } from 'firebase/auth';
-import { motion } from 'motion/react';
-import { FileText, Mic, ShieldCheck, Wrench, Mail, Lock, Phone, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { FileText, Mic, ShieldCheck, Wrench, Mail, Lock, ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
 import { auth, googleAuthProvider } from '../lib/firebase.ts';
 
 interface AuthGateProps {
@@ -16,34 +13,17 @@ interface AuthGateProps {
 }
 
 export function AuthGate({ loading }: AuthGateProps) {
-  const [authMethod, setAuthMethod] = useState<'google' | 'email' | 'phone'>('google');
+  const [authMethod, setAuthMethod] = useState<'google' | 'email'>('google');
   const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [emailMode, setEmailMode] = useState<'password' | 'magic'>('password');
   
   // Email state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  // Phone state
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [verificationCode, setVerificationCode] = useState('');
-  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
-
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
-
-  useEffect(() => {
-    if (authMethod === 'phone' && !window.recaptchaVerifier) {
-      try {
-        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-          size: 'invisible',
-          callback: () => {}
-        });
-      } catch (e) {
-        console.error('Recaptcha init error:', e);
-      }
-    }
-  }, [authMethod]);
 
   const handleGoogleAuth = async () => {
     setBusy(true);
@@ -90,40 +70,24 @@ export function AuthGate({ loading }: AuthGateProps) {
     }
   };
 
-  const handleSendCode = async (e: React.FormEvent) => {
+  const handleMagicLink = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!phoneNumber) {
-      setError('Veuillez entrer votre numéro de téléphone (ex: +33612345678).');
+    if (!email) {
+      setError('Veuillez entrer votre adresse email professionnelle.');
       return;
     }
     setBusy(true);
     setError('');
     try {
-      const appVerifier = window.recaptchaVerifier;
-      const formattedPhone = phoneNumber.startsWith('+') ? phoneNumber : `+33${phoneNumber.replace(/^0/, '')}`;
-      const confirmation = await signInWithPhoneNumber(auth, formattedPhone, appVerifier);
-      setConfirmationResult(confirmation);
-      setSuccessMsg('Code SMS envoyé avec succès.');
+      const actionCodeSettings = {
+        url: window.location.href,
+        handleCodeInApp: true,
+      };
+      await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+      window.localStorage.setItem('emailForSignIn', email);
+      setSuccessMsg('Lien magique envoyé par email ! Vérifiez votre boîte de réception.');
     } catch (err: any) {
-      console.error(err);
-      setError("Envoi du SMS impossible. Vérifiez le format du numéro (ex: +33 6 12 34 56 78).");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleVerifyCode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!verificationCode || !confirmationResult) {
-      setError('Veuillez entrer le code reçu par SMS.');
-      return;
-    }
-    setBusy(true);
-    setError('');
-    try {
-      await confirmationResult.confirm(verificationCode);
-    } catch (err: any) {
-      setError('Code de validation incorrect ou expiré.');
+      setError(err?.message || "Erreur lors de l'envoi du lien magique.");
     } finally {
       setBusy(false);
     }
@@ -151,10 +115,10 @@ export function AuthGate({ loading }: AuthGateProps) {
         className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-[#2563EB]/15 blur-3xl"
       />
 
-      {/* Header - Static */}
+      {/* Header - Static with Logo restored */}
       <div className="relative pt-2">
         <div className="flex items-center justify-between mb-4">
-          <div className="w-12 h-12 rounded-2xl overflow-hidden bg-transparent flex items-center justify-center shadow-lg shadow-blue-500/20">
+          <div className="w-12 h-12 rounded-2xl overflow-hidden bg-[#0A1020] border border-blue-500/20 shadow-lg flex items-center justify-center">
             <img
               src="/assets/aistudio/2026_11_27-12_37_30-google-nano-banana-2.1_a200cde5.png"
               alt="DEVISY"
@@ -222,16 +186,16 @@ export function AuthGate({ loading }: AuthGateProps) {
           </button>
         </div>
 
-        {/* Method selector tabs */}
-        <div className="flex gap-1.5 border-b border-[#26334D] pb-3">
+        {/* Method selector tabs (Google & Email only) */}
+        <div className="flex gap-2 border-b border-[#26334D] pb-3">
           <button
             type="button"
             onClick={() => { setAuthMethod('google'); setError(''); setSuccessMsg(''); }}
-            className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
               authMethod === 'google' ? 'bg-[#2563EB]/20 text-[#60A5FA] border border-[#2563EB]/40' : 'text-slate-400 hover:text-white bg-[#0F172A]/50'
             }`}
           >
-            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
+            <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path fill="currentColor" d="M21.35 11.1h-9.18v2.98h5.27c-.23 1.48-1.74 4.35-5.27 4.35-3.17 0-5.76-2.62-5.76-5.85s2.59-5.85 5.76-5.85c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.78 4.2 14.69 3.3 12.17 3.3 7.21 3.3 3.2 7.31 3.2 12.28s4.01 8.98 8.97 8.98c5.18 0 8.62-3.64 8.62-8.77 0-.59-.06-1.04-.14-1.39z" />
             </svg>
             <span>Google</span>
@@ -240,23 +204,12 @@ export function AuthGate({ loading }: AuthGateProps) {
           <button
             type="button"
             onClick={() => { setAuthMethod('email'); setError(''); setSuccessMsg(''); }}
-            className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
               authMethod === 'email' ? 'bg-[#2563EB]/20 text-[#60A5FA] border border-[#2563EB]/40' : 'text-slate-400 hover:text-white bg-[#0F172A]/50'
             }`}
           >
-            <Mail className="w-3.5 h-3.5" />
+            <Mail className="w-4 h-4" />
             <span>Email</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => { setAuthMethod('phone'); setError(''); setSuccessMsg(''); }}
-            className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1.5 ${
-              authMethod === 'phone' ? 'bg-[#2563EB]/20 text-[#60A5FA] border border-[#2563EB]/40' : 'text-slate-400 hover:text-white bg-[#0F172A]/50'
-            }`}
-          >
-            <Phone className="w-3.5 h-3.5" />
-            <span>Téléphone</span>
           </button>
         </div>
 
@@ -293,112 +246,93 @@ export function AuthGate({ loading }: AuthGateProps) {
           </div>
         )}
 
-        {/* Email & Password Form */}
+        {/* Email Form (Password or Magic Link) */}
         {authMethod === 'email' && (
-          <form onSubmit={handleEmailAuth} className="space-y-3 pt-1">
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-300 mb-1">Adresse email professionnelle</label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="artisan@plomberie.fr"
-                  className="w-full h-10 bg-[#0F172A] border border-[#26334D] rounded-xl pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-300 mb-1">Mot de passe</label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full h-10 bg-[#0F172A] border border-[#26334D] rounded-xl pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full h-11 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 active:scale-[0.985] text-xs font-bold text-white shadow-lg shadow-[#2563EB]/30 transition-all flex items-center justify-center gap-2 mt-2"
-            >
-              <span>{busy ? 'Traitement...' : mode === 'login' ? 'Se connecter' : "Créer le compte entreprise"}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
-        )}
-
-        {/* Phone / SMS Form */}
-        {authMethod === 'phone' && (
           <div className="space-y-3 pt-1">
-            <div id="recaptcha-container"></div>
-            
-            {!confirmationResult ? (
-              <form onSubmit={handleSendCode} className="space-y-3">
+            <div className="flex rounded-lg bg-[#0F172A] p-0.5 border border-[#26334D] text-[11px] mb-2">
+              <button
+                type="button"
+                onClick={() => { setEmailMode('password'); setError(''); setSuccessMsg(''); }}
+                className={`flex-1 py-1 rounded-md font-semibold transition-colors ${emailMode === 'password' ? 'bg-[#1E293B] text-white' : 'text-slate-400 hover:text-white'}`}
+              >
+                Par Mot de passe
+              </button>
+              <button
+                type="button"
+                onClick={() => { setEmailMode('magic'); setError(''); setSuccessMsg(''); }}
+                className={`flex-1 py-1 rounded-md font-semibold transition-colors flex items-center justify-center gap-1 ${emailMode === 'magic' ? 'bg-[#1E293B] text-[#60A5FA]' : 'text-slate-400 hover:text-white'}`}
+              >
+                <Sparkles className="w-3 h-3 text-[#60A5FA]" />
+                <span>Lien Magique</span>
+              </button>
+            </div>
+
+            {emailMode === 'password' ? (
+              <form onSubmit={handleEmailAuth} className="space-y-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">Numéro de téléphone mobile</label>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">Adresse email professionnelle</label>
                   <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <input
-                      type="tel"
+                      type="email"
                       required
-                      value={phoneNumber}
-                      onChange={(e) => setPhoneNumber(e.target.value)}
-                      placeholder="06 12 34 56 78"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="artisan@plomberie.fr"
                       className="w-full h-10 bg-[#0F172A] border border-[#26334D] rounded-xl pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
-                  <p className="text-[10px] text-slate-400 mt-1">Format français accepté (ex: 06... ou +336...)</p>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">Mot de passe</label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full h-10 bg-[#0F172A] border border-[#26334D] rounded-xl pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
                 </div>
 
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full h-11 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 active:scale-[0.985] text-xs font-bold text-white shadow-lg shadow-[#2563EB]/30 transition-all flex items-center justify-center gap-2"
+                  className="w-full h-11 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 active:scale-[0.985] text-xs font-bold text-white shadow-lg shadow-[#2563EB]/30 transition-all flex items-center justify-center gap-2 mt-2"
                 >
-                  <span>{busy ? 'Envoi du code...' : 'Recevoir le code SMS'}</span>
+                  <span>{busy ? 'Traitement...' : mode === 'login' ? 'Se connecter' : "Créer le compte entreprise"}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleVerifyCode} className="space-y-3">
+              <form onSubmit={handleMagicLink} className="space-y-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">Code reçu par SMS (6 chiffres)</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={6}
-                    value={verificationCode}
-                    onChange={(e) => setVerificationCode(e.target.value)}
-                    placeholder="123456"
-                    className="w-full h-10 bg-[#0F172A] border border-[#26334D] rounded-xl px-3 text-center tracking-widest font-mono text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB]"
-                  />
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">Adresse email professionnelle</label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="artisan@plomberie.fr"
+                      className="w-full h-10 bg-[#0F172A] border border-[#26334D] rounded-xl pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                  <p className="text-[10px] text-slate-400 mt-1">Nous vous enverrons un lien de connexion instantané par email, sans mot de passe.</p>
                 </div>
 
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 active:scale-[0.985] text-xs font-bold text-white shadow-lg shadow-emerald-600/30 transition-all flex items-center justify-center gap-2"
+                  className="w-full h-11 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 active:scale-[0.985] text-xs font-bold text-white shadow-lg shadow-[#2563EB]/30 transition-all flex items-center justify-center gap-2 mt-2"
                 >
-                  <span>{busy ? 'Vérification...' : 'Valider et se connecter'}</span>
-                  <CheckCircle2 className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setConfirmationResult(null)}
-                  className="w-full text-center text-[11px] text-slate-400 hover:text-white pt-1"
-                >
-                  Modifier le numéro de téléphone
+                  <Sparkles className="w-4 h-4 text-blue-200" />
+                  <span>{busy ? 'Envoi en cours...' : 'Envoyer le lien magique'}</span>
                 </button>
               </form>
             )}
@@ -412,10 +346,4 @@ export function AuthGate({ loading }: AuthGateProps) {
       </div>
     </div>
   );
-}
-
-declare global {
-  interface Window {
-    recaptchaVerifier: any;
-  }
 }
