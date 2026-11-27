@@ -481,8 +481,7 @@ export default function App() {
           />
         ) : (
           <>
-        {/* Contenu principal */}
-        <main className="flex-1 px-4 pt-5 pb-32 overflow-x-hidden">
+            <main className="flex-1 px-4 pt-5 pb-32 overflow-x-hidden">
           {dataLoading ? (
             <div className="py-24 flex flex-col items-center justify-center text-slate-400">
               <Loader2 className="w-8 h-8 animate-spin text-[#2563EB] mb-3" />
@@ -502,17 +501,27 @@ export default function App() {
             </div>
           ) : activeTab === 'home' ? (
             /* ==================== ÉCRAN ACCUEIL ==================== */
-            <div>
-              <header className="flex items-center justify-between gap-3 mb-5">
+            <div className="space-y-0">
+              <motion.header
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                className="flex items-center justify-between gap-3 mb-5"
+              >
                 <div className="flex items-center gap-3 min-w-0">
-                  <button
-                    type="button"
+                  <motion.div
+                    layoutId="devisy-logo"
                     onClick={() => setActiveTab('profile')}
                     title="Mon profil entreprise"
-                    className="w-11 h-11 rounded-full bg-[#2B374B] border border-[#384760] flex items-center justify-center text-sm font-bold text-slate-300 shrink-0 hover:bg-[#34435B] transition-colors"
+                    className="w-11 h-11 rounded-2xl overflow-hidden bg-transparent flex items-center justify-center shrink-0 cursor-pointer shadow-md hover:opacity-95 transition-opacity"
                   >
-                    {(profile.initials || 'ZP').toUpperCase()}
-                  </button>
+                    <img
+                      src="/assets/aistudio/2026_11_27-12_37_30-google-nano-banana-2.1_a200cde5.png"
+                      alt="DEVISY"
+                      className="w-full h-full object-cover"
+                      style={{ mixBlendMode: 'lighten' }}
+                    />
+                  </motion.div>
                   <div className="min-w-0">
                     <p className="text-xs text-slate-400 font-medium leading-tight">Bonjour</p>
                     <h1 className="text-[17px] font-extrabold text-white truncate leading-snug tracking-tight">
@@ -528,29 +537,38 @@ export default function App() {
                   <HelpCircle className="w-4 h-4 text-[#3B82F6]" />
                   <span>Tutoriel</span>
                 </button>
-              </header>
+              </motion.header>
 
-              {/* Grande carte bleue dictée vocale IA */}
-              <button
-                type="button"
-                onClick={() => setShowVoiceModal(true)}
-                className="w-full text-left bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.985] rounded-[24px] p-5 flex items-center gap-4 shadow-lg shadow-[#2563EB]/25 transition-all mb-5"
-              >
-                <div className="w-14 h-14 rounded-full bg-white/15 flex items-center justify-center shrink-0">
-                  <Mic className="w-7 h-7 text-white" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[18px] font-extrabold text-white leading-tight">
-                    Nouveau devis
-                  </p>
-                  <p className="text-[13.5px] text-blue-100/90 mt-0.5 leading-snug">
-                    Dictez votre chantier à la voix
-                  </p>
-                </div>
-              </button>
+                {/* Grande carte bleue dictée vocale IA */}
+                <motion.button
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.23, ease: [0.16, 1, 0.3, 1] }}
+                  type="button"
+                  onClick={() => setShowVoiceModal(true)}
+                  className="w-full text-left bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.985] rounded-[24px] p-5 flex items-center gap-4 shadow-lg shadow-[#2563EB]/25 transition-all mb-5"
+                >
+                  <div className="w-14 h-14 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+                    <Mic className="w-7 h-7 text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[18px] font-extrabold text-white leading-tight">
+                      Nouveau devis
+                    </p>
+                    <p className="text-[13.5px] text-blue-100/90 mt-0.5 leading-snug">
+                      Dictez votre chantier à la voix
+                    </p>
+                  </div>
+                </motion.button>
 
               {/* 2 Cartes Statistiques */}
-              <section className="grid grid-cols-2 gap-3 mb-5" aria-label="Statistiques">
+              <motion.section
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.31, ease: [0.16, 1, 0.3, 1] }}
+                className="grid grid-cols-2 gap-3 mb-5"
+                aria-label="Statistiques"
+              >
                 <div className="bg-[#161F30] border border-[#26334D]/75 rounded-[20px] p-4">
                   <p className="text-[13px] text-slate-400 font-medium">En attente</p>
                   <p className="text-[24px] font-extrabold text-white mt-1.5 tabular-nums tracking-tight">
@@ -563,10 +581,15 @@ export default function App() {
                     {formatMoney(stats.acceptedTotal, false)}
                   </p>
                 </div>
-              </section>
+              </motion.section>
 
               {/* Recherche client */}
-              <div className="relative mb-4">
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.39, ease: [0.16, 1, 0.3, 1] }}
+                className="relative mb-4"
+              >
                 <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
@@ -575,10 +598,15 @@ export default function App() {
                   placeholder="Rechercher un client..."
                   className="w-full h-11 pl-11 pr-4 rounded-full bg-[#11192B] border border-[#26334D] text-sm text-white placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
                 />
-              </div>
+              </motion.div>
 
               {/* Filtres statut */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 mb-4">
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.47, ease: [0.16, 1, 0.3, 1] }}
+                className="flex items-center gap-2 overflow-x-auto pb-1 mb-4"
+              >
                 {(['Tous', 'Brouillons', 'Envoyés', 'Acceptés'] as HomeFilter[]).map((tab) => {
                   const active = homeFilter === tab;
                   return (
@@ -596,7 +624,7 @@ export default function App() {
                     </button>
                   );
                 })}
-              </div>
+              </motion.div>
 
               {/* Liste récente */}
               <section className="space-y-3" aria-label="Devis récents">
@@ -651,7 +679,7 @@ export default function App() {
                   })
                 )}
               </section>
-            </div>
+              </div>
           ) : activeTab === 'quotes' ? (
             /* ==================== ÉCRAN DEVIS & FACTURES ==================== */
             <div>
@@ -993,7 +1021,6 @@ export default function App() {
               )}
             </div>
           ) : activeTab === 'clients' ? (
-            /* ==================== ÉCRAN CLIENTS ==================== */
             <div>
               <header className="flex items-center justify-between gap-3 mb-5">
                 <div>
@@ -1130,15 +1157,14 @@ export default function App() {
               </section>
             </div>
           ) : (
-            /* ==================== ÉCRAN PROFIL & TARIFS ==================== */
             <ProfileView
-              profile={profile}
-              defaultServices={defaultServices}
-              userEmail={authUser.email || ''}
-              onProfileUpdated={(updated) => setProfile(updated)}
-              onServicesUpdated={(updated) => setDefaultServices(updated)}
-              onToast={showToast}
-            />
+                profile={profile}
+                defaultServices={defaultServices}
+                userEmail={authUser.email || ''}
+                onProfileUpdated={(updated) => setProfile(updated)}
+                onServicesUpdated={(updated) => setDefaultServices(updated)}
+                onToast={showToast}
+              />
           )}
         </main>
 
