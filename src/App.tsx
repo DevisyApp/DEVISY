@@ -47,7 +47,7 @@ import { QuotePreviewView } from './components/QuotePreviewView.tsx';
 import { InvoicePreviewView } from './components/InvoicePreviewView.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
 import { ClientFormModal } from './components/ClientFormModal.tsx';
-import { TutorialModal } from './components/TutorialModal.tsx';
+import { OnboardingTour } from './components/OnboardingTour.tsx';
 import { SubscriptionPage } from './components/SubscriptionPage.tsx';
 import type {
   ArtisanProfile,
@@ -132,7 +132,9 @@ export default function App() {
 
   // Modales
   const [showVoiceModal, setShowVoiceModal] = useState(false);
-  const [showTutorialModal, setShowTutorialModal] = useState(false);
+  const [showTutorialModal, setShowTutorialModal] = useState<boolean>(() => {
+    return localStorage.getItem('devisy_onboarding_tour_seen') !== 'true';
+  });
   const [previewQuoteState, setPreviewQuoteState] = useState<{
     quoteId: number;
     justGeneratedByAI?: boolean;
@@ -543,12 +545,13 @@ export default function App() {
                     layoutId="devisy-logo"
                     onClick={() => setActiveTab('profile')}
                     title="Mon profil entreprise"
-                    className="w-11 h-11 rounded-2xl overflow-hidden bg-transparent flex items-center justify-center shrink-0 cursor-pointer shadow-md hover:opacity-95 transition-opacity"
+                    className="relative w-11 h-11 rounded-2xl overflow-hidden bg-transparent flex items-center justify-center shrink-0 cursor-pointer shadow-[0_0_20px_rgba(37,99,235,0.3)] hover:opacity-95 transition-opacity"
                   >
+                    <div className="absolute inset-0 bg-blue-600/20 blur-md pointer-events-none" />
                     <img
-                      src="/assets/aistudio/2026_11_27-12_37_30-google-nano-banana-2.1_a200cde5.png"
+                      src="/assets/aistudio/Firefly_4c131486.png"
                       alt="DEVISY"
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover relative z-10"
                       style={{ mixBlendMode: 'lighten' }}
                     />
                   </motion.div>
@@ -1334,13 +1337,12 @@ export default function App() {
           />
         )}
 
-        {/* Modale Tutoriel */}
+        {/* Modale Tutoriel / Onboarding Tour */}
         {showTutorialModal && (
-          <TutorialModal
-            onClose={() => setShowTutorialModal(false)}
-            onStartVoice={() => {
+          <OnboardingTour
+            onComplete={() => {
+              localStorage.setItem('devisy_onboarding_tour_seen', 'true');
               setShowTutorialModal(false);
-              setShowVoiceModal(true);
             }}
           />
         )}

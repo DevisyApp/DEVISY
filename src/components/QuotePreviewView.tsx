@@ -126,6 +126,72 @@ export function QuotePreviewView({
   const [activeTemplate, setActiveTemplate] = useState<QuoteTemplate>(
     quote.quoteTemplate || 'classique',
   );
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  const generateVoiceSummary = (): string => {
+    const clientName = client?.name ? client.name : 'client non spécifié';
+    const title = quote.title || 'prestation de travaux';
+    const totalTtc = formatMoneySpaced(quote.totalTTC);
+    const depositPct = Number(quote.depositPercent) || 0;
+    
+    let summary = `Devis pour ${clientName}. ${title}. Montant total : ${totalTtc} euros TTC.`;
+    if (depositPct > 0) {
+      const depositAmount = formatMoneySpaced(((Number(quote.totalTTC) || 0) * depositPct) / 100);
+      summary += ` Un acompte de ${depositPct} pourcent, soit ${depositAmount} euros, est demandé à la signature.`;
+    }
+    summary += ` Prêt pour l'envoi.`;
+    return summary;
+  };
+
+  const handleToggleSpeech = () => {
+    if (!('speechSynthesis' in window)) {
+      onToast("La synthèse vocale n'est pas supportée par votre navigateur.", 'error');
+      return;
+    }
+
+    if (isSpeaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+      onToast('Lecture arrêtée.', 'info');
+      return;
+    }
+
+    const textToRead = generateVoiceSummary();
+    const utterance = new SpeechSynthesisUtterance(textToRead);
+    utterance.lang = 'fr-FR';
+    utterance.rate = 1.05;
+    utterance.pitch = 1.0;
+
+    const voices = window.speechSynthesis.getVoices();
+    const frVoice = voices.find((v) => v.lang.startsWith('fr') || v.lang.startsWith('FR'));
+    if (frVoice) {
+      utterance.voice = frVoice;
+    }
+
+    utterance.onstart = () => {
+      setIsSpeaking(true);
+      onToast('Lecture audio du résumé en cours...', 'info');
+    };
+
+    utterance.onend = () => {
+      setIsSpeaking(false);
+    };
+
+    utterance.onerror = () => {
+      setIsSpeaking(false);
+      onToast('Erreur lors de la lecture audio.', 'error');
+    };
+
+    window.speechSynthesis.speak(utterance);
+  };
+
+  useEffect(() => {
+    return () => {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setMessageText(buildMessageTemplate(messageMode, quote, profile, client));
@@ -341,15 +407,18 @@ export function QuotePreviewView({
           </div>
         </div>
 
-        {/* Bouton "Convertir en facture" */}
+        {/* Bouton "Écouter le résumé vocal (Mains-libres)" */}
         <button
           type="button"
-          disabled={converting}
-          onClick={handleConvertToInvoice}
-          className="w-full h-11 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all"
+          onClick={handleToggleSpeech}
+          className={`w-full h-12 rounded-2xl bg-zinc-900/80 hover:bg-zinc-800 border ${
+            isSpeaking
+              ? 'border-amber-500/60 shadow-[0_0_30px_rgba(245,158,11,0.4)] text-amber-300 animate-pulse'
+              : 'border-blue-500/40 shadow-[0_0_30px_rgba(37,99,235,0.4)] text-blue-300'
+          } text-xs font-bold flex items-center justify-center gap-2.5 transition-all cursor-pointer`}
         >
-          {converting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-          <span>Convertir en facture</span>
+          <span className="text-base">{isSpeaking ? '⏸️' : '🔊'}</span>
+          <span>{isSpeaking ? 'Arrêter la lecture' : 'Écouter le résumé (Mains-libres)'}</span>
         </button>
 
         {/* Bouton "Faire signer sur place" */}

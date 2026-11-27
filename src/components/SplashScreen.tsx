@@ -48,12 +48,13 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
         transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
         className="relative flex flex-col items-center z-10"
       >
-        {/* Logo container without layoutId */}
-        <div className="relative w-36 h-36 sm:w-44 sm:h-44 flex items-center justify-center overflow-hidden rounded-[32px] bg-[#0A1020] shadow-[0_15px_35px_rgba(0,119,255,0.25)] border border-blue-500/20">
+        {/* Logo container with blue glow halo */}
+        <div className="relative w-36 h-36 sm:w-44 sm:h-44 flex items-center justify-center overflow-hidden rounded-[36px] bg-[#0A1020] shadow-[0_0_60px_rgba(37,99,235,0.45)] border border-blue-500/30">
+          <div className="absolute inset-0 bg-blue-600/30 blur-2xl pointer-events-none" />
           <img
-            src="/assets/aistudio/2026_11_27-12_37_30-google-nano-banana-2.1_a200cde5.png"
+            src="/assets/aistudio/Firefly_4c131486.png"
             alt="DEVISY Logo"
-            className="w-full h-full object-cover select-none pointer-events-none"
+            className="w-full h-full object-cover select-none pointer-events-none relative z-10"
             style={{
               mixBlendMode: 'lighten',
               filter: 'contrast(1.08) brightness(0.98)',
