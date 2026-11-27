@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import {
+  applyPromoCode,
   batchUpdateInvoiceStatus,
   batchUpdateQuoteStatus,
   convertQuoteToInvoiceRecord,
@@ -70,6 +71,23 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  // Valider un code promo / essai gratuit
+  app.post('/api/promo/apply', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const uid = req.user!.uid;
+      const { code } = req.body || {};
+      const result = await applyPromoCode(uid, code);
+      if (!result.success) {
+        res.status(400).json({ error: result.message });
+        return;
+      }
+      res.json(result);
+    } catch (err: any) {
+      console.error('POST /api/promo/apply error:', err);
+      res.status(500).json({ error: err?.message || 'Erreur lors de la validation du code promo.' });
+    }
   });
 
   // Bootstrap complet de l'utilisateur authentifié

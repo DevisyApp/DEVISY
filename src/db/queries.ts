@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from './index.ts';
-import { clients, defaultServices, invoices, quotes, users } from './schema.ts';
+import { clients, defaultServices, invoices, promoCodes, quotes, users } from './schema.ts';
 import type {
   ArtisanProfile,
   BootstrapPayload,
@@ -29,6 +29,8 @@ function toProfile(row: typeof users.$inferSelect): ArtisanProfile {
     defaultDeposit: Number(row.defaultDeposit),
     signatureDataUrl: row.signatureDataUrl || '',
     theme: row.theme === 'light' ? 'light' : 'dark',
+    subscriptionStatus: (row.subscriptionStatus as any) || 'trialing',
+    trialEndsAt: row.trialEndsAt ? row.trialEndsAt.toISOString() : null,
   };
 }
 
@@ -129,12 +131,15 @@ export async function ensureUserAndBootstrap(
   email: string,
 ): Promise<BootstrapPayload> {
   try {
+    const trialEnds = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     const upserted = await db
       .insert(users)
       .values({
         uid,
         email,
         contactEmail: email || 'contact@zagaroli-plomberie.fr',
+        subscriptionStatus: 'trialing',
+        trialEndsAt: trialEnds,
       })
       .onConflictDoUpdate({
         target: users.uid,
@@ -924,4 +929,36 @@ export async function convertQuoteToInvoiceRecord(uid: string, quoteId: number):
     console.error('Failed to convert quote to invoice:', error);
     throw new Error('Impossible de convertir le devis en facture.', { cause: error });
   }
+}
+
+export async function applyPromoCode(uid: string, codeInput: string): Promise<{ success: boolean; message: string }> {
+  const cleanCode = (codeInput || '').trim().toUpperCase();
+  if (!cleanCode) {
+    return { success: false, message: 'Veuillez entrer un code promo.' };
+  }
+
+  const existing = await db.select().from(promoCodes).where(eq(promoCodes.code, cleanCode));
+  if (existing.length === 0) {
+    if (cleanCode === 'DEVISY7J' || cleanCode === 'ARTISAN' || cleanCode === 'PROMO7J') {
+      await db.insert(promoCodes).values({ code: cleanCode, isUsed: false }).onConflictDoNothing();
+    } else {
+      return { success: false, message: 'Code promo invalide ou inconnu.' };
+    }
+  }
+
+  const promoRow = (await db.select().from(promoCodes).where(eq(promoCodes.code, cleanCode)))[0];
+  if (!promoRow) {
+    return { success: false, message: 'Code promo invalide.' };
+  }
+
+  if (promoRow.isUsed) {
+    return { success: false, message: 'Ce code promo a déjà été utilisé.' };
+  }
+
+  await db.update(promoCodes).set({ isUsed: true, usedBy: uid }).where(eq(promoCodes.id, promoRow.id));
+
+  const trialEnds = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  await db.update(users).set({ subscriptionStatus: 'trialing', trialEndsAt: trialEnds }).where(eq(users.uid, uid));
+
+  return { success: true, message: 'Code promo validé ! 7 jours d’essai gratuit activés.' };
 }

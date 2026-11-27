@@ -48,6 +48,7 @@ import { InvoicePreviewView } from './components/InvoicePreviewView.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
 import { ClientFormModal } from './components/ClientFormModal.tsx';
 import { TutorialModal } from './components/TutorialModal.tsx';
+import { SubscriptionPage } from './components/SubscriptionPage.tsx';
 import type {
   ArtisanProfile,
   Client,
@@ -219,6 +220,19 @@ export default function App() {
     clients.forEach((c) => map.set(c.id, c));
     return map;
   }, [clients]);
+
+  const isSubscribed = useMemo(() => {
+    if (!profile) return false;
+    if (profile.subscriptionStatus === 'active') return true;
+    if (profile.subscriptionStatus === 'trialing') {
+      if (!profile.trialEndsAt) return true;
+      return new Date(profile.trialEndsAt).getTime() > Date.now();
+    }
+    if (profile.trialEndsAt && new Date(profile.trialEndsAt).getTime() > Date.now()) {
+      return true;
+    }
+    return false;
+  }, [profile]);
 
   const previewQuote = useMemo(() => {
     if (!previewQuoteState) return null;
@@ -393,6 +407,14 @@ export default function App() {
       );
     }
     return <AuthGate loading={false} />;
+  }
+
+  if (authUser && dataLoading) {
+    return <AuthGate loading={true} />;
+  }
+
+  if (authUser && !isSubscribed) {
+    return <SubscriptionPage onSubscribed={loadBootstrap} onToast={showToast} />;
   }
 
   return (

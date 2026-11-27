@@ -28,6 +28,16 @@ export const users = pgTable('users', {
   nextQuoteSeq: integer('next_quote_seq').notNull().default(22),
   nextInvoiceSeq: integer('next_invoice_seq').notNull().default(1),
   seeded: boolean('seeded').notNull().default(false),
+  subscriptionStatus: text('subscription_status').notNull().default('trialing'),
+  trialEndsAt: timestamp('trial_ends_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const promoCodes = pgTable('promo_codes', {
+  id: serial('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  isUsed: boolean('is_used').notNull().default(false),
+  usedBy: text('used_by').references(() => users.uid, { onDelete: 'set null' }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
