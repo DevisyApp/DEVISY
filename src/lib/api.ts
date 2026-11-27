@@ -1,4 +1,4 @@
-import { auth } from './firebase.ts';
+import { supabase } from './supabase.ts';
 import type {
   ArtisanProfile,
   BootstrapPayload,
@@ -14,11 +14,11 @@ import type {
 } from '../types.ts';
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
-  const user = auth.currentUser;
-  if (!user) {
+  const { data: { session } } = await supabase.auth.getSession();
+  const token = session?.access_token;
+  if (!token) {
     throw new Error('Utilisateur non connecté.');
   }
-  const token = await user.getIdToken();
   return {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${token}`,

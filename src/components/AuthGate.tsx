@@ -1,12 +1,6 @@
 import { useState } from 'react';
-import { 
-  signInWithPopup, 
-  signInWithEmailAndPassword, 
-  createUserWithEmailAndPassword,
-  sendSignInLinkToEmail
-} from 'firebase/auth';
 import { FileText, Mic, ShieldCheck, Wrench, Mail, Lock, ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
-import { auth, googleAuthProvider } from '../lib/firebase.ts';
+import { supabase } from '../lib/supabase.ts';
 
 interface AuthGateProps {
   loading: boolean;
@@ -29,13 +23,15 @@ export function AuthGate({ loading }: AuthGateProps) {
     setBusy(true);
     setError('');
     try {
-      await signInWithPopup(auth, googleAuthProvider);
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin,
+        },
+      });
+      if (error) throw error;
     } catch (err: any) {
-      if (err?.code === 'auth/popup-closed-by-user') {
-        setError('Fenêtre de connexion fermée avant validation.');
-      } else {
-        setError('Connexion Google impossible. Veuillez réessayer.');
-      }
+      setError(err?.message || 'Connexion Google impossible. Veuillez réessayer.');
     } finally {
       setBusy(false);
     }
@@ -51,20 +47,15 @@ export function AuthGate({ loading }: AuthGateProps) {
     setError('');
     try {
       if (mode === 'signup') {
-        await createUserWithEmailAndPassword(auth, email, password);
+        const { error } = await supabase.auth.signUp({ email, password });
+        if (error) throw error;
+        setSuccessMsg('Compte créé ! Vérifiez vos emails ou connectez-vous.');
       } else {
-        await signInWithEmailAndPassword(auth, email, password);
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
       }
     } catch (err: any) {
-      if (err?.code === 'auth/email-already-in-use') {
-        setError('Cet email est déjà utilisé. Veuillez vous connecter.');
-      } else if (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password' || err?.code === 'auth/user-not-found') {
-        setError('Email ou mot de passe incorrect.');
-      } else if (err?.code === 'auth/weak-password') {
-        setError('Le mot de passe doit contenir au moins 6 caractères.');
-      } else {
-        setError("Erreur lors de l'authentification. Vérifiez vos informations.");
-      }
+      setError(err?.message || "Erreur lors de l'authentification. Vérifiez vos informations.");
     } finally {
       setBusy(false);
     }
@@ -79,12 +70,13 @@ export function AuthGate({ loading }: AuthGateProps) {
     setBusy(true);
     setError('');
     try {
-      const actionCodeSettings = {
-        url: window.location.href,
-        handleCodeInApp: true,
-      };
-      await sendSignInLinkToEmail(auth, email, actionCodeSettings);
-      window.localStorage.setItem('emailForSignIn', email);
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: {
+          emailRedirectTo: window.location.origin,
+        },
+      });
+      if (error) throw error;
       setSuccessMsg('Lien magique envoyé par email ! Vérifiez votre boîte de réception.');
     } catch (err: any) {
       setError(err?.message || "Erreur lors de l'envoi du lien magique.");
@@ -230,7 +222,7 @@ export function AuthGate({ loading }: AuthGateProps) {
         {authMethod === 'google' && (
           <div className="space-y-3 pt-1">
             <p className="text-xs text-slate-300 text-center">
-              Connexion ultra-rapide et sécurisée en un clic avec votre compte Google.
+              Connexion ultra-rapide et sécurisée en un clic avec votre compte Google via Supabase.
             </p>
             <button
               type="button"

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
+import type { User } from '@supabase/supabase-js';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
@@ -27,7 +27,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { auth } from './lib/firebase.ts';
+import { supabase } from './lib/supabase.ts';
 import { api } from './lib/api.ts';
 import {
   formatDateFr,
@@ -158,11 +158,19 @@ export default function App() {
   };
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
-      setAuthUser(user);
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setAuthUser(session?.user ?? null);
       setAuthLoading(false);
     });
-    return () => unsub();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthUser(session?.user ?? null);
+      setAuthLoading(false);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, []);
 
   const loadBootstrap = async () => {

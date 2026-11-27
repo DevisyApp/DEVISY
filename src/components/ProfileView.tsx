@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { signOut } from 'firebase/auth';
 import {
   Briefcase,
   ChevronDown,
@@ -12,7 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { auth } from '../lib/firebase.ts';
+import { supabase } from '../lib/supabase.ts';
 import { api } from '../lib/api.ts';
 import { formatMoney } from '../lib/format.ts';
 import { SignaturePad } from './SignaturePad.tsx';
@@ -115,7 +114,7 @@ export function ProfileView({
 
   const handleLogout = async () => {
     try {
-      await signOut(auth);
+      await supabase.auth.signOut();
     } catch {
       onToast('Impossible de vous déconnecter.', 'error');
     }
