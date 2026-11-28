@@ -33,7 +33,7 @@ export const requireAuth = async (
       res.status(401).json({ error: 'Session expirée ou invalide. Veuillez vous reconnecter.' });
       return;
     }
-    req.user = user;
+    req.user = { ...user, uid: user.id };
     next();
   } catch (err) {
     console.error('Supabase token verification error:', err);
