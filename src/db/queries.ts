@@ -131,6 +131,7 @@ export async function ensureUserAndBootstrap(
   email: string,
 ): Promise<BootstrapPayload> {
   try {
+    console.log('ensureUserAndBootstrap starting for uid:', uid, email);
     await db
       .insert(users)
       .values({
@@ -147,6 +148,25 @@ export async function ensureUserAndBootstrap(
 
     // Fetch absolute freshest user data directly from DB table users
     let userRow = (await db.select().from(users).where(eq(users.uid, uid)))[0];
+    if (!userRow) {
+      console.warn('User row not found after upsert for uid:', uid, '. Forcing insert...');
+      const inserted = await db
+        .insert(users)
+        .values({
+          uid,
+          email,
+          contactEmail: email || 'contact@zagaroli-plomberie.fr',
+          subscriptionStatus: 'free',
+          trialEndsAt: null,
+          seeded: false,
+        })
+        .returning();
+      userRow = inserted[0];
+    }
+
+    if (!userRow) {
+      throw new Error(`Utilisateur ${uid} introuvable dans la base de données.`);
+    }
 
     if (!userRow.seeded) {
       await db.insert(defaultServices).values([
@@ -968,8 +988,6 @@ export async function applyPromoCode(uid: string, codeInput: string): Promise<{ 
       return { success: false, message: 'Ce code promo a déjà été utilisé.' };
     }
 
-    await db.update(promoCodes).set({ isUsed: true, usedBy: uid }).where(eq(promoCodes.id, promoRow.id));
-
     const trialEnds = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     const updateTrialResult = await db
       .update(users)
@@ -978,8 +996,11 @@ export async function applyPromoCode(uid: string, codeInput: string): Promise<{ 
       .returning();
 
     if (!updateTrialResult || updateTrialResult.length === 0) {
+      console.error('Failed to update users table for uid:', uid);
       return { success: false, message: 'Erreur lors de la mise à jour de votre essai gratuit dans Supabase. Veuillez réessayer.' };
     }
+
+    await db.update(promoCodes).set({ isUsed: true, usedBy: uid }).where(eq(promoCodes.id, promoRow.id));
 
     return { success: true, message: 'Code promo validé ! 7 jours d’essai gratuit activés.' };
   } catch (err: any) {

@@ -78,14 +78,16 @@ async function startServer() {
     try {
       const uid = req.user!.uid;
       const { code } = req.body || {};
+      console.log('POST /api/promo/apply called for uid:', uid, 'with code:', code);
       const result = await applyPromoCode(uid, code);
+      console.log('applyPromoCode result:', result);
       if (!result.success) {
         res.status(400).json({ error: result.message });
         return;
       }
       res.json(result);
     } catch (err: any) {
-      console.error('POST /api/promo/apply error:', err);
+      console.error('POST /api/promo/apply unhandled error:', err);
       res.status(500).json({ error: err?.message || 'Erreur lors de la validation du code promo.' });
     }
   });
@@ -95,10 +97,11 @@ async function startServer() {
     try {
       const uid = req.user!.uid;
       const email = req.user!.email || '';
+      console.log('GET /api/bootstrap called for uid:', uid, email);
       const data = await ensureUserAndBootstrap(uid, email);
       res.json(data);
     } catch (err: any) {
-      console.error('GET /api/bootstrap error:', err);
+      console.error('GET /api/bootstrap unhandled error:', err);
       res.status(500).json({ error: err?.message || 'Erreur serveur lors du chargement.' });
     }
   });
