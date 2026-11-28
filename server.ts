@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import {
+  activateUserSubscription,
   applyPromoCode,
   batchUpdateInvoiceStatus,
   batchUpdateQuoteStatus,
@@ -89,6 +90,17 @@ async function startServer() {
     } catch (err: any) {
       console.error('POST /api/promo/apply unhandled error:', err);
       res.status(500).json({ error: err?.message || 'Erreur lors de la validation du code promo.' });
+    }
+  });
+
+  // Confirmer l'abonnement après retour de Stripe
+  app.post('/api/subscription/confirm', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const uid = req.user!.uid;
+      await activateUserSubscription(uid);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || 'Erreur activation abonnement.' });
     }
   });
 
