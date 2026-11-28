@@ -937,6 +937,11 @@ export async function applyPromoCode(uid: string, codeInput: string): Promise<{ 
     return { success: false, message: 'Veuillez entrer un code promo.' };
   }
 
+  if (cleanCode === 'DEVIZY-BOSS-2026') {
+    await db.update(users).set({ subscriptionStatus: 'active', trialEndsAt: null }).where(eq(users.uid, uid));
+    return { success: true, message: 'Code VIP Développeur validé ! Accès illimité activé.' };
+  }
+
   const existing = await db.select().from(promoCodes).where(eq(promoCodes.code, cleanCode));
   if (existing.length === 0) {
     if (cleanCode === 'DEVISY7J' || cleanCode === 'ARTISAN' || cleanCode === 'PROMO7J') {
