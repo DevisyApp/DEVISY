@@ -236,13 +236,11 @@ export default function App() {
 
   const isSubscribed = useMemo(() => {
     if (!profile) return false;
-    if (profile.subscriptionStatus === 'active') return true;
-    if (profile.subscriptionStatus === 'trialing') {
-      if (!profile.trialEndsAt) return true;
+    const status = profile.subscriptionStatus;
+    if (status === 'active') return true;
+    if (status === 'trialing') {
+      if (!profile.trialEndsAt) return false;
       return new Date(profile.trialEndsAt).getTime() > Date.now();
-    }
-    if (profile.trialEndsAt && new Date(profile.trialEndsAt).getTime() > Date.now()) {
-      return true;
     }
     return false;
   }, [profile]);

@@ -132,7 +132,7 @@ export async function ensureUserAndBootstrap(
 ): Promise<BootstrapPayload> {
   try {
     const trialEnds = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    const upserted = await db
+    await db
       .insert(users)
       .values({
         uid,
@@ -144,10 +144,10 @@ export async function ensureUserAndBootstrap(
       .onConflictDoUpdate({
         target: users.uid,
         set: { email },
-      })
-      .returning();
+      });
 
-    let userRow = upserted[0];
+    // Fetch absolute freshest user data directly from DB table users
+    let userRow = (await db.select().from(users).where(eq(users.uid, uid)))[0];
 
     if (!userRow.seeded) {
       await db.insert(defaultServices).values([
