@@ -252,10 +252,10 @@ async function apiFetchPromo(code: string): Promise<{ success: boolean; error?: 
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { success: false, error: data.error || 'Code invalide.' };
+      return { success: false, error: data.error || "Ce code promo n'est pas valide." };
     }
     return { success: true };
   } catch (err: any) {
-    return { success: false, error: err?.message || 'Erreur réseau.' };
+    return { success: false, error: 'Impossible de vérifier le code pour le moment, veuillez réessayer.' };
   }
 }

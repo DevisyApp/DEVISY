@@ -932,38 +932,43 @@ export async function convertQuoteToInvoiceRecord(uid: string, quoteId: number):
 }
 
 export async function applyPromoCode(uid: string, codeInput: string): Promise<{ success: boolean; message: string }> {
-  const cleanCode = (codeInput || '').trim().toUpperCase();
-  if (!cleanCode) {
-    return { success: false, message: 'Veuillez entrer un code promo.' };
-  }
-
-  if (cleanCode === 'DEVIZY-BOSS-2026') {
-    await db.update(users).set({ subscriptionStatus: 'active', trialEndsAt: null }).where(eq(users.uid, uid));
-    return { success: true, message: 'Code VIP Développeur validé ! Accès illimité activé.' };
-  }
-
-  const existing = await db.select().from(promoCodes).where(eq(promoCodes.code, cleanCode));
-  if (existing.length === 0) {
-    if (cleanCode === 'DEVISY7J' || cleanCode === 'ARTISAN' || cleanCode === 'PROMO7J') {
-      await db.insert(promoCodes).values({ code: cleanCode, isUsed: false }).onConflictDoNothing();
-    } else {
-      return { success: false, message: 'Code promo invalide ou inconnu.' };
+  try {
+    const cleanCode = (codeInput || '').trim().toUpperCase();
+    if (!cleanCode) {
+      return { success: false, message: 'Veuillez entrer un code promo.' };
     }
+
+    if (cleanCode === 'DEVIZY-BOSS-2026') {
+      await db.update(users).set({ subscriptionStatus: 'active', trialEndsAt: null }).where(eq(users.uid, uid));
+      return { success: true, message: 'Code VIP Développeur validé ! Accès illimité activé.' };
+    }
+
+    const existing = await db.select().from(promoCodes).where(eq(promoCodes.code, cleanCode));
+    if (existing.length === 0) {
+      if (cleanCode === 'DEVISY7J' || cleanCode === 'ARTISAN' || cleanCode === 'PROMO7J') {
+        await db.insert(promoCodes).values({ code: cleanCode, isUsed: false }).onConflictDoNothing();
+      } else {
+        return { success: false, message: "Ce code promo n'est pas valide." };
+      }
+    }
+
+    const promoRow = (await db.select().from(promoCodes).where(eq(promoCodes.code, cleanCode)))[0];
+    if (!promoRow) {
+      return { success: false, message: "Ce code promo n'est pas valide." };
+    }
+
+    if (promoRow.isUsed) {
+      return { success: false, message: 'Ce code promo a déjà été utilisé.' };
+    }
+
+    await db.update(promoCodes).set({ isUsed: true, usedBy: uid }).where(eq(promoCodes.id, promoRow.id));
+
+    const trialEnds = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    await db.update(users).set({ subscriptionStatus: 'trialing', trialEndsAt: trialEnds }).where(eq(users.uid, uid));
+
+    return { success: true, message: 'Code promo validé ! 7 jours d’essai gratuit activés.' };
+  } catch (err: any) {
+    console.error('applyPromoCode error:', err);
+    return { success: false, message: 'Impossible de vérifier le code pour le moment, veuillez réessayer.' };
   }
-
-  const promoRow = (await db.select().from(promoCodes).where(eq(promoCodes.code, cleanCode)))[0];
-  if (!promoRow) {
-    return { success: false, message: 'Code promo invalide.' };
-  }
-
-  if (promoRow.isUsed) {
-    return { success: false, message: 'Ce code promo a déjà été utilisé.' };
-  }
-
-  await db.update(promoCodes).set({ isUsed: true, usedBy: uid }).where(eq(promoCodes.id, promoRow.id));
-
-  const trialEnds = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  await db.update(users).set({ subscriptionStatus: 'trialing', trialEndsAt: trialEnds }).where(eq(users.uid, uid));
-
-  return { success: true, message: 'Code promo validé ! 7 jours d’essai gratuit activés.' };
 }
