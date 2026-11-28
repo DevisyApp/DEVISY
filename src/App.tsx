@@ -73,7 +73,7 @@ function StatusBadge({ status }: { status: QuoteStatus }) {
   const style = getStatusStyle(status);
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${style.pill}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 \${style.pill}`}
     >
       <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
       {status}
@@ -137,15 +137,46 @@ export default function App() {
     return localStorage.getItem('devisy_onboarding_tour_seen') !== 'true';
   });
   const [showPaymentSuccessModal, setShowPaymentSuccessModal] = useState(false);
+  const [confirmingPayment, setConfirmingPayment] = useState(() => {
+    return new URLSearchParams(window.location.search).get('payment') === 'success';
+  });
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('payment') === 'success') {
-      const newUrl = window.location.pathname + window.location.hash;
-      window.history.replaceState({}, document.title, newUrl);
-      setShowPaymentSuccessModal(true);
-    }
-  }, []);
+    if (!authUser || !confirmingPayment) return;
+
+    const confirmStripePayment = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const token = session?.access_token;
+
+        if (token) {
+          const res = await fetch('/api/subscription/confirm', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+          });
+
+          if (res.ok) {
+            await loadBootstrap();
+            setShowPaymentSuccessModal(true);
+          } else {
+            showToast('Erreur lors de la validation de votre abonnement.', 'error');
+          }
+        }
+      } catch (err) {
+        showToast('Impossible de confirmer le paiement pour le moment.', 'error');
+      } finally {
+        const newUrl = window.location.pathname + window.location.hash;
+        window.history.replaceState({}, document.title, newUrl);
+        setConfirmingPayment(false);
+      }
+    };
+
+    confirmStripePayment();
+  }, [authUser, confirmingPayment]);
+
   const [previewQuoteState, setPreviewQuoteState] = useState<{
     quoteId: number;
     justGeneratedByAI?: boolean;
@@ -420,7 +451,7 @@ export default function App() {
     return <AuthGate loading={false} />;
   }
 
-  if (authUser && dataLoading) {
+  if (authUser && (dataLoading || confirmingPayment)) {
     return <AuthGate loading={true} />;
   }
 
@@ -656,7 +687,7 @@ export default function App() {
                       key={tab}
                       type="button"
                       onClick={() => setHomeFilter(tab)}
-                      className={`px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all whitespace-nowrap shrink-0 ${
+                      className={`px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all whitespace-nowrap shrink-0 \${
                         active
                           ? 'bg-[#2563EB] text-white shadow-md shadow-[#2563EB]/25'
                           : 'bg-[#161F30] text-slate-200 border border-[#26334D] hover:bg-[#1C263B]'
@@ -735,7 +766,7 @@ export default function App() {
                         setSelectMode((prev) => !prev);
                         setSelectedQuoteIds([]);
                       }}
-                      className={`h-10 px-3 rounded-full text-xs font-semibold border transition-colors inline-flex items-center gap-1.5 ${
+                      className={`h-10 px-3 rounded-full text-xs font-semibold border transition-colors inline-flex items-center gap-1.5 \${
                         selectMode
                           ? 'bg-[#2563EB]/20 border-[#2563EB] text-[#93C5FD]'
                           : 'bg-[#161F30] border-[#26334D] text-slate-300 hover:text-white'
@@ -926,7 +957,7 @@ export default function App() {
                                 else openQuotePreview(q.id);
                               }
                             }}
-                            className={`rounded-[20px] p-4 transition-all cursor-pointer border flex items-start gap-3 ${
+                            className={`rounded-[20px] p-4 transition-all cursor-pointer border flex items-start gap-3 \${
                               selectMode && checked
                                 ? 'bg-[#192642] border-[#2563EB]'
                                 : 'bg-[#121A2C] hover:bg-[#162035] border-[#26334D]'
@@ -1044,7 +1075,7 @@ export default function App() {
                                 {inv.title || 'Facture'}
                               </h3>
                               <span
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${stStyle.pill}`}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 \${stStyle.pill}`}
                               >
                                 <span className={`w-1.5 h-1.5 rounded-full ${stStyle.dot}`} />
                                 {inv.status}
@@ -1098,7 +1129,7 @@ export default function App() {
                   <div className="bg-[#161F30] border border-[#26334D] rounded-[20px] p-8 text-center">
                     <p className="text-sm font-semibold text-white">Aucun client trouvé</p>
                     <p className="text-xs text-slate-400 mt-1">
-                      Ajoutez un client ou dictez son nom lors de la création d&apos;un devis.
+                      Ajoutez un client ou dictez son nom lors de la création d'un devis.
                     </p>
                   </div>
                 ) : (
@@ -1302,91 +1333,4 @@ export default function App() {
                 if (exists) return prev.map((q) => (q.id === saved.id ? saved : q));
                 return [saved, ...prev];
               });
-              if (!keepOpen) {
-                setEditorState(null);
-                if (wasCreate) {
-                  openQuotePreview(saved.id, false);
-                }
-              } else if (editorState.mode === 'edit') {
-                setEditorState({ ...editorState, quote: saved });
-              }
-            }}
-            onDeleted={(id) => {
-              setQuotes((prev) => prev.filter((q) => q.id !== id));
-              setEditorState(null);
-              if (previewQuoteState?.quoteId === id) {
-                setPreviewQuoteState(null);
-              }
-            }}
-            onToast={showToast}
-          />
-        )}
-
-        {/* Modale Client */}
-        {clientModalState.open && (
-          <ClientFormModal
-            client={clientModalState.client}
-            onClose={() => setClientModalState({ open: false, client: null })}
-            onSaved={(saved, isNew) => {
-              if (isNew) {
-                setClients((prev) => [saved, ...prev]);
-              } else {
-                setClients((prev) => prev.map((c) => (c.id === saved.id ? saved : c)));
-              }
-              setClientModalState({ open: false, client: null });
-            }}
-            onDeleted={(id) => {
-              setClients((prev) => prev.filter((c) => c.id !== id));
-              setQuotes((prev) =>
-                prev.map((q) => (q.clientId === id ? { ...q, clientId: null } : q)),
-              );
-              setClientModalState({ open: false, client: null });
-            }}
-            onToast={showToast}
-          />
-        )}
-
-        {/* Modale Tutoriel / Onboarding Tour */}
-        {showTutorialModal && (
-          <OnboardingTour
-            onComplete={() => {
-              localStorage.setItem('devisy_onboarding_tour_seen', 'true');
-              setShowTutorialModal(false);
-            }}
-          />
-        )}
-
-        {/* Modale de Remerciement après Paiement Stripe Réussi */}
-        {showPaymentSuccessModal && (
-          <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              className="bg-[#121A2C] border border-blue-500/40 rounded-[28px] p-6 sm:p-8 max-w-sm w-full text-center shadow-[0_0_50px_rgba(37,99,235,0.3)] space-y-5"
-            >
-              <div className="w-16 h-16 rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center mx-auto shadow-lg shadow-blue-500/20">
-                <Sparkles className="w-8 h-8" />
-              </div>
-              <div className="space-y-2">
-                <h2 className="text-xl font-black text-white">Merci et bienvenue sur Devisy ! 🎉</h2>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  Votre Devisy Pass est désormais actif. Fini la paperasse le soir : découvrez en 30 secondes comment créer vos premiers devis à la voix.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowPaymentSuccessModal(false);
-                  setShowTutorialModal(true);
-                }}
-                className="w-full h-12 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.985] text-sm font-bold text-white shadow-lg shadow-[#2563EB]/35 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <span>Commencer le tutoriel 🚀</span>
-              </button>
-            </motion.div>
-          </div>
-        )}
-      </motion.div>
-    </div>
-  );
-}
+              if
