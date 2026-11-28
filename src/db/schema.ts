@@ -28,7 +28,7 @@ export const users = pgTable('users', {
   nextQuoteSeq: integer('next_quote_seq').notNull().default(22),
   nextInvoiceSeq: integer('next_invoice_seq').notNull().default(1),
   seeded: boolean('seeded').notNull().default(false),
-  subscriptionStatus: text('subscription_status').notNull().default('trialing'),
+  subscriptionStatus: text('subscription_status').notNull().default('free'),
   trialEndsAt: timestamp('trial_ends_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });

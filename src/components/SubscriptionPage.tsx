@@ -27,10 +27,15 @@ export function SubscriptionPage({ onSubscribed, onToast }: SubscriptionPageProp
         onToast('Accès Pro activé ! Bienvenue sur Devisy Pro.', 'success');
         onSubscribed();
       } else {
-        setErrorMsg(res.error || 'Code invalide ou déjà utilisé.');
+        const errText = res.error || "Ce code promo n'est pas valide.";
+        setErrorMsg(errText);
+        onToast(errText, 'error');
+        window.alert(errText);
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Erreur lors de la validation du code.');
+      const errText = err?.message || 'Impossible de vérifier le code pour le moment, veuillez réessayer.';
+      setErrorMsg(errText);
+      window.alert(errText);
     } finally {
       setBusy(false);
     }

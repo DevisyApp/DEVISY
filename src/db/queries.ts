@@ -131,15 +131,14 @@ export async function ensureUserAndBootstrap(
   email: string,
 ): Promise<BootstrapPayload> {
   try {
-    const trialEnds = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     await db
       .insert(users)
       .values({
         uid,
         email,
         contactEmail: email || 'contact@zagaroli-plomberie.fr',
-        subscriptionStatus: 'trialing',
-        trialEndsAt: trialEnds,
+        subscriptionStatus: 'free',
+        trialEndsAt: null,
       })
       .onConflictDoUpdate({
         target: users.uid,
@@ -939,7 +938,15 @@ export async function applyPromoCode(uid: string, codeInput: string): Promise<{ 
     }
 
     if (cleanCode === 'DEVIZY-BOSS-2026') {
-      await db.update(users).set({ subscriptionStatus: 'active', trialEndsAt: null }).where(eq(users.uid, uid));
+      const updateResult = await db
+        .update(users)
+        .set({ subscriptionStatus: 'active', trialEndsAt: null })
+        .where(eq(users.uid, uid))
+        .returning();
+
+      if (!updateResult || updateResult.length === 0) {
+        return { success: false, message: 'Erreur lors de la mise à jour de votre profil dans Supabase. Veuillez réessayer.' };
+      }
       return { success: true, message: 'Code VIP Développeur validé ! Accès illimité activé.' };
     }
 
@@ -964,7 +971,15 @@ export async function applyPromoCode(uid: string, codeInput: string): Promise<{ 
     await db.update(promoCodes).set({ isUsed: true, usedBy: uid }).where(eq(promoCodes.id, promoRow.id));
 
     const trialEnds = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    await db.update(users).set({ subscriptionStatus: 'trialing', trialEndsAt: trialEnds }).where(eq(users.uid, uid));
+    const updateTrialResult = await db
+      .update(users)
+      .set({ subscriptionStatus: 'trialing', trialEndsAt: trialEnds })
+      .where(eq(users.uid, uid))
+      .returning();
+
+    if (!updateTrialResult || updateTrialResult.length === 0) {
+      return { success: false, message: 'Erreur lors de la mise à jour de votre essai gratuit dans Supabase. Veuillez réessayer.' };
+    }
 
     return { success: true, message: 'Code promo validé ! 7 jours d’essai gratuit activés.' };
   } catch (err: any) {
