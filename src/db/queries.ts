@@ -1007,6 +1007,7 @@ export async function applyPromoCode(uid: string, codeInput: string): Promise<{ 
     console.error('applyPromoCode error:', err);
     return { success: false, message: 'Impossible de vérifier le code pour le moment, veuillez réessayer.' };
   }
+  }
   export async function activateUserSubscription(uid: string): Promise<void> {
   await db
     .update(users)
