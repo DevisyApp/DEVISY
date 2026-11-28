@@ -1013,4 +1013,3 @@ export async function applyPromoCode(uid: string, codeInput: string): Promise<{ 
     .set({ subscriptionStatus: 'active', trialEndsAt: null })
     .where(eq(users.uid, uid));
 }
-}
