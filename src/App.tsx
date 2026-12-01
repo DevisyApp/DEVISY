@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -86,7 +86,10 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [dataLoading, setDataLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('payment') !== 'success';
+  });
   const [onboardingCompleted, setOnboardingCompleted] = useState<boolean>(() => {
     return localStorage.getItem('devisy_onboarding_completed') === 'true';
   });
@@ -137,15 +140,15 @@ export default function App() {
     return localStorage.getItem('devisy_onboarding_tour_seen') !== 'true';
   });
   const [showPaymentSuccessModal, setShowPaymentSuccessModal] = useState(false);
-
-  useEffect(() => {
+  const [pendingPaymentSuccess, setPendingPaymentSuccess] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('payment') === 'success') {
-      const newUrl = window.location.pathname + window.location.hash;
-      window.history.replaceState({}, document.title, newUrl);
-      setShowPaymentSuccessModal(true);
-    }
-  }, []);
+    return params.get('payment') === 'success';
+  });
+  const [confirmingPayment, setConfirmingPayment] = useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('payment') === 'success';
+  });
+  const paymentConfirmStartedRef = useRef(false);
   const [previewQuoteState, setPreviewQuoteState] = useState<{
     quoteId: number;
     justGeneratedByAI?: boolean;
@@ -206,8 +209,11 @@ export default function App() {
 
   useEffect(() => {
     if (authUser) {
-      loadBootstrap();
+      if (!pendingPaymentSuccess && !paymentConfirmStartedRef.current) {
+        loadBootstrap();
+      }
     } else {
+      paymentConfirmStartedRef.current = false;
       setClients([]);
       setQuotes([]);
       setInvoices([]);
@@ -218,6 +224,59 @@ export default function App() {
       setPreviewInvoiceState(null);
     }
   }, [authUser]);
+
+  useEffect(() => {
+    if (!authUser || !pendingPaymentSuccess || paymentConfirmStartedRef.current) {
+      return;
+    }
+    paymentConfirmStartedRef.current = true;
+
+    const confirmPayment = async () => {
+      setConfirmingPayment(true);
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        const token = session?.access_token;
+        if (!token) {
+          throw new Error('Session expirée. Veuillez vous reconnecter.');
+        }
+
+        const res = await fetch('/api/subscription/confirm', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Impossible de confirmer l'abonnement.");
+        }
+
+        if (data.profile) {
+          setProfile(data.profile);
+        }
+
+        const newUrl = window.location.pathname + window.location.hash;
+        window.history.replaceState({}, document.title, newUrl);
+        await loadBootstrap();
+        setShowPaymentSuccessModal(true);
+      } catch (err: any) {
+        console.error('Payment confirmation error:', err);
+        showToast(
+          err?.message || "Erreur lors de l'activation de votre abonnement.",
+          'error',
+        );
+        await loadBootstrap();
+      } finally {
+        setPendingPaymentSuccess(false);
+        setConfirmingPayment(false);
+      }
+    };
+
+    confirmPayment();
+  }, [authUser, pendingPaymentSuccess]);
 
   const isLight = false;
 
@@ -420,7 +479,7 @@ export default function App() {
     return <AuthGate loading={false} />;
   }
 
-  if (authUser && dataLoading) {
+  if (authUser && (dataLoading || confirmingPayment)) {
     return <AuthGate loading={true} />;
   }
 
@@ -1347,7 +1406,7 @@ export default function App() {
         )}
 
         {/* Modale Tutoriel / Onboarding Tour */}
-        {showTutorialModal && (
+        {showTutorialModal && !showPaymentSuccessModal && (
           <OnboardingTour
             onComplete={() => {
               localStorage.setItem('devisy_onboarding_tour_seen', 'true');

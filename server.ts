@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -9,6 +10,7 @@ import {
   applyPromoCode,
   batchUpdateInvoiceStatus,
   batchUpdateQuoteStatus,
+  confirmUserSubscription,
   convertQuoteToInvoiceRecord,
   createClientRecord,
   createDefaultService,
@@ -24,6 +26,7 @@ import {
   updateDefaultService,
   updateInvoiceRecord,
   updateQuoteRecord,
+  updateSubscriptionByEmailOrUid,
   updateUserProfile,
 } from './src/db/queries.ts';
 import { generateStructuredQuoteFromSpeech } from './src/lib/gemini.ts';
@@ -64,9 +67,123 @@ function getValidUntilISO(): string {
   return `${y}-${m}-${day}`;
 }
 
+function verifyStripeSignature(
+  rawBody: Buffer,
+  signatureHeader: string | undefined,
+  secret: string,
+): boolean {
+  if (!signatureHeader || !secret) return false;
+  const parts = signatureHeader.split(',');
+  let timestamp = '';
+  const signatures: string[] = [];
+
+  for (const part of parts) {
+    const [key, value] = part.split('=');
+    if (key === 't' && value) timestamp = value;
+    if (key === 'v1' && value) signatures.push(value);
+  }
+
+  if (!timestamp || signatures.length === 0) return false;
+  const tsNum = Number(timestamp);
+  if (!Number.isFinite(tsNum) || Math.abs(Math.floor(Date.now() / 1000) - tsNum) > 300) {
+    return false;
+  }
+
+  const signedPayload = `${timestamp}.${rawBody.toString('utf8')}`;
+  const expected = crypto
+    .createHmac('sha256', secret)
+    .update(signedPayload, 'utf8')
+    .digest('hex');
+
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  return signatures.some((sig) => {
+    const sigBuf = Buffer.from(sig, 'utf8');
+    return sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf);
+  });
+}
+
 async function startServer() {
   const app = express();
   const PORT = 3000;
+
+  // Webhook Stripe (doit lire le corps brut AVANT express.json pour vérifier la signature)
+  app.post(
+    '/api/webhooks/stripe',
+    express.raw({ type: 'application/json' }),
+    async (req, res) => {
+      const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+      if (!webhookSecret) {
+        console.error('STRIPE_WEBHOOK_SECRET is not configured');
+        res.status(503).json({ error: 'Webhook Stripe non configuré sur le serveur.' });
+        return;
+      }
+
+      const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.from('');
+      const sigHeader = req.headers['stripe-signature'];
+      const signature = Array.isArray(sigHeader) ? sigHeader[0] : sigHeader;
+
+      if (!verifyStripeSignature(rawBody, signature, webhookSecret)) {
+        res.status(400).json({ error: 'Signature Stripe invalide.' });
+        return;
+      }
+
+      try {
+        const event = JSON.parse(rawBody.toString('utf8'));
+        const eventType = String(event?.type || '');
+        const obj = event?.data?.object || {};
+
+        if (
+          eventType === 'checkout.session.completed' ||
+          eventType === 'invoice.paid' ||
+          eventType === 'customer.subscription.created' ||
+          eventType === 'customer.subscription.updated'
+        ) {
+          const status = obj?.status;
+          const isActiveEvent =
+            eventType === 'checkout.session.completed' ||
+            eventType === 'invoice.paid' ||
+            status === 'active' ||
+            status === 'trialing';
+
+          if (isActiveEvent) {
+            const clientRefUid =
+              typeof obj?.client_reference_id === 'string'
+                ? obj.client_reference_id
+                : typeof obj?.metadata?.user_id === 'string'
+                ? obj.metadata.user_id
+                : null;
+            const customerEmail =
+              typeof obj?.customer_details?.email === 'string'
+                ? obj.customer_details.email
+                : typeof obj?.customer_email === 'string'
+                ? obj.customer_email
+                : null;
+
+            await updateSubscriptionByEmailOrUid({
+              uid: clientRefUid,
+              email: customerEmail,
+              status: 'active',
+            });
+          }
+        } else if (eventType === 'customer.subscription.deleted') {
+          const clientRefUid =
+            typeof obj?.metadata?.user_id === 'string' ? obj.metadata.user_id : null;
+          const customerEmail =
+            typeof obj?.customer_email === 'string' ? obj.customer_email : null;
+          await updateSubscriptionByEmailOrUid({
+            uid: clientRefUid,
+            email: customerEmail,
+            status: 'inactive',
+          });
+        }
+
+        res.json({ received: true });
+      } catch (err: any) {
+        console.error('POST /api/webhooks/stripe error:', err);
+        res.status(400).json({ error: 'Payload Stripe invalide.' });
+      }
+    },
+  );
 
   app.use(express.json({ limit: '15mb' }));
 
@@ -74,14 +191,28 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  // Confirmer l'abonnement après retour de paiement (?payment=success)
+  app.post('/api/subscription/confirm', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const uid = req.user!.uid;
+      const email = req.user!.email || '';
+      const result = await confirmUserSubscription(uid, email);
+      res.json(result);
+    } catch (err: any) {
+      console.error('POST /api/subscription/confirm error:', err);
+      res.status(500).json({
+        error: err?.message || "Impossible de confirmer l'abonnement pour le moment.",
+      });
+    }
+  });
+
   // Valider un code promo / essai gratuit
   app.post('/api/promo/apply', requireAuth, async (req: AuthRequest, res) => {
     try {
       const uid = req.user!.uid;
+      const email = req.user!.email || '';
       const { code } = req.body || {};
-      console.log('POST /api/promo/apply called for uid:', uid, 'with code:', code);
-      const result = await applyPromoCode(uid, code);
-      console.log('applyPromoCode result:', result);
+      const result = await applyPromoCode(uid, code, email);
       if (!result.success) {
         res.status(400).json({ error: result.message });
         return;
@@ -109,7 +240,6 @@ async function startServer() {
     try {
       const uid = req.user!.uid;
       const email = req.user!.email || '';
-      console.log('GET /api/bootstrap called for uid:', uid, email);
       const data = await ensureUserAndBootstrap(uid, email);
       res.json(data);
     } catch (err: any) {

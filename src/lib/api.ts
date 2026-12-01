@@ -45,6 +45,14 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
 export const api = {
   bootstrap: () => apiFetch<BootstrapPayload>('/api/bootstrap'),
 
+  confirmSubscription: () =>
+    apiFetch<{ success: boolean; profile: ArtisanProfile; supabaseSyncError?: string }>(
+      '/api/subscription/confirm',
+      {
+        method: 'POST',
+      },
+    ),
+
   updateProfile: (profile: ArtisanProfile) =>
     apiFetch<ArtisanProfile>('/api/profile', {
       method: 'PUT',

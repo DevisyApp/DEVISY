@@ -30,12 +30,11 @@ export function SubscriptionPage({ onSubscribed, onToast }: SubscriptionPageProp
         const errText = res.error || "Ce code promo n'est pas valide.";
         setErrorMsg(errText);
         onToast(errText, 'error');
-        window.alert(errText);
       }
     } catch (err: any) {
       const errText = err?.message || 'Impossible de vérifier le code pour le moment, veuillez réessayer.';
       setErrorMsg(errText);
-      window.alert(errText);
+      onToast(errText, 'error');
     } finally {
       setBusy(false);
     }

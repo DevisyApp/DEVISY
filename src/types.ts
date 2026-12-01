@@ -31,7 +31,7 @@ export interface ArtisanProfile {
   defaultDeposit: number;
   signatureDataUrl: string;
   theme: 'dark' | 'light';
-  subscriptionStatus?: 'active' | 'trialing' | 'inactive';
+  subscriptionStatus?: 'active' | 'trialing' | 'inactive' | 'free';
   trialEndsAt?: string | null;
 }
 

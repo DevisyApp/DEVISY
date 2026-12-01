@@ -1,6 +1,10 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from './index.ts';
 import { clients, defaultServices, invoices, promoCodes, quotes, users } from './schema.ts';
+import {
+  fetchSupabaseUserSubscription,
+  syncSupabaseUserSubscription,
+} from '../lib/supabaseAdmin.ts';
 import type {
   ArtisanProfile,
   BootstrapPayload,
@@ -29,7 +33,7 @@ function toProfile(row: typeof users.$inferSelect): ArtisanProfile {
     defaultDeposit: Number(row.defaultDeposit),
     signatureDataUrl: row.signatureDataUrl || '',
     theme: row.theme === 'light' ? 'light' : 'dark',
-    subscriptionStatus: (row.subscriptionStatus as any) || 'trialing',
+    subscriptionStatus: (row.subscriptionStatus as ArtisanProfile['subscriptionStatus']) || 'free',
     trialEndsAt: row.trialEndsAt ? row.trialEndsAt.toISOString() : null,
   };
 }
@@ -166,6 +170,34 @@ export async function ensureUserAndBootstrap(
 
     if (!userRow) {
       throw new Error(`Utilisateur ${uid} introuvable dans la base de données.`);
+    }
+
+    // If SUPABASE_SERVICE_ROLE_KEY is configured, check Supabase users table for active/trialing status
+    const supaSub = await fetchSupabaseUserSubscription(uid);
+    if (supaSub?.subscription_status) {
+      const supaStatus = supaSub.subscription_status;
+      const supaTrialDate = supaSub.trial_ends_at ? new Date(supaSub.trial_ends_at) : null;
+      const supaHasAccess =
+        supaStatus === 'active' ||
+        (supaStatus === 'trialing' && supaTrialDate !== null && supaTrialDate.getTime() > Date.now());
+
+      if (
+        supaHasAccess &&
+        (userRow.subscriptionStatus !== supaStatus ||
+          (userRow.trialEndsAt?.toISOString() || null) !== (supaTrialDate?.toISOString() || null))
+      ) {
+        const synced = await db
+          .update(users)
+          .set({
+            subscriptionStatus: supaStatus,
+            trialEndsAt: supaTrialDate,
+          })
+          .where(eq(users.uid, uid))
+          .returning();
+        if (synced[0]) {
+          userRow = synced[0];
+        }
+      }
     }
 
     if (!userRow.seeded) {
@@ -950,14 +982,103 @@ export async function convertQuoteToInvoiceRecord(uid: string, quoteId: number):
   }
 }
 
-export async function applyPromoCode(uid: string, codeInput: string): Promise<{ success: boolean; message: string }> {
+export async function confirmUserSubscription(
+  uid: string,
+  email: string,
+): Promise<{ success: boolean; profile: ArtisanProfile; supabaseSyncError?: string }> {
+  await db
+    .insert(users)
+    .values({
+      uid,
+      email: email || '',
+      contactEmail: email || 'contact@zagaroli-plomberie.fr',
+      subscriptionStatus: 'active',
+      trialEndsAt: null,
+    })
+    .onConflictDoUpdate({
+      target: users.uid,
+      set: {
+        subscriptionStatus: 'active',
+        trialEndsAt: null,
+        ...(email ? { email } : {}),
+      },
+    });
+
+  const userRow = (await db.select().from(users).where(eq(users.uid, uid)))[0];
+  if (!userRow) {
+    throw new Error('Impossible de confirmer votre abonnement.');
+  }
+
+  const syncRes = await syncSupabaseUserSubscription(uid, 'active', null);
+  return {
+    success: true,
+    profile: toProfile(userRow),
+    ...(syncRes.ok ? {} : { supabaseSyncError: syncRes.error }),
+  };
+}
+
+export async function updateSubscriptionByEmailOrUid(params: {
+  uid?: string | null;
+  email?: string | null;
+  status: 'active' | 'inactive';
+}): Promise<boolean> {
+  const { uid, email, status } = params;
+  let targetUid = uid || null;
+
+  if (!targetUid && email) {
+    const matched = await db.select().from(users).where(eq(users.email, email));
+    if (matched[0]) {
+      targetUid = matched[0].uid;
+    }
+  }
+
+  if (!targetUid) {
+    return false;
+  }
+
+  const updated = await db
+    .update(users)
+    .set({
+      subscriptionStatus: status,
+      trialEndsAt: status === 'active' ? null : undefined,
+    })
+    .where(eq(users.uid, targetUid))
+    .returning();
+
+  await syncSupabaseUserSubscription(targetUid, status, null);
+  return updated.length > 0;
+}
+
+export async function applyPromoCode(
+  uid: string,
+  codeInput: string,
+  email = '',
+): Promise<{ success: boolean; message: string }> {
   try {
     const cleanCode = (codeInput || '').trim().toUpperCase();
     if (!cleanCode) {
       return { success: false, message: 'Veuillez entrer un code promo.' };
     }
 
-    if (cleanCode === 'DEVIZY-BOSS-2026') {
+    // Ensure user row exists before updating subscription status
+    await db
+      .insert(users)
+      .values({
+        uid,
+        email,
+        contactEmail: email || 'contact@zagaroli-plomberie.fr',
+        subscriptionStatus: 'free',
+        trialEndsAt: null,
+      })
+      .onConflictDoNothing({ target: users.uid });
+
+    const devCode = (process.env.DEV_PROMO_CODE || '').trim().toUpperCase();
+    const isVipDevCode =
+      cleanCode === 'DEVIZY-BOSS-2026' ||
+      cleanCode === 'DEVISY-BOSS-2026' ||
+      (Boolean(devCode) && cleanCode === devCode);
+
+    if (isVipDevCode) {
       const updateResult = await db
         .update(users)
         .set({ subscriptionStatus: 'active', trialEndsAt: null })
@@ -965,8 +1086,20 @@ export async function applyPromoCode(uid: string, codeInput: string): Promise<{ 
         .returning();
 
       if (!updateResult || updateResult.length === 0) {
-        return { success: false, message: 'Erreur lors de la mise à jour de votre profil dans Supabase. Veuillez réessayer.' };
+        return {
+          success: false,
+          message: 'Erreur lors de la mise à jour de votre profil : utilisateur introuvable.',
+        };
       }
+
+      const supaSync = await syncSupabaseUserSubscription(uid, 'active', null);
+      if (!supaSync.ok && supaSync.error) {
+        return {
+          success: false,
+          message: `Erreur Supabase lors de l'activation : ${supaSync.error}`,
+        };
+      }
+
       return { success: true, message: 'Code VIP Développeur validé ! Accès illimité activé.' };
     }
 
@@ -997,7 +1130,18 @@ export async function applyPromoCode(uid: string, codeInput: string): Promise<{ 
 
     if (!updateTrialResult || updateTrialResult.length === 0) {
       console.error('Failed to update users table for uid:', uid);
-      return { success: false, message: 'Erreur lors de la mise à jour de votre essai gratuit dans Supabase. Veuillez réessayer.' };
+      return {
+        success: false,
+        message: 'Erreur lors de la mise à jour de votre essai gratuit : utilisateur introuvable.',
+      };
+    }
+
+    const supaSync = await syncSupabaseUserSubscription(uid, 'trialing', trialEnds);
+    if (!supaSync.ok && supaSync.error) {
+      return {
+        success: false,
+        message: `Erreur Supabase : ${supaSync.error}`,
+      };
     }
 
     await db.update(promoCodes).set({ isUsed: true, usedBy: uid }).where(eq(promoCodes.id, promoRow.id));
@@ -1005,7 +1149,10 @@ export async function applyPromoCode(uid: string, codeInput: string): Promise<{ 
     return { success: true, message: 'Code promo validé ! 7 jours d’essai gratuit activés.' };
   } catch (err: any) {
     console.error('applyPromoCode error:', err);
-    return { success: false, message: 'Impossible de vérifier le code pour le moment, veuillez réessayer.' };
+    return {
+      success: false,
+      message: 'Impossible de vérifier le code pour le moment, veuillez réessayer.',
+    };
   }
   }
   export async function activateUserSubscription(uid: string): Promise<void> {
