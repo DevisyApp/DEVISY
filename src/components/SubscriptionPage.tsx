@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Sparkles, CheckCircle2, ShieldCheck, Mic, FileText, Send, Zap, ArrowRight, Lock } from 'lucide-react';
-import { api } from '../lib/api.ts';
+import { Sparkles, ShieldCheck, Mic, FileText, Send, Zap, ArrowRight } from 'lucide-react';
+import type { ArtisanProfile } from '../types.ts';
 
 interface SubscriptionPageProps {
-  onSubscribed: () => void;
+  onSubscribed: (updatedProfile?: ArtisanProfile) => void;
   onToast: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
 
@@ -24,8 +24,8 @@ export function SubscriptionPage({ onSubscribed, onToast }: SubscriptionPageProp
     try {
       const res = await apiFetchPromo(promoCode.trim());
       if (res.success) {
-        onToast('Accès Pro activé ! Bienvenue sur Devisy Pro.', 'success');
-        onSubscribed();
+        onToast(res.message || 'Accès Pro activé ! Bienvenue sur Devisy Pro.', 'success');
+        onSubscribed(res.profile);
       } else {
         const errText = res.error || "Ce code promo n'est pas valide.";
         setErrorMsg(errText);
@@ -240,7 +240,9 @@ export function SubscriptionPage({ onSubscribed, onToast }: SubscriptionPageProp
   );
 }
 
-async function apiFetchPromo(code: string): Promise<{ success: boolean; error?: string }> {
+async function apiFetchPromo(
+  code: string,
+): Promise<{ success: boolean; message?: string; profile?: ArtisanProfile; error?: string }> {
   try {
     const { supabase } = await import('../lib/supabase.ts');
     const { data: { session } } = await supabase.auth.getSession();
@@ -248,6 +250,7 @@ async function apiFetchPromo(code: string): Promise<{ success: boolean; error?: 
 
     const res = await fetch('/api/promo/apply', {
       method: 'POST',
+      cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -258,8 +261,12 @@ async function apiFetchPromo(code: string): Promise<{ success: boolean; error?: 
     if (!res.ok) {
       return { success: false, error: data.error || "Ce code promo n'est pas valide." };
     }
-    return { success: true };
-  } catch (err: any) {
+    return {
+      success: true,
+      message: typeof data.message === 'string' ? data.message : undefined,
+      profile: data.profile as ArtisanProfile | undefined,
+    };
+  } catch {
     return { success: false, error: 'Impossible de vérifier le code pour le moment, veuillez réessayer.' };
   }
 }

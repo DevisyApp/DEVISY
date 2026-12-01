@@ -72,7 +72,7 @@ RÈGLES STRICTES ET IMPÉRATIVES :
    - Le déplacement si un déplacement est mentionné : designation "Forfait déplacement", quantite: 1, unite: "forfait", prixUnitaireHT: montant mentionné OU le forfait déplacement du profil (${params.profile.travelFee} € HT) si non précisé.
    - Toute autre fourniture ou prestation mentionnée (en t'aidant des tarifs par défaut si pertinent).
    - Tous les montants doivent être des nombres positifs (HT).
-5. "tva" : renvoie uniquement 5.5, 10 ou 20. Utilise le taux mentionné dans le texte, ou sinon le taux par défaut du profil (${params.profile.defaultVat}).
+5. "tva" : renvoie uniquement 0, 5.5, 10 ou 20. Utilise le taux mentionné dans le texte, ou sinon le taux par défaut du profil (${params.profile.defaultVat}).
 6. "acomptePourcent" : renvoie le pourcentage d'acompte mentionné dans le texte, ou sinon ${params.profile.defaultDeposit || 30}.
 
 PROFIL DE L'ARTISAN :
@@ -127,7 +127,7 @@ ${clientsContext}`;
           },
           tva: {
             type: Type.NUMBER,
-            description: 'Taux de TVA : 5.5, 10 ou 20',
+            description: 'Taux de TVA : 0, 5.5, 10 ou 20',
           },
           acomptePourcent: {
             type: Type.NUMBER,
@@ -150,10 +150,11 @@ ${clientsContext}`;
     throw new Error("Le format JSON retourné par Gemini est invalide.");
   }
 
-  const validVats = [5.5, 10, 20];
-  const vat = validVats.includes(Number(parsed.tva))
-    ? Number(parsed.tva)
-    : Number(params.profile.defaultVat) || 10;
+  const validVats = [0, 5.5, 10, 20];
+  const fallbackVat = Number.isFinite(Number(params.profile.defaultVat))
+    ? Number(params.profile.defaultVat)
+    : 10;
+  const vat = validVats.includes(Number(parsed.tva)) ? Number(parsed.tva) : fallbackVat;
 
   const cleanLines = Array.isArray(parsed.lignes)
     ? parsed.lignes

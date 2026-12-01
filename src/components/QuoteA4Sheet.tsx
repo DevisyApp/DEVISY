@@ -138,21 +138,31 @@ export function QuoteA4Sheet({ quote, profile, client, docType = 'quote' }: Quot
           {/* Haut gauche : Infos entreprise */}
           <div className="col-span-6 min-w-0 space-y-1">
             <div className="flex items-center gap-2">
-              <div
-                className={`w-7 h-7 rounded-md ${cfg.primaryBg} text-white flex items-center justify-center text-[10px] font-extrabold shrink-0 shadow-sm`}
-              >
-                {(
-                  profile.initials ||
-                  (profile.companyName || '')
-                    .trim()
-                    .split(/\s+/)
-                    .filter(Boolean)
-                    .slice(0, 2)
-                    .map((w) => w[0])
-                    .join('') ||
-                  'ME'
-                ).toUpperCase()}
-              </div>
+              {profile.logoDataUrl ? (
+                <div className="w-9 h-9 rounded-md border border-[#E2E8F0] bg-white p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+                  <img
+                    src={profile.logoDataUrl}
+                    alt={profile.companyName || 'Logo'}
+                    className="max-w-full max-h-full object-contain"
+                  />
+                </div>
+              ) : (
+                <div
+                  className={`w-7 h-7 rounded-md ${cfg.primaryBg} text-white flex items-center justify-center text-[10px] font-extrabold shrink-0 shadow-sm`}
+                >
+                  {(
+                    profile.initials ||
+                    (profile.companyName || '')
+                      .trim()
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((w) => w[0])
+                      .join('') ||
+                    'ME'
+                  ).toUpperCase()}
+                </div>
+              )}
               <p className="text-[12px] sm:text-[13px] font-extrabold text-[#0F172A] leading-tight break-words">
                 {profile.companyName || 'Entreprise'}
               </p>
@@ -263,6 +273,11 @@ export function QuoteA4Sheet({ quote, profile, client, docType = 'quote' }: Quot
                 ? `Devis valable jusqu'au ${formatDateNumeric(quote.validUntil)}. Acompte de ${depositPct}% (${formatMoneySpaced(depositAmount)}) à la signature. Solde payable à réception de facture.`
                 : `Devis valable jusqu'au ${formatDateNumeric(quote.validUntil)}. Paiement à réception de facture.`}
             </p>
+            {Number(quote.vatRate) === 0 && (
+              <p className="text-[8px] italic text-[#475569] leading-[1.35]">
+                TVA non applicable, art. 293 B du CGI.
+              </p>
+            )}
           </div>
 
           <div className={`col-span-6 min-w-0 border ${cfg.borderCol} rounded-md overflow-hidden bg-white`}>

@@ -19,6 +19,16 @@ import type {
   QuoteTemplate,
 } from '../types.ts';
 
+const MAX_IMAGE_DATA_URL_LENGTH = 2_500_000;
+const SAFE_IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/;
+
+function sanitizeImageDataUrl(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > MAX_IMAGE_DATA_URL_LENGTH) return '';
+  return SAFE_IMAGE_DATA_URL_RE.test(trimmed) ? trimmed : '';
+}
+
 function toProfile(row: typeof users.$inferSelect): ArtisanProfile {
   return {
     companyName: row.companyName,
@@ -32,6 +42,8 @@ function toProfile(row: typeof users.$inferSelect): ArtisanProfile {
     travelFee: Number(row.travelFee),
     defaultDeposit: Number(row.defaultDeposit),
     signatureDataUrl: row.signatureDataUrl || '',
+    logoDataUrl: row.logoDataUrl || '',
+    profileConfigured: Boolean(row.profileConfigured || row.companyName.trim().length > 0),
     theme: row.theme === 'light' ? 'light' : 'dark',
     subscriptionStatus: (row.subscriptionStatus as ArtisanProfile['subscriptionStatus']) || 'free',
     trialEndsAt: row.trialEndsAt ? row.trialEndsAt.toISOString() : null,
@@ -274,11 +286,9 @@ export async function updateUserProfile(
       defaultDeposit: Number.isFinite(Number(payload.defaultDeposit))
         ? Math.min(100, Math.max(0, Number(payload.defaultDeposit)))
         : 30,
-      signatureDataUrl:
-        typeof payload.signatureDataUrl === 'string' &&
-        payload.signatureDataUrl.startsWith('data:image/')
-          ? payload.signatureDataUrl
-          : '',
+      signatureDataUrl: sanitizeImageDataUrl(payload.signatureDataUrl),
+      logoDataUrl: sanitizeImageDataUrl(payload.logoDataUrl),
+      profileConfigured: Boolean(payload.profileConfigured || trimmedCompany.length > 0),
       theme: payload.theme === 'light' ? 'light' : 'dark',
     };
 
@@ -965,7 +975,7 @@ export async function applyPromoCode(
   uid: string,
   codeInput: string,
   email = '',
-): Promise<{ success: boolean; message: string }> {
+): Promise<{ success: boolean; message: string; profile?: ArtisanProfile }> {
   try {
     const cleanCode = (codeInput || '').trim().toUpperCase();
     if (!cleanCode) {
@@ -994,8 +1004,8 @@ export async function applyPromoCode(
 
     const devCode = (process.env.DEV_PROMO_CODE || '').trim().toUpperCase();
     const isVipDevCode =
-      cleanCode === 'DEVIZY-BOSS-2026' ||
       cleanCode === 'DEVISY-BOSS-2026' ||
+      cleanCode === 'DEVIZY-BOSS-2026' ||
       (Boolean(devCode) && cleanCode === devCode);
 
     if (isVipDevCode) {
@@ -1014,13 +1024,14 @@ export async function applyPromoCode(
 
       const supaSync = await syncSupabaseUserSubscription(uid, 'active', null);
       if (!supaSync.ok && supaSync.error) {
-        return {
-          success: false,
-          message: `Erreur Supabase lors de l'activation : ${supaSync.error}`,
-        };
+        console.warn('Non-blocking Supabase sync warning for DEVISY-BOSS-2026:', supaSync.error);
       }
 
-      return { success: true, message: 'Code VIP Développeur validé ! Accès illimité activé.' };
+      return {
+        success: true,
+        message: 'Accès complet et illimité activé ! Bienvenue sur Devisy Pro.',
+        profile: toProfile(updateResult[0]),
+      };
     }
 
     const existing = await db.select().from(promoCodes).where(eq(promoCodes.code, cleanCode));
@@ -1066,7 +1077,11 @@ export async function applyPromoCode(
 
     await db.update(promoCodes).set({ isUsed: true, usedBy: uid }).where(eq(promoCodes.id, promoRow.id));
 
-    return { success: true, message: 'Code promo validé ! 7 jours d’essai gratuit activés.' };
+    return {
+      success: true,
+      message: 'Code promo validé ! 7 jours d’essai gratuit activés.',
+      profile: toProfile(updateTrialResult[0]),
+    };
   } catch (err: any) {
     console.error('applyPromoCode error:', err);
     return {

@@ -49,6 +49,7 @@ import { InvoicePreviewView } from './components/InvoicePreviewView.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
 import { ClientFormModal } from './components/ClientFormModal.tsx';
 import { OnboardingTour } from './components/OnboardingTour.tsx';
+import { CompanySetupModal } from './components/CompanySetupModal.tsx';
 import { SubscriptionPage } from './components/SubscriptionPage.tsx';
 import type {
   ArtisanProfile,
@@ -106,6 +107,8 @@ export default function App() {
     travelFee: 50,
     defaultDeposit: 30,
     signatureDataUrl: '',
+    logoDataUrl: '',
+    profileConfigured: false,
     theme: 'dark',
   });
   const [defaultServices, setDefaultServices] = useState<DefaultService[]>([]);
@@ -139,6 +142,8 @@ export default function App() {
   const [showTutorialModal, setShowTutorialModal] = useState<boolean>(() => {
     return localStorage.getItem('devisy_onboarding_tour_seen') !== 'true';
   });
+  const [bootstrapLoaded, setBootstrapLoaded] = useState(false);
+  const [companySetupDismissed, setCompanySetupDismissed] = useState(false);
   const [showPaymentSuccessModal, setShowPaymentSuccessModal] = useState(false);
   const [pendingPaymentSuccess, setPendingPaymentSuccess] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -205,10 +210,12 @@ export default function App() {
       setClients(data.clients);
       setQuotes(data.quotes);
       setInvoices(data.invoices || []);
+      setBootstrapLoaded(true);
 
       // Si l'artisan a déjà configuré son profil ou créé des données sur un autre appareil,
       // on ne réaffiche pas le tutoriel d'accueil sur ce nouvel appareil.
       const hasExistingAccountData =
+        Boolean(data.profile.profileConfigured) ||
         Boolean(data.profile.companyName?.trim()) ||
         data.clients.length > 0 ||
         data.quotes.length > 0 ||
@@ -235,6 +242,8 @@ export default function App() {
       }
     } else {
       paymentConfirmStartedRef.current = false;
+      setBootstrapLoaded(false);
+      setCompanySetupDismissed(false);
       setProfile({
         companyName: '',
         initials: '',
@@ -247,6 +256,8 @@ export default function App() {
         travelFee: 50,
         defaultDeposit: 30,
         signatureDataUrl: '',
+        logoDataUrl: '',
+        profileConfigured: false,
         theme: 'dark',
       });
       setClients([]);
@@ -535,7 +546,20 @@ export default function App() {
   }
 
   if (authUser && !isSubscribed) {
-    return <SubscriptionPage onSubscribed={() => loadBootstrap(false)} onToast={showToast} />;
+    return (
+      <SubscriptionPage
+        onSubscribed={(updatedProfile) => {
+          if (updatedProfile) {
+            setProfile(updatedProfile);
+            setBootstrapLoaded(true);
+            loadBootstrap(true);
+          } else {
+            loadBootstrap(false);
+          }
+        }}
+        onToast={showToast}
+      />
+    );
   }
 
   return (
@@ -664,15 +688,27 @@ export default function App() {
                     layoutId="devisy-logo"
                     onClick={() => setActiveTab('profile')}
                     title="Mon profil entreprise"
-                    className="relative w-11 h-11 rounded-2xl overflow-hidden bg-transparent flex items-center justify-center shrink-0 cursor-pointer shadow-[0_0_20px_rgba(37,99,235,0.3)] hover:opacity-95 transition-opacity"
+                    className={`relative w-11 h-11 rounded-2xl overflow-hidden flex items-center justify-center shrink-0 cursor-pointer shadow-[0_0_20px_rgba(37,99,235,0.3)] hover:opacity-95 transition-opacity ${
+                      profile.logoDataUrl ? 'bg-white p-1 border border-[#26334D]' : 'bg-transparent'
+                    }`}
                   >
-                    <div className="absolute inset-0 bg-blue-600/20 blur-md pointer-events-none" />
-                    <img
-                      src="/assets/aistudio/Firefly_4c131486.png"
-                      alt="DEVISY"
-                      className="w-full h-full object-cover relative z-10"
-                      style={{ mixBlendMode: 'lighten' }}
-                    />
+                    {profile.logoDataUrl ? (
+                      <img
+                        src={profile.logoDataUrl}
+                        alt={profile.companyName || 'Logo entreprise'}
+                        className="w-full h-full object-contain relative z-10"
+                      />
+                    ) : (
+                      <>
+                        <div className="absolute inset-0 bg-blue-600/20 blur-md pointer-events-none" />
+                        <img
+                          src="/assets/aistudio/Firefly_4c131486.png"
+                          alt="DEVISY"
+                          className="w-full h-full object-cover relative z-10"
+                          style={{ mixBlendMode: 'lighten' }}
+                        />
+                      </>
+                    )}
                   </motion.div>
                   <div className="min-w-0">
                     <p className="text-xs text-slate-400 font-medium leading-tight">Bonjour</p>
@@ -1462,9 +1498,29 @@ export default function App() {
             onComplete={() => {
               localStorage.setItem('devisy_onboarding_tour_seen', 'true');
               setShowTutorialModal(false);
+              setCompanySetupDismissed(false);
             }}
           />
         )}
+
+        {/* Modale de configuration initiale de l'entreprise */}
+        {bootstrapLoaded &&
+          !showPaymentSuccessModal &&
+          !showTutorialModal &&
+          !companySetupDismissed &&
+          !profile.profileConfigured &&
+          !profile.companyName.trim() && (
+            <CompanySetupModal
+              profile={profile}
+              userEmail={authUser.email || ''}
+              onCompleted={(updatedProfile) => {
+                setProfile(updatedProfile);
+                setCompanySetupDismissed(true);
+                showToast('Entreprise configurée ! Vous êtes prêt à créer vos devis.');
+              }}
+              onSkip={() => setCompanySetupDismissed(true)}
+            />
+          )}
 
         {/* Modale de Remerciement après Paiement Stripe Réussi */}
         {showPaymentSuccessModal && (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Briefcase,
   ChevronDown,
@@ -9,11 +9,13 @@ import {
   Save,
   Tag,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase.ts';
 import { api } from '../lib/api.ts';
 import { formatMoney } from '../lib/format.ts';
+import { processCompanyLogoFile } from '../lib/logoUpload.ts';
 import { SignaturePad } from './SignaturePad.tsx';
 import type { ArtisanProfile, DefaultService } from '../types.ts';
 
@@ -39,6 +41,8 @@ export function ProfileView({
   const [subTab, setSubTab] = useState<'company' | 'rates'>('company');
   const [form, setForm] = useState<ArtisanProfile>(profile);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   // Formulaire ajout / édition de prestation par défaut
   const [editingServiceId, setEditingServiceId] = useState<number | null>(null);
@@ -50,6 +54,22 @@ export function ProfileView({
   useEffect(() => {
     setForm(profile);
   }, [profile]);
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingLogo(true);
+    try {
+      const dataUrl = await processCompanyLogoFile(file);
+      setForm((prev) => ({ ...prev, logoDataUrl: dataUrl }));
+      onToast('Logo importé. Pensez à enregistrer le profil.', 'info');
+    } catch (err: any) {
+      onToast(err?.message || "Impossible d'importer ce logo.", 'error');
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,19 +177,29 @@ export function ProfileView({
 
       {/* Carte aperçu entreprise */}
       <div className={`${cardCls} border rounded-[20px] p-4 flex items-center gap-3.5 mb-4`}>
-        <div className="w-14 h-14 rounded-full bg-[#2563EB] flex items-center justify-center text-lg font-extrabold text-white shrink-0 shadow-md shadow-[#2563EB]/25">
-          {(
-            form.initials ||
-            form.companyName
-              .trim()
-              .split(/\s+/)
-              .filter(Boolean)
-              .slice(0, 2)
-              .map((w) => w[0])
-              .join('') ||
-            'ME'
-          ).toUpperCase()}
-        </div>
+        {form.logoDataUrl ? (
+          <div className="w-14 h-14 rounded-2xl bg-white p-1.5 border border-[#26334D] flex items-center justify-center shrink-0 overflow-hidden shadow-md">
+            <img
+              src={form.logoDataUrl}
+              alt={form.companyName || 'Logo entreprise'}
+              className="max-w-full max-h-full object-contain"
+            />
+          </div>
+        ) : (
+          <div className="w-14 h-14 rounded-full bg-[#2563EB] flex items-center justify-center text-lg font-extrabold text-white shrink-0 shadow-md shadow-[#2563EB]/25">
+            {(
+              form.initials ||
+              form.companyName
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((w) => w[0])
+                .join('') ||
+              'ME'
+            ).toUpperCase()}
+          </div>
+        )}
         <div className="min-w-0">
           <p className={`text-base font-bold ${isLight ? 'text-slate-900' : 'text-white'} truncate`}>
             {form.companyName || 'Mon entreprise'}
@@ -249,6 +279,57 @@ export function ProfileView({
                 className={`w-full h-11 px-3 rounded-xl border text-sm font-bold text-center uppercase ${inputCls} focus:outline-none`}
               />
             </div>
+          </div>
+
+          {/* Logo de l'entreprise (optionnel) */}
+          <div className="p-3.5 rounded-2xl bg-[#11192B] border border-[#26334D] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              {form.logoDataUrl ? (
+                <div className="w-12 h-12 rounded-xl bg-white p-1 border border-[#26334D] flex items-center justify-center shrink-0 overflow-hidden">
+                  <img
+                    src={form.logoDataUrl}
+                    alt="Logo entreprise"
+                    className="max-w-full max-h-full object-contain"
+                  />
+                </div>
+              ) : (
+                <div className="w-12 h-12 rounded-xl bg-[#161F30] border border-[#26334D] flex items-center justify-center text-xs font-bold text-slate-400 shrink-0">
+                  Logo
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-white">Logo entreprise (optionnel)</p>
+                <p className="text-[11px] text-slate-400 truncate">Affiché sur vos devis et factures PDF</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                disabled={uploadingLogo}
+                onClick={() => logoInputRef.current?.click()}
+                className="h-9 px-3 rounded-xl bg-[#161F30] hover:bg-[#1E293B] border border-[#26334D] text-xs font-semibold text-white inline-flex items-center gap-1.5"
+              >
+                {uploadingLogo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5 text-[#60A5FA]" />}
+                <span>{form.logoDataUrl ? 'Changer' : 'Importer'}</span>
+              </button>
+              {form.logoDataUrl && (
+                <button
+                  type="button"
+                  onClick={() => setForm((prev) => ({ ...prev, logoDataUrl: '' }))}
+                  aria-label="Retirer le logo"
+                  className="w-9 h-9 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 flex items-center justify-center"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <input
+              ref={logoInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleLogoUpload}
+              className="hidden"
+            />
           </div>
 
           {/* Tarifs de base */}
@@ -351,6 +432,7 @@ export function ProfileView({
                   onChange={(e) => setForm({ ...form, defaultVat: parseFloat(e.target.value) })}
                   className={`custom-select w-full h-11 px-3.5 pr-9 rounded-xl border text-sm ${inputCls} focus:outline-none`}
                 >
+                  <option value="0">0 % (Franchise en base)</option>
                   <option value="5.5">5,5 %</option>
                   <option value="10">10 %</option>
                   <option value="20">20 %</option>

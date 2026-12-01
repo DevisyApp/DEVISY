@@ -30,6 +30,8 @@ export interface ArtisanProfile {
   travelFee: number;
   defaultDeposit: number;
   signatureDataUrl: string;
+  logoDataUrl?: string;
+  profileConfigured?: boolean;
   theme: 'dark' | 'light';
   subscriptionStatus?: 'active' | 'trialing' | 'inactive' | 'free';
   trialEndsAt?: string | null;

@@ -268,6 +268,8 @@ async function startServer() {
           travelFee: Number(body.travelFee),
           defaultDeposit: Number(body.defaultDeposit),
           signatureDataUrl: typeof body.signatureDataUrl === 'string' ? body.signatureDataUrl : '',
+          logoDataUrl: typeof body.logoDataUrl === 'string' ? body.logoDataUrl : '',
+          profileConfigured: Boolean(body.profileConfigured),
           theme: body.theme === 'light' ? 'light' : 'dark',
         },
         authEmail,

@@ -24,6 +24,8 @@ export const users = pgTable('users', {
   travelFee: doublePrecision('travel_fee').notNull().default(50),
   defaultDeposit: doublePrecision('default_deposit').notNull().default(30),
   signatureDataUrl: text('signature_data_url').notNull().default(''),
+  logoDataUrl: text('logo_data_url').notNull().default(''),
+  profileConfigured: boolean('profile_configured').notNull().default(false),
   theme: text('theme').notNull().default('dark'),
   nextQuoteSeq: integer('next_quote_seq').notNull().default(1),
   nextInvoiceSeq: integer('next_invoice_seq').notNull().default(1),

@@ -127,33 +127,59 @@ function buildDocumentPdf(
   const rightColX = rightX - rightColW; // 110 mm
 
   // --- Colonne Gauche : Entreprise ---
-  doc.setFillColor(...palette.primary);
-  doc.roundedRect(marginX, y, 11, 11, 2.2, 2.2, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
-  const pdfInitials = (
-    profile.initials ||
-    (profile.companyName || '')
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0])
-      .join('') ||
-    'ME'
-  )
-    .slice(0, 3)
-    .toUpperCase();
-  doc.text(pdfInitials, marginX + 5.5, y + 7, { align: 'center' });
+  let logoRendered = false;
+  if (profile.logoDataUrl && profile.logoDataUrl.startsWith('data:image/')) {
+    try {
+      const fmt = detectImageFormat(profile.logoDataUrl);
+      const props = doc.getImageProperties(profile.logoDataUrl);
+      const boxSize = 13;
+      const ratio = props.width > 0 && props.height > 0 ? props.width / props.height : 1;
+      let drawW = boxSize;
+      let drawH = boxSize;
+      if (ratio >= 1) {
+        drawH = boxSize / ratio;
+      } else {
+        drawW = boxSize * ratio;
+      }
+      const dx = marginX + (boxSize - drawW) / 2;
+      const dy = y + (boxSize - drawH) / 2;
+      doc.addImage(profile.logoDataUrl, fmt, dx, dy, drawW, drawH, undefined, 'FAST');
+      logoRendered = true;
+    } catch (err) {
+      console.error('Skipping unreadable company logo in PDF:', err);
+    }
+  }
 
+  if (!logoRendered) {
+    doc.setFillColor(...palette.primary);
+    doc.roundedRect(marginX, y, 11, 11, 2.2, 2.2, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    const pdfInitials = (
+      profile.initials ||
+      (profile.companyName || '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('') ||
+      'ME'
+    )
+      .slice(0, 3)
+      .toUpperCase();
+    doc.text(pdfInitials, marginX + 5.5, y + 7, { align: 'center' });
+  }
+
+  const nameOffsetX = logoRendered ? 16 : 14;
   doc.setTextColor(...darkInk);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13.5);
-  const companyNameLines = doc.splitTextToSize(profile.companyName || 'Entreprise', leftColW - 14);
-  doc.text(companyNameLines, marginX + 14, y + 4.8);
+  const companyNameLines = doc.splitTextToSize(profile.companyName || 'Entreprise', leftColW - nameOffsetX);
+  doc.text(companyNameLines, marginX + nameOffsetX, y + 4.8);
 
-  let leftY = Math.max(y + 14, y + 4.8 + companyNameLines.length * 5.2 + 1.5);
+  let leftY = Math.max(y + (logoRendered ? 15.5 : 14), y + 4.8 + companyNameLines.length * 5.2 + 1.5);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(...mutedInk);
@@ -384,12 +410,16 @@ function buildDocumentPdf(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(...mutedInk);
-  const condText =
+  const baseCondText =
     docType === 'invoice'
       ? `Facture payable à réception. Échéance au ${formatDateFr(docItem.validUntil)}.`
       : depositPct > 0
       ? `Devis valable jusqu'au ${formatDateFr(docItem.validUntil)}. Acompte de ${depositPct}% (${formatMoneyEuro(depositAmount)}) à la signature. Solde payable à réception de facture.`
       : `Devis valable jusqu'au ${formatDateFr(docItem.validUntil)}. Paiement à réception de facture.`;
+  const condText =
+    Number(docItem.vatRate) === 0
+      ? `${baseCondText} TVA non applicable, art. 293 B du CGI.`
+      : baseCondText;
   const condLines = doc.splitTextToSize(condText, contentW - totalsBoxW - 10);
   doc.text(condLines, marginX, y + 9.5);
 

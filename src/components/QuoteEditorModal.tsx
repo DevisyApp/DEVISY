@@ -74,7 +74,11 @@ export function QuoteEditorModal({
       : '',
   );
   const [vatRate, setVatRate] = useState<number>(
-    isEdit ? quote.vatRate : profile.defaultVat || 10,
+    isEdit
+      ? quote.vatRate
+      : Number.isFinite(Number(profile.defaultVat))
+      ? Number(profile.defaultVat)
+      : 10,
   );
   const [createdAt, setCreatedAt] = useState<string>(
     isEdit ? quote.createdAt : getTodayISO(),
@@ -257,7 +261,9 @@ export function QuoteEditorModal({
           setTitle('');
           setStatus('Brouillon');
           setClientId('');
-          setVatRate(profile.defaultVat || 10);
+          setVatRate(
+            Number.isFinite(Number(profile.defaultVat)) ? Number(profile.defaultVat) : 10,
+          );
           setCreatedAt(getTodayISO());
           setValidUntil(getDefaultValidUntilISO());
           setTotalHT('');
@@ -435,6 +441,7 @@ export function QuoteEditorModal({
                 onChange={(e) => handleVatChange(parseFloat(e.target.value))}
                 className="custom-select h-9 pl-3.5 pr-7 rounded-full bg-[#1C263B] border border-[#2C3A57] text-xs font-medium text-slate-200 focus:outline-none focus:border-[#2563EB] cursor-pointer"
               >
+                <option value="0">TVA 0% (Franchise)</option>
                 <option value="5.5">TVA 5.5%</option>
                 <option value="10">TVA 10%</option>
                 <option value="20">TVA 20%</option>
