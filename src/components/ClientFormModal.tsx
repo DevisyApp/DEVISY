@@ -110,7 +110,7 @@ export function ClientFormModal({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex : Monsieur Jean Martin"
+              placeholder="Ex : Nom du client ou société"
               className="w-full h-11 px-4 rounded-xl bg-[#0F172A] border border-[#26334D] text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB]"
             />
           </div>

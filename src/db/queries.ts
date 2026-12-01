@@ -141,7 +141,15 @@ export async function ensureUserAndBootstrap(
       .values({
         uid,
         email,
-        contactEmail: email || 'contact@zagaroli-plomberie.fr',
+        companyName: '',
+        initials: '',
+        siret: '',
+        address: '',
+        phone: '',
+        contactEmail: email || '',
+        nextQuoteSeq: 1,
+        nextInvoiceSeq: 1,
+        seeded: true,
         subscriptionStatus: 'free',
         trialEndsAt: null,
       })
@@ -159,10 +167,17 @@ export async function ensureUserAndBootstrap(
         .values({
           uid,
           email,
-          contactEmail: email || 'contact@zagaroli-plomberie.fr',
+          companyName: '',
+          initials: '',
+          siret: '',
+          address: '',
+          phone: '',
+          contactEmail: email || '',
+          nextQuoteSeq: 1,
+          nextInvoiceSeq: 1,
+          seeded: true,
           subscriptionStatus: 'free',
           trialEndsAt: null,
-          seeded: false,
         })
         .returning();
       userRow = inserted[0];
@@ -201,151 +216,14 @@ export async function ensureUserAndBootstrap(
     }
 
     if (!userRow.seeded) {
-      await db.insert(defaultServices).values([
-        {
-          userUid: uid,
-          designation: "Main-d'œuvre qualifiée",
-          unit: 'h',
-          unitPrice: 65,
-        },
-        {
-          userUid: uid,
-          designation: 'Forfait déplacement',
-          unit: 'forfait',
-          unitPrice: 50,
-        },
-        {
-          userUid: uid,
-          designation: 'Recherche de fuite & diagnostic',
-          unit: 'forfait',
-          unitPrice: 85,
-        },
-        {
-          userUid: uid,
-          designation: 'Dépose et évacuation ancien matériel',
-          unit: 'forfait',
-          unitPrice: 140,
-        },
-      ]);
-
-      const insertedClients = await db
-        .insert(clients)
-        .values([
-          {
-            userUid: uid,
-            name: 'Monsieur Jean Martin',
-            phone: '06 42 18 55 12',
-            email: 'jean.martin@email.fr',
-            address: '28 Avenue Jean Jaurès, 69007 Lyon',
-          },
-          {
-            userUid: uid,
-            name: 'Gérard Lacombe',
-            phone: '06 77 31 09 44',
-            email: 'g.lacombe@orange.fr',
-            address: '5 Impasse des Lilas, 69100 Villeurbanne',
-          },
-          {
-            userUid: uid,
-            name: 'Madame Dupont',
-            phone: '07 81 23 64 10',
-            email: 'mme.dupont@gmail.com',
-            address: '92 Cours Vitton, 69006 Lyon',
-          },
-        ])
-        .returning();
-
-      const jean = insertedClients.find((c) => c.name === 'Monsieur Jean Martin');
-      const gerard = insertedClients.find((c) => c.name === 'Gérard Lacombe');
-      const dupont = insertedClients.find((c) => c.name === 'Madame Dupont');
-
-      await db.insert(quotes).values([
-        {
-          userUid: uid,
-          number: 'DEV-2026-21',
-          title: 'Nouveau devis',
-          clientId: null,
-          status: 'Brouillon',
-          vatRate: 10,
-          validUntil: '2026-12-26',
-          createdAt: '2026-11-25',
-          totalHT: 0,
-          totalTTC: 0,
-          depositPercent: 30,
-          includePhotosInPdf: false,
-          lines: [],
-          photos: [],
-          quoteTemplate: 'classique',
-        },
-        {
-          userUid: uid,
-          number: 'DEV-2026-20',
-          title: 'Rénovation salle de bain',
-          clientId: jean?.id ?? null,
-          status: 'Accepté',
-          vatRate: 10,
-          validUntil: '2026-12-26',
-          createdAt: '2026-11-26',
-          totalHT: 2880,
-          totalTTC: 3168,
-          depositPercent: 30,
-          includePhotosInPdf: true,
-          lines: [
-            { designation: 'Dépose ancienne baignoire et évacuation', qty: 1, unit: 'forfait', unitPrice: 480 },
-            { designation: "Fourniture et pose douche à l'italienne", qty: 1, unit: 'u', unitPrice: 1650 },
-            { designation: 'Meuble double vasque et robinetterie', qty: 1, unit: 'u', unitPrice: 750 },
-          ],
-          photos: [],
-          quoteTemplate: 'moderne',
-        },
-        {
-          userUid: uid,
-          number: 'DEV-2026-19',
-          title: 'Changement de radiateur',
-          clientId: gerard?.id ?? null,
-          status: 'Envoyé',
-          vatRate: 10,
-          validUntil: '2026-12-26',
-          createdAt: '2026-11-26',
-          totalHT: 417.27,
-          totalTTC: 459,
-          depositPercent: 30,
-          includePhotosInPdf: false,
-          lines: [
-            { designation: 'Vidange circuit et dépose radiateur', qty: 1, unit: 'forfait', unitPrice: 120 },
-            { designation: 'Radiateur acier + robinet thermostatique', qty: 1, unit: 'u', unitPrice: 297.27 },
-          ],
-          photos: [],
-          quoteTemplate: 'artisanal',
-        },
-        {
-          userUid: uid,
-          number: 'DEV-2026-18',
-          title: 'Remplacement chaudière',
-          clientId: dupont?.id ?? null,
-          status: 'Envoyé',
-          vatRate: 20,
-          validUntil: '2026-12-26',
-          createdAt: '2026-11-26',
-          totalHT: 300,
-          totalTTC: 360,
-          depositPercent: 30,
-          includePhotosInPdf: false,
-          lines: [
-            { designation: 'Remplacement chauffe-eau', qty: 1, unit: 'u', unitPrice: 300 },
-            { designation: 'Remplacement du tuyau de machine à laver', qty: 1, unit: 'u', unitPrice: 0 },
-          ],
-          photos: [],
-          quoteTemplate: 'classique',
-        },
-      ]);
-
       const updatedUser = await db
         .update(users)
-        .set({ seeded: true, nextQuoteSeq: 22 })
+        .set({ seeded: true })
         .where(eq(users.uid, uid))
         .returning();
-      userRow = updatedUser[0];
+      if (updatedUser[0]) {
+        userRow = updatedUser[0];
+      }
     }
 
     const [serviceRows, clientRows, quoteRows, invoiceRows] = await Promise.all([
@@ -371,29 +249,55 @@ export async function ensureUserAndBootstrap(
 export async function updateUserProfile(
   uid: string,
   payload: ArtisanProfile,
+  authEmail = '',
 ): Promise<ArtisanProfile> {
   try {
+    const trimmedCompany = payload.companyName.trim();
+    const derivedInitials = trimmedCompany
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase();
+
+    const profileFields = {
+      companyName: trimmedCompany,
+      initials: (payload.initials.trim() || derivedInitials).slice(0, 3).toUpperCase(),
+      siret: payload.siret.trim(),
+      address: payload.address.trim(),
+      phone: payload.phone.trim(),
+      contactEmail: payload.email.trim(),
+      defaultVat: Number.isFinite(Number(payload.defaultVat)) ? Math.max(0, Number(payload.defaultVat)) : 10,
+      hourlyRate: Number.isFinite(Number(payload.hourlyRate)) ? Math.max(0, Number(payload.hourlyRate)) : 65,
+      travelFee: Number.isFinite(Number(payload.travelFee)) ? Math.max(0, Number(payload.travelFee)) : 50,
+      defaultDeposit: Number.isFinite(Number(payload.defaultDeposit))
+        ? Math.min(100, Math.max(0, Number(payload.defaultDeposit)))
+        : 30,
+      signatureDataUrl:
+        typeof payload.signatureDataUrl === 'string' &&
+        payload.signatureDataUrl.startsWith('data:image/')
+          ? payload.signatureDataUrl
+          : '',
+      theme: payload.theme === 'light' ? 'light' : 'dark',
+    };
+
     const updated = await db
-      .update(users)
-      .set({
-        companyName: payload.companyName.trim() || 'Mon Entreprise',
-        initials: (payload.initials.trim() || 'ZP').slice(0, 3).toUpperCase(),
-        siret: payload.siret.trim(),
-        address: payload.address.trim(),
-        phone: payload.phone.trim(),
-        contactEmail: payload.email.trim(),
-        defaultVat: Number(payload.defaultVat) || 10,
-        hourlyRate: Math.max(0, Number(payload.hourlyRate) || 65),
-        travelFee: Math.max(0, Number(payload.travelFee) || 50),
-        defaultDeposit: Math.min(100, Math.max(0, Number(payload.defaultDeposit) || 30)),
-        signatureDataUrl:
-          typeof payload.signatureDataUrl === 'string' &&
-          payload.signatureDataUrl.startsWith('data:image/')
-            ? payload.signatureDataUrl
-            : '',
-        theme: payload.theme === 'light' ? 'light' : 'dark',
+      .insert(users)
+      .values({
+        uid,
+        email: authEmail || profileFields.contactEmail || '',
+        ...profileFields,
+        nextQuoteSeq: 1,
+        nextInvoiceSeq: 1,
+        seeded: true,
+        subscriptionStatus: 'free',
+        trialEndsAt: null,
       })
-      .where(eq(users.uid, uid))
+      .onConflictDoUpdate({
+        target: users.uid,
+        set: profileFields,
+      })
       .returning();
 
     if (!updated[0]) {
@@ -526,7 +430,7 @@ export async function deleteClientRecord(uid: string, id: number): Promise<void>
 
 export async function allocateQuoteNumber(uid: string): Promise<string> {
   const userRows = await db.select().from(users).where(eq(users.uid, uid));
-  const seq = userRows[0]?.nextQuoteSeq ?? 22;
+  const seq = userRows[0]?.nextQuoteSeq ?? 1;
   await db
     .update(users)
     .set({ nextQuoteSeq: seq + 1 })
@@ -582,7 +486,7 @@ export async function createQuoteRecord(
         title: input.title.trim() || 'Nouveau devis',
         clientId: validClientId,
         status: input.status,
-        vatRate: Number(input.vatRate) || 10,
+        vatRate: Number.isFinite(Number(input.vatRate)) ? Math.max(0, Number(input.vatRate)) : 10,
         validUntil: input.validUntil,
         createdAt: input.createdAt,
         totalHT: Number(input.totalHT) || 0,
@@ -648,7 +552,7 @@ export async function updateQuoteRecord(
         title: input.title.trim() || 'Nouveau devis',
         clientId: validClientId,
         status: input.status,
-        vatRate: Number(input.vatRate) || 10,
+        vatRate: Number.isFinite(Number(input.vatRate)) ? Math.max(0, Number(input.vatRate)) : 10,
         validUntil: input.validUntil,
         ...(input.createdAt ? { createdAt: input.createdAt } : {}),
         totalHT: Number(input.totalHT) || 0,
@@ -823,7 +727,7 @@ export async function createInvoiceRecord(
         title: input.title.trim() || 'Facture de travaux',
         clientId: validClientId,
         status: input.status,
-        vatRate: Number(input.vatRate) || 10,
+        vatRate: Number.isFinite(Number(input.vatRate)) ? Math.max(0, Number(input.vatRate)) : 10,
         validUntil: input.validUntil,
         createdAt: input.createdAt,
         totalHT: Number(input.totalHT) || 0,
@@ -890,7 +794,7 @@ export async function updateInvoiceRecord(
         title: input.title.trim() || 'Facture de travaux',
         clientId: validClientId,
         status: input.status,
-        vatRate: Number(input.vatRate) || 10,
+        vatRate: Number.isFinite(Number(input.vatRate)) ? Math.max(0, Number(input.vatRate)) : 10,
         validUntil: input.validUntil,
         ...(input.createdAt ? { createdAt: input.createdAt } : {}),
         totalHT: Number(input.totalHT) || 0,
@@ -991,7 +895,15 @@ export async function confirmUserSubscription(
     .values({
       uid,
       email: email || '',
-      contactEmail: email || 'contact@zagaroli-plomberie.fr',
+      companyName: '',
+      initials: '',
+      siret: '',
+      address: '',
+      phone: '',
+      contactEmail: email || '',
+      nextQuoteSeq: 1,
+      nextInvoiceSeq: 1,
+      seeded: true,
       subscriptionStatus: 'active',
       trialEndsAt: null,
     })
@@ -1066,7 +978,15 @@ export async function applyPromoCode(
       .values({
         uid,
         email,
-        contactEmail: email || 'contact@zagaroli-plomberie.fr',
+        companyName: '',
+        initials: '',
+        siret: '',
+        address: '',
+        phone: '',
+        contactEmail: email || '',
+        nextQuoteSeq: 1,
+        nextInvoiceSeq: 1,
+        seeded: true,
         subscriptionStatus: 'free',
         trialEndsAt: null,
       })
@@ -1154,8 +1074,9 @@ export async function applyPromoCode(
       message: 'Impossible de vérifier le code pour le moment, veuillez réessayer.',
     };
   }
-  }
-  export async function activateUserSubscription(uid: string): Promise<void> {
+}
+
+export async function activateUserSubscription(uid: string): Promise<void> {
   await db
     .update(users)
     .set({ subscriptionStatus: 'active', trialEndsAt: null })

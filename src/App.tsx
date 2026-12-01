@@ -95,12 +95,12 @@ export default function App() {
   });
 
   const [profile, setProfile] = useState<ArtisanProfile>({
-    companyName: 'Zagaroli Plomberie',
-    initials: 'ZP',
-    siret: '842 519 304 00028',
-    address: '14 Rue des Artisans, 69003 Lyon',
-    phone: '06 12 45 78 90',
-    email: 'contact@zagaroli-plomberie.fr',
+    companyName: '',
+    initials: '',
+    siret: '',
+    address: '',
+    phone: '',
+    email: '',
     defaultVat: 10,
     hourlyRate: 65,
     travelFee: 50,
@@ -190,30 +190,65 @@ export default function App() {
     };
   }, []);
 
-  const loadBootstrap = async () => {
-    setDataLoading(true);
-    setLoadError('');
+  const lastSyncRef = useRef<number>(0);
+
+  const loadBootstrap = async (silent = false) => {
+    if (!silent) {
+      setDataLoading(true);
+      setLoadError('');
+    }
     try {
       const data = await api.bootstrap();
+      lastSyncRef.current = Date.now();
       setProfile(data.profile);
       setDefaultServices(data.defaultServices);
       setClients(data.clients);
       setQuotes(data.quotes);
       setInvoices(data.invoices || []);
+
+      // Si l'artisan a déjà configuré son profil ou créé des données sur un autre appareil,
+      // on ne réaffiche pas le tutoriel d'accueil sur ce nouvel appareil.
+      const hasExistingAccountData =
+        Boolean(data.profile.companyName?.trim()) ||
+        data.clients.length > 0 ||
+        data.quotes.length > 0 ||
+        data.invoices.length > 0;
+      if (hasExistingAccountData) {
+        localStorage.setItem('devisy_onboarding_tour_seen', 'true');
+        setShowTutorialModal(false);
+      }
     } catch (err: any) {
-      setLoadError(err?.message || 'Erreur lors du chargement de vos données.');
+      if (!silent) {
+        setLoadError(err?.message || 'Erreur lors du chargement de vos données.');
+      }
     } finally {
-      setDataLoading(false);
+      if (!silent) {
+        setDataLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    if (authUser) {
+    if (authUser?.id) {
       if (!pendingPaymentSuccess && !paymentConfirmStartedRef.current) {
         loadBootstrap();
       }
     } else {
       paymentConfirmStartedRef.current = false;
+      setProfile({
+        companyName: '',
+        initials: '',
+        siret: '',
+        address: '',
+        phone: '',
+        email: '',
+        defaultVat: 10,
+        hourlyRate: 65,
+        travelFee: 50,
+        defaultDeposit: 30,
+        signatureDataUrl: '',
+        theme: 'dark',
+      });
       setClients([]);
       setQuotes([]);
       setInvoices([]);
@@ -223,7 +258,23 @@ export default function App() {
       setPreviewQuoteState(null);
       setPreviewInvoiceState(null);
     }
-  }, [authUser]);
+  }, [authUser?.id]);
+
+  // Synchronisation silencieuse multi-appareils au retour sur l'onglet
+  useEffect(() => {
+    if (!authUser?.id) return;
+    const handleVisibility = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastSyncRef.current > 15_000 &&
+        !pendingPaymentSuccess
+      ) {
+        loadBootstrap(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [authUser?.id, pendingPaymentSuccess]);
 
   useEffect(() => {
     if (!authUser || !pendingPaymentSuccess || paymentConfirmStartedRef.current) {
@@ -484,7 +535,7 @@ export default function App() {
   }
 
   if (authUser && !isSubscribed) {
-    return <SubscriptionPage onSubscribed={loadBootstrap} onToast={showToast} />;
+    return <SubscriptionPage onSubscribed={() => loadBootstrap(false)} onToast={showToast} />;
   }
 
   return (
@@ -593,7 +644,7 @@ export default function App() {
               <p className="text-sm font-bold text-white">{loadError}</p>
               <button
                 type="button"
-                onClick={loadBootstrap}
+                onClick={() => loadBootstrap(false)}
                 className="px-4 py-2 rounded-xl bg-[#2563EB] text-xs font-bold text-white"
               >
                 Réessayer
@@ -626,7 +677,7 @@ export default function App() {
                   <div className="min-w-0">
                     <p className="text-xs text-slate-400 font-medium leading-tight">Bonjour</p>
                     <h1 className="text-[17px] font-extrabold text-white truncate leading-snug tracking-tight">
-                      {profile.companyName}
+                      {profile.companyName || 'Mon entreprise'}
                     </h1>
                   </div>
                 </div>

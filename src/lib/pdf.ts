@@ -132,7 +132,20 @@ function buildDocumentPdf(
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
-  doc.text((profile.initials || 'ZP').toUpperCase(), marginX + 5.5, y + 7, { align: 'center' });
+  const pdfInitials = (
+    profile.initials ||
+    (profile.companyName || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join('') ||
+    'ME'
+  )
+    .slice(0, 3)
+    .toUpperCase();
+  doc.text(pdfInitials, marginX + 5.5, y + 7, { align: 'center' });
 
   doc.setTextColor(...darkInk);
   doc.setFont('helvetica', 'bold');

@@ -141,7 +141,17 @@ export function QuoteA4Sheet({ quote, profile, client, docType = 'quote' }: Quot
               <div
                 className={`w-7 h-7 rounded-md ${cfg.primaryBg} text-white flex items-center justify-center text-[10px] font-extrabold shrink-0 shadow-sm`}
               >
-                {(profile.initials || 'ZP').toUpperCase()}
+                {(
+                  profile.initials ||
+                  (profile.companyName || '')
+                    .trim()
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((w) => w[0])
+                    .join('') ||
+                  'ME'
+                ).toUpperCase()}
               </div>
               <p className="text-[12px] sm:text-[13px] font-extrabold text-[#0F172A] leading-tight break-words">
                 {profile.companyName || 'Entreprise'}

@@ -1,10 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
-import { createClient } from '@supabase/supabase-js';
-
-const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || 'https://placeholder.supabase.co';
-const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || 'placeholder-anon-key';
-
-const supabaseAdmin = createClient(supabaseUrl, supabaseAnonKey);
+import { supabaseAdmin } from '../lib/supabaseAdmin.ts';
 
 export interface AuthRequest extends Request {
   user?: any;

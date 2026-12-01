@@ -6,7 +6,6 @@ import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import {
-  activateUserSubscription,
   applyPromoCode,
   batchUpdateInvoiceStatus,
   batchUpdateQuoteStatus,
@@ -48,6 +47,12 @@ function parseInvoiceStatus(value: unknown): InvoiceStatus {
   return typeof value === 'string' && ALLOWED_INVOICE_STATUSES.includes(value as InvoiceStatus)
     ? (value as InvoiceStatus)
     : 'Brouillon';
+}
+
+function parseVatRate(value: unknown): number {
+  if (value === '' || value === null || value === undefined) return 10;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : 10;
 }
 
 function getTodayISO(): string {
@@ -187,6 +192,12 @@ async function startServer() {
 
   app.use(express.json({ limit: '15mb' }));
 
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    next();
+  });
+
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
   });
@@ -224,17 +235,6 @@ async function startServer() {
     }
   });
 
-  // Confirmer l'abonnement après retour de Stripe
-  app.post('/api/subscription/confirm', requireAuth, async (req: AuthRequest, res) => {
-    try {
-      const uid = req.user!.uid;
-      await activateUserSubscription(uid);
-      res.json({ success: true });
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Erreur activation abonnement.' });
-    }
-  });
-
   // Bootstrap complet de l'utilisateur authentifié
   app.get('/api/bootstrap', requireAuth, async (req: AuthRequest, res) => {
     try {
@@ -252,21 +252,26 @@ async function startServer() {
   app.put('/api/profile', requireAuth, async (req: AuthRequest, res) => {
     try {
       const uid = req.user!.uid;
+      const authEmail = req.user!.email || '';
       const body = req.body || {};
-      const updated = await updateUserProfile(uid, {
-        companyName: String(body.companyName || ''),
-        initials: String(body.initials || ''),
-        siret: String(body.siret || ''),
-        address: String(body.address || ''),
-        phone: String(body.phone || ''),
-        email: String(body.email || ''),
-        defaultVat: Number(body.defaultVat),
-        hourlyRate: Number(body.hourlyRate),
-        travelFee: Number(body.travelFee),
-        defaultDeposit: Number(body.defaultDeposit),
-        signatureDataUrl: typeof body.signatureDataUrl === 'string' ? body.signatureDataUrl : '',
-        theme: body.theme === 'light' ? 'light' : 'dark',
-      });
+      const updated = await updateUserProfile(
+        uid,
+        {
+          companyName: String(body.companyName || ''),
+          initials: String(body.initials || ''),
+          siret: String(body.siret || ''),
+          address: String(body.address || ''),
+          phone: String(body.phone || ''),
+          email: String(body.email || ''),
+          defaultVat: parseVatRate(body.defaultVat),
+          hourlyRate: Number(body.hourlyRate),
+          travelFee: Number(body.travelFee),
+          defaultDeposit: Number(body.defaultDeposit),
+          signatureDataUrl: typeof body.signatureDataUrl === 'string' ? body.signatureDataUrl : '',
+          theme: body.theme === 'light' ? 'light' : 'dark',
+        },
+        authEmail,
+      );
       res.json(updated);
     } catch (err: any) {
       res.status(500).json({ error: err?.message || 'Erreur mise à jour profil.' });
@@ -400,7 +405,7 @@ async function startServer() {
       const body = req.body || {};
       const lines = Array.isArray(body.lines) ? body.lines : [];
       const photos = Array.isArray(body.photos) ? body.photos : [];
-      const vatRate = Number(body.vatRate) || 10;
+      const vatRate = parseVatRate(body.vatRate);
 
       let totalHT = Number(body.totalHT) || 0;
       if (lines.length > 0) {
@@ -455,7 +460,7 @@ async function startServer() {
       const body = req.body || {};
       const lines = Array.isArray(body.lines) ? body.lines : [];
       const photos = Array.isArray(body.photos) ? body.photos : [];
-      const vatRate = Number(body.vatRate) || 10;
+      const vatRate = parseVatRate(body.vatRate);
 
       let totalHT = Number(body.totalHT) || 0;
       if (lines.length > 0) {
@@ -536,7 +541,7 @@ async function startServer() {
       const body = req.body || {};
       const lines = Array.isArray(body.lines) ? body.lines : [];
       const photos = Array.isArray(body.photos) ? body.photos : [];
-      const vatRate = Number(body.vatRate) || 10;
+      const vatRate = parseVatRate(body.vatRate);
 
       let totalHT = Number(body.totalHT) || 0;
       if (lines.length > 0) {
@@ -592,7 +597,7 @@ async function startServer() {
       const body = req.body || {};
       const lines = Array.isArray(body.lines) ? body.lines : [];
       const photos = Array.isArray(body.photos) ? body.photos : [];
-      const vatRate = Number(body.vatRate) || 10;
+      const vatRate = parseVatRate(body.vatRate);
 
       let totalHT = Number(body.totalHT) || 0;
       if (lines.length > 0) {

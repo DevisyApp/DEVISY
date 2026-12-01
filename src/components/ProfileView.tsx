@@ -158,11 +158,21 @@ export function ProfileView({
       {/* Carte aperçu entreprise */}
       <div className={`${cardCls} border rounded-[20px] p-4 flex items-center gap-3.5 mb-4`}>
         <div className="w-14 h-14 rounded-full bg-[#2563EB] flex items-center justify-center text-lg font-extrabold text-white shrink-0 shadow-md shadow-[#2563EB]/25">
-          {(form.initials || 'ZP').toUpperCase()}
+          {(
+            form.initials ||
+            form.companyName
+              .trim()
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((w) => w[0])
+              .join('') ||
+            'ME'
+          ).toUpperCase()}
         </div>
         <div className="min-w-0">
           <p className={`text-base font-bold ${isLight ? 'text-slate-900' : 'text-white'} truncate`}>
-            {form.companyName}
+            {form.companyName || 'Mon entreprise'}
           </p>
           <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'} truncate mt-0.5`}>
             SIRET : {form.siret || 'Non renseigné'}
@@ -221,6 +231,7 @@ export function ProfileView({
                 required
                 value={form.companyName}
                 onChange={(e) => setForm({ ...form, companyName: e.target.value })}
+                placeholder="Ex : Dupont Électricité"
                 className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
               />
             </div>
@@ -232,9 +243,9 @@ export function ProfileView({
                 id="prof-initials"
                 type="text"
                 maxLength={3}
-                required
                 value={form.initials}
                 onChange={(e) => setForm({ ...form, initials: e.target.value.toUpperCase() })}
+                placeholder="EX"
                 className={`w-full h-11 px-3 rounded-xl border text-sm font-bold text-center uppercase ${inputCls} focus:outline-none`}
               />
             </div>
@@ -283,7 +294,7 @@ export function ProfileView({
               type="text"
               value={form.siret}
               onChange={(e) => setForm({ ...form, siret: e.target.value })}
-              placeholder="Ex : 842 519 304 00028"
+              placeholder="Ex : 123 456 789 00010"
               className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
             />
           </div>

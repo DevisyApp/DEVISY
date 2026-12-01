@@ -28,8 +28,10 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
   const headers = await getAuthHeaders();
   const res = await fetch(url, {
+    cache: 'no-store',
     ...options,
     headers: {
+      'Cache-Control': 'no-cache',
       ...headers,
       ...(options.headers || {}),
     },
