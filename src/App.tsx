@@ -1322,3 +1322,4 @@ export default function App() {
                             className="flex-1 h-9 rounded-xl bg-[#101829] hover:bg-[#1E293B] border border-[#26334D] text-xs font-semibold text-slate-200"
                           >
                             Voir ses devis ({clientQuotes.length})
+                            
