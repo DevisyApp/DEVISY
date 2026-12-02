@@ -26,7 +26,6 @@ import {
   Square,
   User as UserIcon,
   Users,
-  X,
 } from 'lucide-react';
 import { supabase } from './lib/supabase.ts';
 import { api } from './lib/api.ts';
@@ -74,7 +73,7 @@ function StatusBadge({ status }: { status: QuoteStatus }) {
   const style = getStatusStyle(status);
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${style.pill}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 \${style.pill}`}
     >
       <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
       {status}
@@ -206,20 +205,20 @@ export default function App() {
       const data = await api.bootstrap();
       lastSyncRef.current = Date.now();
       setProfile(data.profile);
-      setDefaultServices(data.defaultServices);
-      setClients(data.clients);
-      setQuotes(data.quotes);
+      setDefaultServices(data.defaultServices || []);
+      setClients(data.clients || []);
+      setQuotes(data.quotes || []);
       setInvoices(data.invoices || []);
       setBootstrapLoaded(true);
 
       // Si l'artisan a déjà configuré son profil ou créé des données sur un autre appareil,
       // on ne réaffiche pas le tutoriel d'accueil sur ce nouvel appareil.
       const hasExistingAccountData =
-        Boolean(data.profile.profileConfigured) ||
-        Boolean(data.profile.companyName?.trim()) ||
-        data.clients.length > 0 ||
-        data.quotes.length > 0 ||
-        data.invoices.length > 0;
+        Boolean(data.profile?.profileConfigured) ||
+        Boolean(data.profile?.companyName?.trim()) ||
+        (data.clients?.length || 0) > 0 ||
+        (data.quotes?.length || 0) > 0 ||
+        (data.invoices?.length || 0) > 0;
       if (hasExistingAccountData) {
         localStorage.setItem('devisy_onboarding_tour_seen', 'true');
         setShowTutorialModal(false);
@@ -351,7 +350,7 @@ export default function App() {
 
   const clientMap = useMemo(() => {
     const map = new Map<number, Client>();
-    clients?.forEach((c) => map.set(c.id, c));
+    (clients || []).forEach((c) => map.set(c.id, c));
     return map;
   }, [clients]);
 
@@ -368,12 +367,12 @@ export default function App() {
 
   const previewQuote = useMemo(() => {
     if (!previewQuoteState) return null;
-    return quotes.find((q) => q.id === previewQuoteState.quoteId) || null;
+    return (quotes || []).find((q) => q.id === previewQuoteState.quoteId) || null;
   }, [previewQuoteState, quotes]);
 
   const previewInvoice = useMemo(() => {
     if (!previewInvoiceState) return null;
-    return invoices.find((i) => i.id === previewInvoiceState.invoiceId) || null;
+    return (invoices || []).find((i) => i.id === previewInvoiceState.invoiceId) || null;
   }, [previewInvoiceState, invoices]);
 
   const openQuotePreview = (quoteId: number, justGeneratedByAI = false) => {
@@ -388,7 +387,7 @@ export default function App() {
 
   const filteredAllInvoices = useMemo(() => {
     const qLower = invoicesSearch.trim().toLowerCase();
-    return [...invoices]
+    return [...(invoices || [])]
       .filter((inv) => {
         if (invoicesStatusFilter !== 'all' && inv.status !== invoicesStatusFilter) return false;
         if (invoicesClientFilter !== 'all' && String(inv.clientId || '') !== invoicesClientFilter) {
@@ -408,7 +407,7 @@ export default function App() {
   const stats = useMemo(() => {
     let pendingTotal = 0;
     let acceptedTotal = 0;
-    quotes?.forEach((q) => {
+    (quotes || []).forEach((q) => {
       if (q.status === 'Brouillon' || q.status === 'Envoyé') {
         pendingTotal += Number(q.totalTTC) || 0;
       } else if (q.status === 'Accepté') {
@@ -428,7 +427,7 @@ export default function App() {
     const target = mapFilter[homeFilter];
     const qLower = homeSearch.trim().toLowerCase();
 
-    return [...quotes]
+    return [...(quotes || [])]
       .filter((q) => {
         if (target && q.status !== target) return false;
         if (!qLower) return true;
@@ -448,7 +447,7 @@ export default function App() {
 
   const filteredAllQuotes = useMemo(() => {
     const qLower = quotesSearch.trim().toLowerCase();
-    return [...quotes]
+    return [...(quotes || [])]
       .filter((q) => {
         if (quotesStatusFilter !== 'all' && q.status !== quotesStatusFilter) return false;
         if (quotesClientFilter !== 'all' && String(q.clientId || '') !== quotesClientFilter) {
@@ -467,7 +466,7 @@ export default function App() {
 
   const filteredClients = useMemo(() => {
     const qLower = clientsSearch.trim().toLowerCase();
-    return clients.filter((c) => {
+    return (clients || []).filter((c) => {
       if (!qLower) return true;
       return (
         c.name.toLowerCase().includes(qLower) ||
@@ -479,7 +478,7 @@ export default function App() {
   }, [clients, clientsSearch]);
 
   const selectedQuotesTotalTTC = useMemo(() => {
-    return quotes
+    return (quotes || [])
       .filter((q) => selectedQuoteIds.includes(q.id))
       .reduce((acc, q) => acc + (Number(q.totalTTC) || 0), 0);
   }, [quotes, selectedQuoteIds]);
@@ -510,7 +509,7 @@ export default function App() {
   };
 
   const handleBatchExportPdf = () => {
-    const targets = quotes.filter((q) => selectedQuoteIds.includes(q.id));
+    const targets = (quotes || []).filter((q) => selectedQuoteIds.includes(q.id));
     if (targets.length === 0) return;
     targets.forEach((q) => {
       const cl = q.clientId ? clientMap.get(q.clientId) || null : null;
@@ -802,7 +801,7 @@ export default function App() {
                       key={tab}
                       type="button"
                       onClick={() => setHomeFilter(tab)}
-                      className={`px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all whitespace-nowrap shrink-0 ${
+                      className={`px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all whitespace-nowrap shrink-0 \${
                         active
                           ? 'bg-[#2563EB] text-white shadow-md shadow-[#2563EB]/25'
                           : 'bg-[#161F30] text-slate-200 border border-[#26334D] hover:bg-[#1C263B]'
@@ -881,7 +880,7 @@ export default function App() {
                         setSelectMode((prev) => !prev);
                         setSelectedQuoteIds([]);
                       }}
-                      className={`h-10 px-3 rounded-full text-xs font-semibold border transition-colors inline-flex items-center gap-1.5 ${
+                      className={`h-10 px-3 rounded-full text-xs font-semibold border transition-colors inline-flex items-center gap-1.5 \${
                         selectMode
                           ? 'bg-[#2563EB]/20 border-[#2563EB] text-[#93C5FD]'
                           : 'bg-[#161F30] border-[#26334D] text-slate-300 hover:text-white'
@@ -916,7 +915,7 @@ export default function App() {
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  Devis ({quotes.length})
+                  Devis ({(quotes || []).length})
                 </button>
                 <button
                   type="button"
@@ -930,7 +929,7 @@ export default function App() {
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  Factures ({invoices.length})
+                  Factures ({(invoices || []).length})
                 </button>
               </div>
 
@@ -973,7 +972,7 @@ export default function App() {
                         className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-[#161F30] border border-[#26334D] text-[13px] font-medium text-white focus:outline-none focus:border-[#2563EB] cursor-pointer truncate"
                       >
                         <option value="all">Tous les clients</option>
-                        {clients.map((c) => (
+                        {(clients || []).map((c) => (
                           <option key={c.id} value={String(c.id)}>
                             {c.name}
                           </option>
@@ -1072,7 +1071,7 @@ export default function App() {
                                 else openQuotePreview(q.id);
                               }
                             }}
-                            className={`rounded-[20px] p-4 transition-all cursor-pointer border flex items-start gap-3 ${
+                            className={`rounded-[20px] p-4 transition-all cursor-pointer border flex items-start gap-3 \${
                               selectMode && checked
                                 ? 'bg-[#192642] border-[#2563EB]'
                                 : 'bg-[#121A2C] hover:bg-[#162035] border-[#26334D]'
@@ -1147,7 +1146,7 @@ export default function App() {
                         className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-[#161F30] border border-[#26334D] text-[13px] font-medium text-white focus:outline-none focus:border-[#2563EB] cursor-pointer truncate"
                       >
                         <option value="all">Tous les clients</option>
-                        {clients.map((c) => (
+                        {(clients || []).map((c) => (
                           <option key={c.id} value={String(c.id)}>
                             {c.name}
                           </option>
@@ -1190,7 +1189,7 @@ export default function App() {
                                 {inv.title || 'Facture'}
                               </h3>
                               <span
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${stStyle.pill}`}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 \${stStyle.pill}`}
                               >
                                 <span className={`w-1.5 h-1.5 rounded-full ${stStyle.dot}`} />
                                 {inv.status}
@@ -1214,8 +1213,8 @@ export default function App() {
                 <div>
                   <h1 className="text-[28px] font-extrabold text-white tracking-tight">Clients</h1>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    {clients.length} client{clients.length > 1 ? 's' : ''} enregistré
-                    {clients.length > 1 ? 's' : ''}
+                    {(clients || []).length} client{(clients || []).length > 1 ? 's' : ''} enregistré
+                    {(clients || []).length > 1 ? 's' : ''}
                   </p>
                 </div>
                 <button
@@ -1244,12 +1243,12 @@ export default function App() {
                   <div className="bg-[#161F30] border border-[#26334D] rounded-[20px] p-8 text-center">
                     <p className="text-sm font-semibold text-white">Aucun client trouvé</p>
                     <p className="text-xs text-slate-400 mt-1">
-                      Ajoutez un client ou dictez son nom lors de la création d&apos;un devis.
+                      Ajoutez un client ou dictez son nom lors de la création d'un devis.
                     </p>
                   </div>
                 ) : (
                   filteredClients.map((c) => {
-                    const clientQuotes = quotes.filter((q) => q.clientId === c.id);
+                    const clientQuotes = (quotes || []).filter((q) => q.clientId === c.id);
                     const totalClient = clientQuotes.reduce(
                       (acc, q) => acc + (Number(q.totalTTC) || 0),
                       0,
@@ -1323,236 +1322,3 @@ export default function App() {
                             className="flex-1 h-9 rounded-xl bg-[#101829] hover:bg-[#1E293B] border border-[#26334D] text-xs font-semibold text-slate-200"
                           >
                             Voir ses devis ({clientQuotes.length})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setEditorState({
-                                mode: 'create',
-                                quote: null,
-                                prefillClientId: c.id,
-                              })
-                            }
-                            className="h-9 px-3.5 rounded-xl bg-[#2563EB]/15 hover:bg-[#2563EB]/25 border border-[#2563EB]/30 text-xs font-semibold text-[#60A5FA] whitespace-nowrap"
-                          >
-                            + Devis
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })
-                )}
-              </section>
-            </div>
-          ) : (
-            <ProfileView
-                profile={profile}
-                defaultServices={defaultServices}
-                userEmail={authUser.email || ''}
-                onProfileUpdated={(updated) => setProfile(updated)}
-                onServicesUpdated={(updated) => setDefaultServices(updated)}
-                onToast={showToast}
-              />
-          )}
-        </main>
-
-        {/* Barre de navigation fixe en bas */}
-        <nav
-          aria-label="Navigation principale"
-          className="fixed bottom-0 left-0 right-0 z-30 pointer-events-none"
-        >
-          <div className={`max-w-md mx-auto pointer-events-auto ${isLight ? 'bg-white/95 border-slate-200' : 'bg-[#101829]/95 border-[#26334D]/80'} backdrop-blur-md border-t px-2 pt-2 pb-3`}>
-            <div className="grid grid-cols-4 gap-1">
-              {(
-                [
-                  { id: 'home', label: 'Accueil', Icon: Home },
-                  { id: 'quotes', label: 'Devis', Icon: FileText },
-                  { id: 'clients', label: 'Clients', Icon: Users },
-                  { id: 'profile', label: 'Profil', Icon: UserIcon },
-                ] as const
-              ).map(({ id, label, Icon }) => {
-                const active = activeTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(id);
-                      if (id !== 'quotes') {
-                        setSelectMode(false);
-                        setSelectedQuoteIds([]);
-                      }
-                      window.scrollTo({ top: 0, behavior: 'instant' });
-                    }}
-                    className={`flex flex-col items-center justify-center min-h-[48px] rounded-xl transition-colors focus:outline-none focus:ring-0 ring-0 outline-none ${
-                      active ? 'text-[#2563EB]' : isLight ? 'text-slate-500 hover:text-slate-800' : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <Icon className={`w-[22px] h-[22px] ${active ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
-                    <span className="text-[11px] mt-1 font-medium tracking-tight">{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </nav>
-          </>
-        )}
-
-        {/* Modale Dictée Vocale + IA Gemini */}
-        {showVoiceModal && (
-          <VoiceGeneratorModal
-            onClose={() => setShowVoiceModal(false)}
-            onManualCreate={() => {
-              setShowVoiceModal(false);
-              setEditorState({ mode: 'create', quote: null });
-            }}
-            onQuoteGenerated={({ quote: createdQuote, client: resolvedClient, clientCreated }) => {
-              if (resolvedClient) {
-                setClients((prev) => {
-                  const exists = prev.some((c) => c.id === resolvedClient.id);
-                  if (exists) {
-                    return prev.map((c) => (c.id === resolvedClient.id ? resolvedClient : c));
-                  }
-                  return [resolvedClient, ...prev];
-                });
-              }
-              setQuotes((prev) => [createdQuote, ...prev]);
-              setShowVoiceModal(false);
-              showToast(
-                clientCreated
-                  ? `Devis ${createdQuote.number} et client créés par l'IA.`
-                  : `Devis ${createdQuote.number} structuré par l'IA.`,
-              );
-              // Ouvre immédiatement l'écran d'aperçu A4 & d'envoi du devis généré
-              openQuotePreview(createdQuote.id, true);
-            }}
-          />
-        )}
-
-        {/* Modale Aperçu & Éditeur de devis */}
-        {editorState && (
-          <QuoteEditorModal
-            mode={editorState.mode}
-            quote={editorState.quote}
-            prefillClientId={editorState.prefillClientId}
-            justGeneratedByAI={editorState.justGeneratedByAI}
-            profile={profile}
-            clients={clients}
-            defaultServices={defaultServices}
-            onClose={() => setEditorState(null)}
-            onSaved={(saved, keepOpen) => {
-              const wasCreate = editorState.mode === 'create';
-              setQuotes((prev) => {
-                const exists = prev.some((q) => q.id === saved.id);
-                if (exists) return prev.map((q) => (q.id === saved.id ? saved : q));
-                return [saved, ...prev];
-              });
-              if (!keepOpen) {
-                setEditorState(null);
-                if (wasCreate) {
-                  openQuotePreview(saved.id, false);
-                }
-              } else if (editorState.mode === 'edit') {
-                setEditorState({ ...editorState, quote: saved });
-              }
-            }}
-            onDeleted={(id) => {
-              setQuotes((prev) => prev.filter((q) => q.id !== id));
-              setEditorState(null);
-              if (previewQuoteState?.quoteId === id) {
-                setPreviewQuoteState(null);
-              }
-            }}
-            onToast={showToast}
-          />
-        )}
-
-        {/* Modale Client */}
-        {clientModalState.open && (
-          <ClientFormModal
-            client={clientModalState.client}
-            onClose={() => setClientModalState({ open: false, client: null })}
-            onSaved={(saved, isNew) => {
-              if (isNew) {
-                setClients((prev) => [saved, ...prev]);
-              } else {
-                setClients((prev) => prev.map((c) => (c.id === saved.id ? saved : c)));
-              }
-              setClientModalState({ open: false, client: null });
-            }}
-            onDeleted={(id) => {
-              setClients((prev) => prev.filter((c) => c.id !== id));
-              setQuotes((prev) =>
-                prev.map((q) => (q.clientId === id ? { ...q, clientId: null } : q)),
-              );
-              setClientModalState({ open: false, client: null });
-            }}
-            onToast={showToast}
-          />
-        )}
-
-        {/* Modale Tutoriel / Onboarding Tour */}
-        {showTutorialModal && !showPaymentSuccessModal && (
-          <OnboardingTour
-            onComplete={() => {
-              localStorage.setItem('devisy_onboarding_tour_seen', 'true');
-              setShowTutorialModal(false);
-              setCompanySetupDismissed(false);
-            }}
-          />
-        )}
-
-        {/* Modale de configuration initiale de l'entreprise */}
-        {bootstrapLoaded &&
-          !showPaymentSuccessModal &&
-          !showTutorialModal &&
-          !companySetupDismissed &&
-          !profile.profileConfigured &&
-          !profile.companyName.trim() && (
-            <CompanySetupModal
-              profile={profile}
-              userEmail={authUser.email || ''}
-              onCompleted={(updatedProfile) => {
-                setProfile(updatedProfile);
-                setCompanySetupDismissed(true);
-                showToast('Entreprise configurée ! Vous êtes prêt à créer vos devis.');
-              }}
-              onSkip={() => setCompanySetupDismissed(true)}
-            />
-          )}
-
-        {/* Modale de Remerciement après Paiement Stripe Réussi */}
-        {showPaymentSuccessModal && (
-          <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              className="bg-[#121A2C] border border-blue-500/40 rounded-[28px] p-6 sm:p-8 max-w-sm w-full text-center shadow-[0_0_50px_rgba(37,99,235,0.3)] space-y-5"
-            >
-              <div className="w-16 h-16 rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center mx-auto shadow-lg shadow-blue-500/20">
-                <Sparkles className="w-8 h-8" />
-              </div>
-              <div className="space-y-2">
-                <h2 className="text-xl font-black text-white">Merci et bienvenue sur Devisy ! 🎉</h2>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  Votre Devisy Pass est désormais actif. Fini la paperasse le soir : découvrez en 30 secondes comment créer vos premiers devis à la voix.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowPaymentSuccessModal(false);
-                  setShowTutorialModal(true);
-                }}
-                className="w-full h-12 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.985] text-sm font-bold text-white shadow-lg shadow-[#2563EB]/35 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <span>Commencer le tutoriel 🚀</span>
-              </button>
-            </motion.div>
-          </div>
-        )}
-      </motion.div>
-    </div>
-  );
-}
