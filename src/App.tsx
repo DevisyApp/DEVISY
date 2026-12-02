@@ -351,7 +351,7 @@ export default function App() {
 
   const clientMap = useMemo(() => {
     const map = new Map<number, Client>();
-    clients.forEach((c) => map.set(c.id, c));
+    clients?.forEach((c) => map.set(c.id, c));
     return map;
   }, [clients]);
 
@@ -408,7 +408,7 @@ export default function App() {
   const stats = useMemo(() => {
     let pendingTotal = 0;
     let acceptedTotal = 0;
-    quotes.forEach((q) => {
+    quotes?.forEach((q) => {
       if (q.status === 'Brouillon' || q.status === 'Envoyé') {
         pendingTotal += Number(q.totalTTC) || 0;
       } else if (q.status === 'Accepté') {
