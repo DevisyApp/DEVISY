@@ -53,10 +53,10 @@ async function updateSupabaseSubscription(
   if (!uid && !email) return;
 
   const filter = uid
-    ? `id=eq.${encodeURIComponent(uid)}`
+    ? `uid=eq.${encodeURIComponent(uid)}`
     : `email=eq.${encodeURIComponent(email!)}`;
 
-  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/profiles?${filter}`, {
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/users?${filter}`, {
     method: 'PATCH',
     headers: {
       apikey: env.SUPABASE_SERVICE_ROLE_KEY,
