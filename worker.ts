@@ -221,7 +221,7 @@ export default {
 
         // Créer l'utilisateur dans Supabase s'il n'existe pas encore
         if (!u) {
-          await fetch(`${env.SUPABASE_URL}/rest/v1/users`, {
+          const insertRes = await fetch(`${env.SUPABASE_URL}/rest/v1/users`, {
             method: 'POST',
             headers: {
               apikey: env.SUPABASE_SERVICE_ROLE_KEY,
@@ -235,6 +235,14 @@ export default {
               subscription_status: 'free',
             }),
           });
+
+          if (!insertRes.ok) {
+            const errText = await insertRes.text();
+            return new Response(
+              JSON.stringify({ error: `Erreur insertion users (${insertRes.status}): ${errText}` }),
+              { status: 500, headers: { 'Content-Type': 'application/json' } },
+            );
+          }
         }
 
         const profile = u
