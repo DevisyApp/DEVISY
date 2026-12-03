@@ -1,9 +1,11 @@
 {
-  "name": "devisy",
-  "main": "worker.ts",
-  "compatibility_date": "2025-01-01",
-  "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS"
-  }
+  // ...
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true
+    }
+  },
+  // ...
 }
