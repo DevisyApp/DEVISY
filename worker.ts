@@ -231,6 +231,7 @@ export default {
             },
             body: JSON.stringify({
               uid,
+              email,
               contact_email: email,
               subscription_status: 'free',
             }),
