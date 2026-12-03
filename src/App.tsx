@@ -267,7 +267,7 @@ export default function App() {
 
   const filteredAllInvoices = useMemo(() => {
     const qLower = invoicesSearch.trim().toLowerCase();
-    return [...invoices]
+    return [...(invoices || [])]
       .filter((inv) => {
         if (invoicesStatusFilter !== 'all' && inv.status !== invoicesStatusFilter) return false;
         if (invoicesClientFilter !== 'all' && String(inv.clientId || '') !== invoicesClientFilter) {
@@ -307,7 +307,7 @@ export default function App() {
     const target = mapFilter[homeFilter];
     const qLower = homeSearch.trim().toLowerCase();
 
-    return [...quotes]
+    return [...(quotes || [])]
       .filter((q) => {
         if (target && q.status !== target) return false;
         if (!qLower) return true;
@@ -327,7 +327,7 @@ export default function App() {
 
   const filteredAllQuotes = useMemo(() => {
     const qLower = quotesSearch.trim().toLowerCase();
-    return [...quotes]
+    return [...(quotes || [])]
       .filter((q) => {
         if (quotesStatusFilter !== 'all' && q.status !== quotesStatusFilter) return false;
         if (quotesClientFilter !== 'all' && String(q.clientId || '') !== quotesClientFilter) {
