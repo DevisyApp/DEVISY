@@ -160,105 +160,128 @@ export default {
       }
     }
 
-    // 2. Tout le reste : servir le site React (dist/)
-        // 1bis. Route /api/bootstrap (vérifie l'utilisateur Supabase et renvoie ses données)
+    // 1bis. Route /api/bootstrap (vérifie l'utilisateur Supabase et renvoie ses données)
     if (url.pathname === '/api/bootstrap' && request.method === 'GET') {
-      const authHeader = request.headers.get('Authorization');
-      if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return new Response(JSON.stringify({ error: 'Non authentifié' }), {
-          status: 401,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
+      try {
+        if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+          return new Response(
+            JSON.stringify({
+              error: 'Variables manquantes dans Cloudflare',
+              envKeys: Object.keys(env),
+            }),
+            {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            },
+          );
+        }
 
-      const token = authHeader.replace('Bearer ', '').trim();
+        const authHeader = request.headers.get('Authorization');
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+          return new Response(JSON.stringify({ error: 'Non authentifié' }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
 
-      // Vérifier le token auprès de Supabase Auth
-      console.log('ENV KEYS:', Object.keys(env))
-      const userRes = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
-        headers: {
-          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-          Authorization: `Bearer ${token}`,
-        },
-      });
+        const token = authHeader.replace('Bearer ', '').trim();
 
-      if (!userRes.ok) {
-        return new Response(JSON.stringify({ error: 'Session invalide' }), {
-          status: 401,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
-
-      const supaUser = (await userRes.json()) as { id: string; email?: string };
-      const uid = supaUser.id;
-      const email = supaUser.email || '';
-
-      // Lire le profil dans la table "users" de Supabase
-      const dbRes = await fetch(
-        `${env.SUPABASE_URL}/rest/v1/users?uid=eq.${encodeURIComponent(uid)}&select=*`,
-        {
+        // Vérifier le token auprès de Supabase Auth
+        const userRes = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
           headers: {
             apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-            Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+            Authorization: `Bearer ${token}`,
           },
-        },
-      );
+        });
 
-      const rows = dbRes.ok ? ((await dbRes.json()) as any[]) : [];
-      const u = rows[0];
+        if (!userRes.ok) {
+          return new Response(JSON.stringify({ error: 'Session invalide' }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
 
-      const profile = u
-        ? {
-            companyName: u.company_name || '',
-            initials: u.initials || '',
-            siret: u.siret || '',
-            address: u.address || '',
-            phone: u.phone || '',
-            email: u.contact_email || email,
-            defaultVat: Number(u.default_vat ?? 10),
-            hourlyRate: Number(u.hourly_rate ?? 65),
-            travelFee: Number(u.travel_fee ?? 50),
-            defaultDeposit: Number(u.default_deposit ?? 30),
-            signatureDataUrl: u.signature_data_url || '',
-            logoDataUrl: u.logo_data_url || '',
-            profileConfigured: Boolean(u.profile_configured),
-            theme: u.theme === 'light' ? 'light' : 'dark',
-            subscriptionStatus: u.subscription_status || 'free',
-            trialEndsAt: u.trial_ends_at || null,
-          }
-        : {
-            companyName: '',
-            initials: '',
-            siret: '',
-            address: '',
-            phone: '',
-            email,
-            defaultVat: 10,
-            hourlyRate: 65,
-            travelFee: 50,
-            defaultDeposit: 30,
-            signatureDataUrl: '',
-            logoDataUrl: '',
-            profileConfigured: false,
-            theme: 'dark',
-            subscriptionStatus: 'free',
-            trialEndsAt: null,
-          };
+        const supaUser = (await userRes.json()) as { id: string; email?: string };
+        const uid = supaUser.id;
+        const email = supaUser.email || '';
 
-      return new Response(
-        JSON.stringify({
-          profile,
-          defaultServices: [],
-          clients: [],
-          quotes: [],
-          invoices: [],
-        }),
-        {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        },
-      );
+        // Lire le profil dans la table "users" de Supabase
+        const dbRes = await fetch(
+          `${env.SUPABASE_URL}/rest/v1/users?uid=eq.${encodeURIComponent(uid)}&select=*`,
+          {
+            headers: {
+              apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+              Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+            },
+          },
+        );
+
+        const rows = dbRes.ok ? ((await dbRes.json()) as any[]) : [];
+        const u = rows[0];
+
+        const profile = u
+          ? {
+              companyName: u.company_name || '',
+              initials: u.initials || '',
+              siret: u.siret || '',
+              address: u.address || '',
+              phone: u.phone || '',
+              email: u.contact_email || email,
+              defaultVat: Number(u.default_vat ?? 10),
+              hourlyRate: Number(u.hourly_rate ?? 65),
+              travelFee: Number(u.travel_fee ?? 50),
+              defaultDeposit: Number(u.default_deposit ?? 30),
+              signatureDataUrl: u.signature_data_url || '',
+              logoDataUrl: u.logo_data_url || '',
+              profileConfigured: Boolean(u.profile_configured),
+              theme: u.theme === 'light' ? 'light' : 'dark',
+              subscriptionStatus: u.subscription_status || 'free',
+              trialEndsAt: u.trial_ends_at || null,
+            }
+          : {
+              companyName: '',
+              initials: '',
+              siret: '',
+              address: '',
+              phone: '',
+              email,
+              defaultVat: 10,
+              hourlyRate: 65,
+              travelFee: 50,
+              defaultDeposit: 30,
+              signatureDataUrl: '',
+              logoDataUrl: '',
+              profileConfigured: false,
+              theme: 'dark',
+              subscriptionStatus: 'free',
+              trialEndsAt: null,
+            };
+
+        return new Response(
+          JSON.stringify({
+            profile,
+            defaultServices: [],
+            clients: [],
+            quotes: [],
+            invoices: [],
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      } catch (err: any) {
+        return new Response(
+          JSON.stringify({ error: err?.message || 'Erreur interne bootstrap' }),
+          {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
     }
+
+    // 2. Tout le reste : servir le site React (dist/)
     return env.ASSETS.fetch(request);
   },
 };
