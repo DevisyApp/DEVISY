@@ -174,6 +174,7 @@ export default {
       const token = authHeader.replace('Bearer ', '').trim();
 
       // Vérifier le token auprès de Supabase Auth
+      console.log('ENV KEYS:', Object.keys(env))
       const userRes = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
         headers: {
           apikey: env.SUPABASE_SERVICE_ROLE_KEY,
