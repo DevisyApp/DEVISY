@@ -346,7 +346,7 @@ export default function App() {
 
   const filteredClients = useMemo(() => {
     const qLower = clientsSearch.trim().toLowerCase();
-    return clients.filter((c) => {
+    return (clients || []).filter((c) => {
       if (!qLower) return true;
       return (
         c.name.toLowerCase().includes(qLower) ||
@@ -358,7 +358,7 @@ export default function App() {
   }, [clients, clientsSearch]);
 
   const selectedQuotesTotalTTC = useMemo(() => {
-    return quotes
+    return (quotes || [])
       .filter((q) => selectedQuoteIds.includes(q.id))
       .reduce((acc, q) => acc + (Number(q.totalTTC) || 0), 0);
   }, [quotes, selectedQuoteIds]);
