@@ -10,9 +10,6 @@ interface VoiceGeneratorModalProps {
   onQuoteGenerated: (result: { quote: Quote; client: Client | null; clientCreated: boolean }) => void;
 }
 
-const EXAMPLE_PROMPT =
-  "Nouveau devis pour Madame Dupont, 3500 euros pour le changement de son radiateur, j'ai passé 3 heures à 65 euros et le déplacement à 50 euros";
-
 export function VoiceGeneratorModal({
   onClose,
   onManualCreate,
@@ -229,24 +226,9 @@ export function VoiceGeneratorModal({
 
         {/* Transcription / Saisie */}
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="voice-input-area" className="text-xs font-semibold text-slate-400">
-              Description du chantier
-            </label>
-            <button
-              type="button"
-              disabled={generating}
-              onClick={() => {
-                stopRecognition();
-                setTranscript(EXAMPLE_PROMPT);
-                setInterim('');
-                setError('');
-              }}
-              className="text-[11px] font-semibold text-[#60A5FA] hover:text-[#93C5FD]"
-            >
-              Tester un exemple
-            </button>
-          </div>
+          <label htmlFor="voice-input-area" className="block text-xs font-semibold text-slate-400 mb-1.5">
+            Description du chantier
+          </label>
           <textarea
             id="voice-input-area"
             rows={4}
@@ -256,7 +238,7 @@ export function VoiceGeneratorModal({
               setTranscript(e.target.value);
               setInterim('');
             }}
-            placeholder="Ex : Nouveau devis pour Madame Dupont, 3500 euros pour le changement de son radiateur, 3 heures de main-d'œuvre et le déplacement..."
+            placeholder="Dictez ou saisissez le nom du client, les travaux, les fournitures, les heures de main-d'œuvre et le déplacement..."
             className="w-full p-3.5 rounded-2xl bg-[#0F172A] border border-[#26334D] text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB] resize-none disabled:opacity-60"
           />
         </div>

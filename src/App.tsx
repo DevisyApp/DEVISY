@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -49,6 +49,7 @@ import { InvoicePreviewView } from './components/InvoicePreviewView.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
 import { ClientFormModal } from './components/ClientFormModal.tsx';
 import { OnboardingTour } from './components/OnboardingTour.tsx';
+import { CompanySetupModal } from './components/CompanySetupModal.tsx';
 import { SubscriptionPage } from './components/SubscriptionPage.tsx';
 import type {
   ArtisanProfile,
@@ -86,23 +87,28 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [dataLoading, setDataLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('payment') !== 'success';
+  });
   const [onboardingCompleted, setOnboardingCompleted] = useState<boolean>(() => {
     return localStorage.getItem('devisy_onboarding_completed') === 'true';
   });
 
   const [profile, setProfile] = useState<ArtisanProfile>({
-    companyName: 'Zagaroli Plomberie',
-    initials: 'ZP',
-    siret: '842 519 304 00028',
-    address: '14 Rue des Artisans, 69003 Lyon',
-    phone: '06 12 45 78 90',
-    email: 'contact@zagaroli-plomberie.fr',
+    companyName: '',
+    initials: '',
+    siret: '',
+    address: '',
+    phone: '',
+    email: '',
     defaultVat: 10,
     hourlyRate: 65,
     travelFee: 50,
     defaultDeposit: 30,
     signatureDataUrl: '',
+    logoDataUrl: '',
+    profileConfigured: false,
     theme: 'dark',
   });
   const [defaultServices, setDefaultServices] = useState<DefaultService[]>([]);
@@ -136,16 +142,17 @@ export default function App() {
   const [showTutorialModal, setShowTutorialModal] = useState<boolean>(() => {
     return localStorage.getItem('devisy_onboarding_tour_seen') !== 'true';
   });
+  const [bootstrapLoaded, setBootstrapLoaded] = useState(false);
   const [showPaymentSuccessModal, setShowPaymentSuccessModal] = useState(false);
-
-  useEffect(() => {
+  const [pendingPaymentSuccess, setPendingPaymentSuccess] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('payment') === 'success') {
-      const newUrl = window.location.pathname + window.location.hash;
-      window.history.replaceState({}, document.title, newUrl);
-      setShowPaymentSuccessModal(true);
-    }
-  }, []);
+    return params.get('payment') === 'success';
+  });
+  const [confirmingPayment, setConfirmingPayment] = useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('payment') === 'success';
+  });
+  const paymentConfirmStartedRef = useRef(false);
   const [previewQuoteState, setPreviewQuoteState] = useState<{
     quoteId: number;
     justGeneratedByAI?: boolean;
@@ -187,27 +194,70 @@ export default function App() {
     };
   }, []);
 
-  const loadBootstrap = async () => {
-    setDataLoading(true);
-    setLoadError('');
+  const lastSyncRef = useRef<number>(0);
+
+  const loadBootstrap = async (silent = false) => {
+    if (!silent) {
+      setDataLoading(true);
+      setLoadError('');
+    }
     try {
       const data = await api.bootstrap();
+      lastSyncRef.current = Date.now();
       setProfile(data.profile);
       setDefaultServices(data.defaultServices);
       setClients(data.clients);
       setQuotes(data.quotes);
       setInvoices(data.invoices || []);
+      setBootstrapLoaded(true);
+
+      // Si l'artisan a déjà configuré son profil ou créé des données sur un autre appareil,
+      // on ne réaffiche pas le tutoriel d'accueil sur ce nouvel appareil.
+      const hasExistingAccountData =
+        Boolean(data.profile.profileConfigured) ||
+        Boolean(data.profile.companyName?.trim()) ||
+        data.clients.length > 0 ||
+        data.quotes.length > 0 ||
+        data.invoices.length > 0;
+      if (hasExistingAccountData) {
+        localStorage.setItem('devisy_onboarding_tour_seen', 'true');
+        setShowTutorialModal(false);
+      }
     } catch (err: any) {
-      setLoadError(err?.message || 'Erreur lors du chargement de vos données.');
+      if (!silent) {
+        setLoadError(err?.message || 'Erreur lors du chargement de vos données.');
+      }
     } finally {
-      setDataLoading(false);
+      if (!silent) {
+        setDataLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    if (authUser) {
-      loadBootstrap();
+    if (authUser?.id) {
+      if (!pendingPaymentSuccess && !paymentConfirmStartedRef.current) {
+        loadBootstrap();
+      }
     } else {
+      paymentConfirmStartedRef.current = false;
+      setBootstrapLoaded(false);
+      setProfile({
+        companyName: '',
+        initials: '',
+        siret: '',
+        address: '',
+        phone: '',
+        email: '',
+        defaultVat: 10,
+        hourlyRate: 65,
+        travelFee: 50,
+        defaultDeposit: 30,
+        signatureDataUrl: '',
+        logoDataUrl: '',
+        profileConfigured: false,
+        theme: 'dark',
+      });
       setClients([]);
       setQuotes([]);
       setInvoices([]);
@@ -217,7 +267,76 @@ export default function App() {
       setPreviewQuoteState(null);
       setPreviewInvoiceState(null);
     }
-  }, [authUser]);
+  }, [authUser?.id]);
+
+  // Synchronisation silencieuse multi-appareils au retour sur l'onglet
+  useEffect(() => {
+    if (!authUser?.id) return;
+    const handleVisibility = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastSyncRef.current > 15_000 &&
+        !pendingPaymentSuccess
+      ) {
+        loadBootstrap(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [authUser?.id, pendingPaymentSuccess]);
+
+  useEffect(() => {
+    if (!authUser || !pendingPaymentSuccess || paymentConfirmStartedRef.current) {
+      return;
+    }
+    paymentConfirmStartedRef.current = true;
+
+    const confirmPayment = async () => {
+      setConfirmingPayment(true);
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        const token = session?.access_token;
+        if (!token) {
+          throw new Error('Session expirée. Veuillez vous reconnecter.');
+        }
+
+        const res = await fetch('/api/subscription/confirm', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Impossible de confirmer l'abonnement.");
+        }
+
+        if (data.profile) {
+          setProfile(data.profile);
+        }
+
+        const newUrl = window.location.pathname + window.location.hash;
+        window.history.replaceState({}, document.title, newUrl);
+        await loadBootstrap();
+        setShowPaymentSuccessModal(true);
+      } catch (err: any) {
+        console.error('Payment confirmation error:', err);
+        showToast(
+          err?.message || "Erreur lors de l'activation de votre abonnement.",
+          'error',
+        );
+        await loadBootstrap();
+      } finally {
+        setPendingPaymentSuccess(false);
+        setConfirmingPayment(false);
+      }
+    };
+
+    confirmPayment();
+  }, [authUser, pendingPaymentSuccess]);
 
   const isLight = false;
 
@@ -230,7 +349,7 @@ export default function App() {
 
   const clientMap = useMemo(() => {
     const map = new Map<number, Client>();
-    clients?.forEach((c) => map.set(c.id, c));
+    clients.forEach((c) => map.set(c.id, c));
     return map;
   }, [clients]);
 
@@ -267,7 +386,7 @@ export default function App() {
 
   const filteredAllInvoices = useMemo(() => {
     const qLower = invoicesSearch.trim().toLowerCase();
-    return [...(invoices || [])]
+    return [...invoices]
       .filter((inv) => {
         if (invoicesStatusFilter !== 'all' && inv.status !== invoicesStatusFilter) return false;
         if (invoicesClientFilter !== 'all' && String(inv.clientId || '') !== invoicesClientFilter) {
@@ -287,7 +406,7 @@ export default function App() {
   const stats = useMemo(() => {
     let pendingTotal = 0;
     let acceptedTotal = 0;
-    quotes?.forEach((q) => {
+    quotes.forEach((q) => {
       if (q.status === 'Brouillon' || q.status === 'Envoyé') {
         pendingTotal += Number(q.totalTTC) || 0;
       } else if (q.status === 'Accepté') {
@@ -307,7 +426,7 @@ export default function App() {
     const target = mapFilter[homeFilter];
     const qLower = homeSearch.trim().toLowerCase();
 
-    return [...(quotes || [])]
+    return [...quotes]
       .filter((q) => {
         if (target && q.status !== target) return false;
         if (!qLower) return true;
@@ -327,7 +446,7 @@ export default function App() {
 
   const filteredAllQuotes = useMemo(() => {
     const qLower = quotesSearch.trim().toLowerCase();
-    return [...(quotes || [])]
+    return [...quotes]
       .filter((q) => {
         if (quotesStatusFilter !== 'all' && q.status !== quotesStatusFilter) return false;
         if (quotesClientFilter !== 'all' && String(q.clientId || '') !== quotesClientFilter) {
@@ -346,7 +465,7 @@ export default function App() {
 
   const filteredClients = useMemo(() => {
     const qLower = clientsSearch.trim().toLowerCase();
-    return (clients || []).filter((c) => {
+    return clients.filter((c) => {
       if (!qLower) return true;
       return (
         c.name.toLowerCase().includes(qLower) ||
@@ -358,7 +477,7 @@ export default function App() {
   }, [clients, clientsSearch]);
 
   const selectedQuotesTotalTTC = useMemo(() => {
-    return (quotes || [])
+    return quotes
       .filter((q) => selectedQuoteIds.includes(q.id))
       .reduce((acc, q) => acc + (Number(q.totalTTC) || 0), 0);
   }, [quotes, selectedQuoteIds]);
@@ -420,12 +539,77 @@ export default function App() {
     return <AuthGate loading={false} />;
   }
 
-  if (authUser && dataLoading) {
+  if (authUser && (dataLoading || confirmingPayment || (!bootstrapLoaded && !loadError))) {
     return <AuthGate loading={true} />;
   }
 
   if (authUser && !isSubscribed) {
-    return <SubscriptionPage onSubscribed={loadBootstrap} onToast={showToast} />;
+    return (
+      <SubscriptionPage
+        user={{ id: authUser.id, email: authUser.email }}
+        onSubscribed={(updatedProfile) => {
+          if (updatedProfile) {
+            setProfile(updatedProfile);
+            setBootstrapLoaded(true);
+            loadBootstrap(true);
+          } else {
+            loadBootstrap(false);
+          }
+        }}
+        onToast={showToast}
+      />
+    );
+  }
+
+  // Modale de remerciement après paiement Stripe réussi (avant la configuration entreprise)
+  if (authUser && isSubscribed && showPaymentSuccessModal) {
+    return (
+      <div className="min-h-screen bg-[#060A14] text-white flex items-center justify-center p-4">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          className="bg-[#121A2C] border border-blue-500/40 rounded-[28px] p-6 sm:p-8 max-w-sm w-full text-center shadow-[0_0_50px_rgba(37,99,235,0.3)] space-y-5"
+        >
+          <div className="w-16 h-16 rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center mx-auto shadow-lg shadow-blue-500/20">
+            <Sparkles className="w-8 h-8" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-xl font-black text-white">Merci et bienvenue sur Devisy !</h2>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              Votre Devisy Pass est désormais actif. Configurez votre entreprise en 30 secondes pour commencer à créer vos devis.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setShowPaymentSuccessModal(false);
+              if (profile.companyName.trim()) {
+                setShowTutorialModal(true);
+              }
+            }}
+            className="w-full h-12 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.985] text-sm font-bold text-white shadow-lg shadow-[#2563EB]/35 transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <span>
+              {profile.companyName.trim() ? 'Commencer le tutoriel' : 'Configurer mon entreprise'}
+            </span>
+          </button>
+        </motion.div>
+      </div>
+    );
+  }
+
+  // Écran obligatoire de configuration d'entreprise si le nom d'entreprise est vide
+  if (authUser && isSubscribed && bootstrapLoaded && !profile.companyName.trim()) {
+    return (
+      <CompanySetupModal
+        profile={profile}
+        userEmail={authUser.email || ''}
+        onCompleted={(updatedProfile) => {
+          setProfile(updatedProfile);
+          showToast('Entreprise configurée ! Bienvenue sur votre tableau de bord.');
+        }}
+      />
+    );
   }
 
   return (
@@ -534,7 +718,7 @@ export default function App() {
               <p className="text-sm font-bold text-white">{loadError}</p>
               <button
                 type="button"
-                onClick={loadBootstrap}
+                onClick={() => loadBootstrap(false)}
                 className="px-4 py-2 rounded-xl bg-[#2563EB] text-xs font-bold text-white"
               >
                 Réessayer
@@ -554,20 +738,32 @@ export default function App() {
                     layoutId="devisy-logo"
                     onClick={() => setActiveTab('profile')}
                     title="Mon profil entreprise"
-                    className="relative w-11 h-11 rounded-2xl overflow-hidden bg-transparent flex items-center justify-center shrink-0 cursor-pointer shadow-[0_0_20px_rgba(37,99,235,0.3)] hover:opacity-95 transition-opacity"
+                    className={`relative w-11 h-11 rounded-2xl overflow-hidden flex items-center justify-center shrink-0 cursor-pointer shadow-[0_0_20px_rgba(37,99,235,0.3)] hover:opacity-95 transition-opacity ${
+                      profile.logoDataUrl ? 'bg-white p-1 border border-[#26334D]' : 'bg-transparent'
+                    }`}
                   >
-                    <div className="absolute inset-0 bg-blue-600/20 blur-md pointer-events-none" />
-                    <img
-                      src="/assets/aistudio/Firefly_4c131486.png"
-                      alt="DEVISY"
-                      className="w-full h-full object-cover relative z-10"
-                      style={{ mixBlendMode: 'lighten' }}
-                    />
+                    {profile.logoDataUrl ? (
+                      <img
+                        src={profile.logoDataUrl}
+                        alt={profile.companyName || 'Logo entreprise'}
+                        className="w-full h-full object-contain relative z-10"
+                      />
+                    ) : (
+                      <>
+                        <div className="absolute inset-0 bg-blue-600/20 blur-md pointer-events-none" />
+                        <img
+                          src="/assets/aistudio/Firefly_4c131486.png"
+                          alt="DEVISY"
+                          className="w-full h-full object-cover relative z-10"
+                          style={{ mixBlendMode: 'lighten' }}
+                        />
+                      </>
+                    )}
                   </motion.div>
                   <div className="min-w-0">
                     <p className="text-xs text-slate-400 font-medium leading-tight">Bonjour</p>
                     <h1 className="text-[17px] font-extrabold text-white truncate leading-snug tracking-tight">
-                      {profile.companyName}
+                      {profile.companyName || 'Mon entreprise'}
                     </h1>
                   </div>
                 </div>
@@ -1354,37 +1550,6 @@ export default function App() {
               setShowTutorialModal(false);
             }}
           />
-        )}
-
-        {/* Modale de Remerciement après Paiement Stripe Réussi */}
-        {showPaymentSuccessModal && (
-          <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              className="bg-[#121A2C] border border-blue-500/40 rounded-[28px] p-6 sm:p-8 max-w-sm w-full text-center shadow-[0_0_50px_rgba(37,99,235,0.3)] space-y-5"
-            >
-              <div className="w-16 h-16 rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center mx-auto shadow-lg shadow-blue-500/20">
-                <Sparkles className="w-8 h-8" />
-              </div>
-              <div className="space-y-2">
-                <h2 className="text-xl font-black text-white">Merci et bienvenue sur Devisy ! 🎉</h2>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  Votre Devisy Pass est désormais actif. Fini la paperasse le soir : découvrez en 30 secondes comment créer vos premiers devis à la voix.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowPaymentSuccessModal(false);
-                  setShowTutorialModal(true);
-                }}
-                className="w-full h-12 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.985] text-sm font-bold text-white shadow-lg shadow-[#2563EB]/35 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <span>Commencer le tutoriel 🚀</span>
-              </button>
-            </motion.div>
-          </div>
         )}
       </motion.div>
     </div>

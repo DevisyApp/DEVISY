@@ -3,11 +3,15 @@ import { Sparkles, ShieldCheck, Mic, FileText, Send, Zap, ArrowRight } from 'luc
 import type { ArtisanProfile } from '../types.ts';
 
 interface SubscriptionPageProps {
+  user: {
+    id: string;
+    email?: string | null;
+  };
   onSubscribed: (updatedProfile?: ArtisanProfile) => void;
   onToast: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
 
-export function SubscriptionPage({ onSubscribed, onToast }: SubscriptionPageProps) {
+export function SubscriptionPage({ user, onSubscribed, onToast }: SubscriptionPageProps) {
   const [promoCode, setPromoCode] = useState('');
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'annual'>('annual');
   const [busy, setBusy] = useState(false);
@@ -40,9 +44,22 @@ export function SubscriptionPage({ onSubscribed, onToast }: SubscriptionPageProp
     }
   };
 
+  const buildStripeLink = (baseUrl: string) => {
+    const queryParams: string[] = [];
+    if (user?.id) {
+      queryParams.push(`client_reference_id=${encodeURIComponent(user.id)}`);
+    }
+    if (user?.email) {
+      queryParams.push(`prefilled_email=${encodeURIComponent(user.email)}`);
+    }
+    if (queryParams.length === 0) return baseUrl;
+    const separator = baseUrl.includes('?') ? '&' : '?';
+    return `${baseUrl}${separator}${queryParams.join('&')}`;
+  };
+
   const STRIPE_LINKS = {
-    monthly: 'https://buy.stripe.com/test_dRmcN5cje2fOgIn2Qvfbq00',
-    annual: 'https://buy.stripe.com/test_dRmbJ1972cUs63JaiXfbq01',
+    monthly: buildStripeLink('https://buy.stripe.com/test_dRmcN5cje2fOgIn2Qvfbq00'),
+    annual: buildStripeLink('https://buy.stripe.com/test_dRmbJ1972cUs63JaiXfbq01'),
   };
 
   const handleStripeCheckout = () => {

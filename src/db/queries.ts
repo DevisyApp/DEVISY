@@ -43,7 +43,7 @@ function toProfile(row: typeof users.$inferSelect): ArtisanProfile {
     defaultDeposit: Number(row.defaultDeposit),
     signatureDataUrl: row.signatureDataUrl || '',
     logoDataUrl: row.logoDataUrl || '',
-    profileConfigured: Boolean(row.profileConfigured || row.companyName.trim().length > 0),
+    profileConfigured: Boolean(row.profileConfigured && row.companyName.trim().length > 0),
     theme: row.theme === 'light' ? 'light' : 'dark',
     subscriptionStatus: (row.subscriptionStatus as ArtisanProfile['subscriptionStatus']) || 'free',
     trialEndsAt: row.trialEndsAt ? row.trialEndsAt.toISOString() : null,
@@ -158,10 +158,11 @@ export async function ensureUserAndBootstrap(
         siret: '',
         address: '',
         phone: '',
-        contactEmail: email || '',
+        contactEmail: '',
         nextQuoteSeq: 1,
         nextInvoiceSeq: 1,
         seeded: true,
+        profileConfigured: false,
         subscriptionStatus: 'free',
         trialEndsAt: null,
       })
@@ -184,10 +185,11 @@ export async function ensureUserAndBootstrap(
           siret: '',
           address: '',
           phone: '',
-          contactEmail: email || '',
+          contactEmail: '',
           nextQuoteSeq: 1,
           nextInvoiceSeq: 1,
           seeded: true,
+          profileConfigured: false,
           subscriptionStatus: 'free',
           trialEndsAt: null,
         })
@@ -197,6 +199,32 @@ export async function ensureUserAndBootstrap(
 
     if (!userRow) {
       throw new Error(`Utilisateur ${uid} introuvable dans la base de données.`);
+    }
+
+    // Nettoyage automatique si un ancien compte de test contient encore les valeurs démo par défaut
+    if (
+      !userRow.profileConfigured &&
+      userRow.companyName.trim().toLowerCase() === 'zagaroli plomberie'
+    ) {
+      const cleaned = await db
+        .update(users)
+        .set({
+          companyName: '',
+          initials: '',
+          siret: '',
+          address: '',
+          phone: '',
+          contactEmail: '',
+          nextQuoteSeq: 1,
+          nextInvoiceSeq: 1,
+          seeded: true,
+          profileConfigured: false,
+        })
+        .where(eq(users.uid, uid))
+        .returning();
+      if (cleaned[0]) {
+        userRow = cleaned[0];
+      }
     }
 
     // If SUPABASE_SERVICE_ROLE_KEY is configured, check Supabase users table for active/trialing status

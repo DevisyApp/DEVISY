@@ -261,7 +261,7 @@ export function ProfileView({
                 required
                 value={form.companyName}
                 onChange={(e) => setForm({ ...form, companyName: e.target.value })}
-                placeholder="Ex : Dupont Électricité"
+                placeholder="Nom de votre entreprise"
                 className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
               />
             </div>
