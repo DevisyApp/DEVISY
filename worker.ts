@@ -3,6 +3,7 @@ interface Env {
   STRIPE_WEBHOOK_SECRET: string;
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
+  GEMINI_API_KEY: string;
 }
 
 async function verifyStripeSignature(
@@ -404,6 +405,76 @@ export default {
       } catch (err: any) {
         return new Response(
           JSON.stringify({ error: err?.message || 'Erreur activation abonnement' }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+    }
+
+    // 1quinquies. Route /api/generate-quote (génère le devis depuis la dictée vocale)
+    if (url.pathname === '/api/generate-quote' && request.method === 'POST') {
+      try {
+        const supaUser = await getAuthenticatedUser(request, env);
+        if (!supaUser) {
+          return new Response(JSON.stringify({ error: 'Non authentifié' }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        if (!env.GEMINI_API_KEY) {
+          return new Response(JSON.stringify({ error: 'Clé GEMINI_API_KEY manquante sur Cloudflare' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        const body = (await request.json()) as any;
+        const transcript = body.transcript || body.text || body.prompt || '';
+
+        const prompt = `Tu es un assistant qui génère des devis en JSON à partir d'une dictée vocale.
+Dictée : "${transcript}"
+
+Réponds uniquement avec un objet JSON valide respectant exactement cette structure :
+{
+  "clientName": "Nom du client ou entreprise si mentionné, sinon vide",
+  "clientEmail": "Email si mentionné, sinon vide",
+  "title": "Objet court du devis",
+  "items": [
+    { "description": "Description de la prestation", "quantity": 1, "unitPrice": 100, "vatRate": 10 }
+  ]
+}`;
+
+        const geminiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: 'application/json' },
+            }),
+          },
+        );
+
+        if (!geminiRes.ok) {
+          const errText = await geminiRes.text();
+          return new Response(JSON.stringify({ error: `Erreur Gemini: ${errText}` }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        const geminiData = (await geminiRes.json()) as any;
+        const rawText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        const parsed = JSON.parse(rawText);
+
+        return new Response(JSON.stringify(parsed), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      } catch (err: any) {
+        return new Response(
+          JSON.stringify({ error: err?.message || 'Erreur génération devis' }),
           { status: 500, headers: { 'Content-Type': 'application/json' } },
         );
       }
