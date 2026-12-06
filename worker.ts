@@ -332,7 +332,7 @@ export default {
               apikey: env.SUPABASE_SERVICE_ROLE_KEY,
               Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
               'Content-Type': 'application/json',
-              Prefer: 'return=minimal',
+              Prefer: 'return=representation',
             },
             body: JSON.stringify(payload),
           },
@@ -346,13 +346,64 @@ export default {
           );
         }
 
-        return new Response(JSON.stringify({ ok: true }), {
+        const updatedRows = (await updateRes.json()) as any[];
+        const u = updatedRows[0] || {};
+
+        const profile = {
+          companyName: u.company_name || '',
+          initials: u.initials || '',
+          siret: u.siret || '',
+          address: u.address || '',
+          phone: u.phone || '',
+          email: u.contact_email || supaUser.email || '',
+          defaultVat: Number(u.default_vat ?? 10),
+          hourlyRate: Number(u.hourly_rate ?? 65),
+          travelFee: Number(u.travel_fee ?? 50),
+          defaultDeposit: Number(u.default_deposit ?? 30),
+          signatureDataUrl: u.signature_data_url || '',
+          logoDataUrl: u.logo_data_url || '',
+          profileConfigured: Boolean(u.profile_configured),
+          theme: u.theme === 'light' ? 'light' : 'dark',
+          subscriptionStatus: u.subscription_status || 'free',
+          trialEndsAt: u.trial_ends_at || null,
+        };
+
+        return new Response(JSON.stringify({ ok: true, profile, ...profile }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         });
       } catch (err: any) {
         return new Response(
           JSON.stringify({ error: err?.message || 'Erreur interne profile' }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+    }
+
+    // 1quater. Route /api/subscription/confirm (active l'abonnement au retour de Stripe)
+    if (url.pathname === '/api/subscription/confirm' && request.method === 'POST') {
+      try {
+        const supaUser = await getAuthenticatedUser(request, env);
+        if (!supaUser) {
+          return new Response(JSON.stringify({ error: 'Non authentifié' }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        await updateSupabaseSubscription(env, {
+          uid: supaUser.id,
+          email: supaUser.email || null,
+          status: 'active',
+        });
+
+        return new Response(JSON.stringify({ success: true, ok: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      } catch (err: any) {
+        return new Response(
+          JSON.stringify({ error: err?.message || 'Erreur activation abonnement' }),
           { status: 500, headers: { 'Content-Type': 'application/json' } },
         );
       }
