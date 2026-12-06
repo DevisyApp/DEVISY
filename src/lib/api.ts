@@ -153,14 +153,75 @@ export const api = {
       body: JSON.stringify({ ids, status }),
     }),
 
-  generateQuoteWithAI: (text: string) =>
-    apiFetch<{ quote: Quote; client: Client | null; clientCreated: boolean }>(
-      '/api/generate-quote',
-      {
-        method: 'POST',
-        body: JSON.stringify({ text }),
-      },
-    ),
+  generateQuoteWithAI: async (text: string) => {
+    const raw = await apiFetch<any>('/api/generate-quote', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    });
+
+    if (raw && raw.quote) {
+      if (!raw.quote.status) raw.quote.status = 'Brouillon';
+      return {
+        quote: raw.quote,
+        client: raw.client || null,
+        clientCreated: Boolean(raw.clientCreated),
+      };
+    }
+
+    const title = raw.title || raw.objet || 'Devis généré par IA';
+    const clientName = raw.clientName || raw.client?.nom || '';
+    const clientEmail = raw.clientEmail || raw.client?.email || '';
+    const clientPhone = raw.clientPhone || raw.client?.telephone || '';
+    const clientAddress = raw.clientAddress || raw.client?.adresse || '';
+
+    const rawItems = raw.items || raw.lignes || [];
+    const lines = rawItems.map((item: any) => ({
+      designation: item.description || item.designation || 'Prestation générale',
+      qty: Number(item.quantity || item.qty || 1),
+      unit: item.unit || 'u',
+      unitPrice: Number(item.unitPrice || item.prixUnitaireHT || 0),
+    }));
+
+    const vatRate = Number(raw.vatRate || raw.tva || 10);
+    const totalHT = Number(lines.reduce((acc: number, l: any) => acc + l.qty * l.unitPrice, 0).toFixed(2));
+    const totalTTC = Number((totalHT * (1 + vatRate / 100)).toFixed(2));
+
+    const quote: Quote = {
+      id: Date.now(),
+      number: `DEV-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+      title,
+      clientId: null,
+      status: raw.status || 'Brouillon',
+      vatRate,
+      validUntil: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
+      createdAt: new Date().toISOString().split('T')[0],
+      totalHT,
+      totalTTC,
+      depositPercent: Number(raw.depositPercent || 30),
+      includePhotosInPdf: false,
+      lines,
+      photos: [],
+      clientSignature: '',
+      clientSignedAt: '',
+      quoteTemplate: 'classique',
+    };
+
+    const client: Client | null = clientName
+      ? {
+          id: Date.now() + 1,
+          name: clientName,
+          phone: clientPhone,
+          email: clientEmail,
+          address: clientAddress,
+        }
+      : null;
+
+    return {
+      quote,
+      client,
+      clientCreated: Boolean(client),
+    };
+  },
   createInvoice: (payload: {
     title: string;
     clientId: number | null;
