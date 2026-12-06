@@ -115,7 +115,7 @@ export function QuotePreviewView({
   onInvoiceCreated,
   onToast,
 }: QuotePreviewViewProps) {
-  const isLight = false;
+  const isLight = true;
 
   const [messageMode, setMessageMode] = useState<MessageMode>('short');
   const [messageText, setMessageText] = useState<string>(() =>
@@ -352,29 +352,36 @@ export function QuotePreviewView({
     >
       {/* Barre supérieure */}
       <header
-        className={`sticky top-0 z-30 ${
-          isLight ? 'bg-white/95 border-slate-200' : 'bg-[#101829]/95 border-[#26334D]/80'
-        } backdrop-blur-md border-b px-4 h-14 flex items-center justify-between gap-3`}
+        className="sticky top-0 z-30 bg-white/95 border-slate-200 backdrop-blur-md border-b px-4 h-14 flex items-center justify-between gap-3"
       >
         <button
           type="button"
           onClick={onBack}
-          className={`inline-flex items-center gap-1.5 text-xs font-bold ${
-            isLight ? 'text-slate-700 hover:text-slate-900' : 'text-slate-200 hover:text-white'
-          } transition-colors`}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-900 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Retour au devis</span>
+          <span>Retour</span>
         </button>
 
-        <button
-          type="button"
-          onClick={onEdit}
-          className="px-4 py-1.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold shadow-sm transition-all inline-flex items-center gap-1.5"
-        >
-          <Pencil className="w-3.5 h-3.5" />
-          <span>Modifier</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={converting}
+            onClick={handleConvertToInvoice}
+            className="px-3.5 py-1.5 rounded-full bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold shadow-sm transition-all inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            {converting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
+            <span>Transformer en facture</span>
+          </button>
+          <button
+            type="button"
+            onClick={onEdit}
+            className="px-3.5 py-1.5 rounded-full bg-[#0F294A] hover:bg-[#1a3862] text-white text-xs font-bold shadow-sm transition-all inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+            <span>Modifier</span>
+          </button>
+        </div>
       </header>
 
       {/* Corps scrollable */}
