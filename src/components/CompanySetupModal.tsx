@@ -135,24 +135,24 @@ export function CompanySetupModal({
   const numericHourly = parseFloat(hourlyRateInput.replace(',', '.'));
 
   return (
-    <div className="min-h-screen bg-[#060A14] text-white flex flex-col items-center justify-center px-4 py-8 selection:bg-[#2563EB]/30">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col items-center justify-center px-4 py-8 selection:bg-slate-200">
       <motion.div
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-lg bg-[#121A2C] border border-[#26334D] rounded-[28px] shadow-[0_24px_80px_rgba(0,0,0,0.75)] overflow-hidden flex flex-col"
+        className="w-full max-w-lg bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col"
       >
         {/* En-tête */}
-        <div className="px-6 pt-6 pb-4 border-b border-[#26334D]/80 flex items-start justify-between gap-3">
+        <div className="px-6 pt-6 pb-4 border-b border-slate-100 flex items-start justify-between gap-3">
           <div className="flex items-start gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-[#2563EB]/20 border border-[#2563EB]/35 text-[#60A5FA] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-800 flex items-center justify-center shrink-0">
               <Building2 className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-[20px] font-extrabold text-white tracking-tight leading-snug">
+              <h1 className="text-[18px] font-bold text-slate-900 tracking-tight leading-snug">
                 Configurez votre entreprise
               </h1>
-              <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                 Étape requise avant d&apos;accéder à votre tableau de bord. Ces informations apparaîtront sur vos devis et factures.
               </p>
             </div>
@@ -162,7 +162,7 @@ export function CompanySetupModal({
             onClick={handleSignOut}
             disabled={saving}
             title="Déconnexion"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white px-2.5 py-2 rounded-xl hover:bg-white/5 transition-colors shrink-0 min-h-[36px]"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 px-2.5 py-2 rounded-lg hover:bg-slate-100 transition-colors shrink-0 min-h-[36px]"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Quitter</span>
@@ -172,8 +172,8 @@ export function CompanySetupModal({
         {/* Formulaire */}
         <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
           {error && (
-            <div className="flex items-start gap-2.5 px-3.5 py-3 rounded-2xl bg-red-500/10 border border-red-500/35 text-xs text-red-200 leading-relaxed">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2.5 px-3.5 py-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed">
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
@@ -182,9 +182,9 @@ export function CompanySetupModal({
           <div>
             <label
               htmlFor="setup-company-name"
-              className="block text-xs font-bold text-slate-200 mb-1.5"
+              className="block text-xs font-semibold text-slate-800 mb-1.5"
             >
-              Nom de l&apos;entreprise <span className="text-[#60A5FA]">*</span>
+              Nom de l&apos;entreprise <span className="text-slate-900 font-bold">*</span>
             </label>
             <input
               id="setup-company-name"
@@ -194,22 +194,22 @@ export function CompanySetupModal({
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
               placeholder="Saisissez le nom de votre entreprise"
-              className="w-full h-12 px-4 rounded-2xl bg-[#0B1120] border border-[#26334D] text-sm font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/25 transition-colors"
+              className="w-full h-11 px-3.5 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
             />
           </div>
 
           {/* 2. Logo (optionnel) */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-bold text-slate-200">
+              <span className="text-xs font-semibold text-slate-800">
                 Logo de l&apos;entreprise
               </span>
-              <span className="text-[11px] text-slate-400 font-medium">Optionnel</span>
+              <span className="text-[11px] text-slate-500 font-medium">Optionnel</span>
             </div>
 
-            <div className="p-3 rounded-2xl bg-[#0B1120] border border-[#26334D] flex items-center gap-3.5">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3.5">
               {logoDataUrl ? (
-                <div className="w-14 h-14 rounded-2xl bg-white p-1.5 border border-[#26334D] flex items-center justify-center shrink-0 overflow-hidden">
+                <div className="w-14 h-14 rounded-xl bg-white p-1.5 border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden">
                   <img
                     src={logoDataUrl}
                     alt="Aperçu du logo"
@@ -217,7 +217,7 @@ export function CompanySetupModal({
                   />
                 </div>
               ) : (
-                <div className="w-14 h-14 rounded-2xl bg-[#2563EB]/15 border border-[#26334D] flex items-center justify-center text-base font-extrabold text-[#60A5FA] shrink-0">
+                <div className="w-14 h-14 rounded-xl bg-slate-200 border border-slate-300 flex items-center justify-center text-base font-bold text-slate-700 shrink-0">
                   {previewInitials}
                 </div>
               )}
@@ -228,12 +228,12 @@ export function CompanySetupModal({
                     type="button"
                     disabled={uploadingLogo}
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex-1 h-11 px-3 rounded-xl bg-[#161F30] hover:bg-[#1E293B] border border-[#26334D] text-xs font-bold text-white inline-flex items-center justify-center gap-2 transition-colors"
+                    className="flex-1 h-10 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-2 transition-colors"
                   >
                     {uploadingLogo ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-[#60A5FA]" />
+                      <Loader2 className="w-4 h-4 animate-spin text-slate-600" />
                     ) : (
-                      <Upload className="w-4 h-4 text-[#60A5FA]" />
+                      <Upload className="w-4 h-4 text-slate-600" />
                     )}
                     <span>{logoDataUrl ? 'Changer le logo' : 'Importer un logo'}</span>
                   </button>
@@ -242,13 +242,13 @@ export function CompanySetupModal({
                       type="button"
                       onClick={() => setLogoDataUrl('')}
                       aria-label="Retirer le logo"
-                      className="w-11 h-11 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-400 flex items-center justify-center shrink-0 transition-colors"
+                      className="w-10 h-10 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 flex items-center justify-center shrink-0 transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-400 leading-snug">
+                <p className="text-[11px] text-slate-500 leading-snug">
                   PNG, JPG ou WebP — affiché en haut de vos devis PDF.
                 </p>
               </div>
@@ -268,7 +268,7 @@ export function CompanySetupModal({
             <div>
               <label
                 htmlFor="setup-siret"
-                className="block text-xs font-bold text-slate-200 mb-1.5"
+                className="block text-xs font-semibold text-slate-800 mb-1.5"
               >
                 Numéro SIRET
               </label>
@@ -278,13 +278,13 @@ export function CompanySetupModal({
                 value={siret}
                 onChange={(e) => setSiret(e.target.value)}
                 placeholder="14 chiffres"
-                className="w-full h-11 px-3.5 rounded-xl bg-[#0B1120] border border-[#26334D] text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB] tabular-nums"
+                className="w-full h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 tabular-nums"
               />
             </div>
             <div>
               <label
                 htmlFor="setup-address"
-                className="block text-xs font-bold text-slate-200 mb-1.5"
+                className="block text-xs font-semibold text-slate-800 mb-1.5"
               >
                 Adresse professionnelle
               </label>
@@ -294,7 +294,7 @@ export function CompanySetupModal({
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Rue, code postal, ville"
-                className="w-full h-11 px-3.5 rounded-xl bg-[#0B1120] border border-[#26334D] text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB]"
+                className="w-full h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
               />
             </div>
           </div>
@@ -304,7 +304,7 @@ export function CompanySetupModal({
             <div>
               <label
                 htmlFor="setup-phone"
-                className="block text-xs font-bold text-slate-200 mb-1.5"
+                className="block text-xs font-semibold text-slate-800 mb-1.5"
               >
                 Téléphone
               </label>
@@ -314,13 +314,13 @@ export function CompanySetupModal({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="06 00 00 00 00"
-                className="w-full h-11 px-3.5 rounded-xl bg-[#0B1120] border border-[#26334D] text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB] tabular-nums"
+                className="w-full h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 tabular-nums"
               />
             </div>
             <div>
               <label
                 htmlFor="setup-email"
-                className="block text-xs font-bold text-slate-200 mb-1.5"
+                className="block text-xs font-semibold text-slate-800 mb-1.5"
               >
                 Email professionnel
               </label>
@@ -330,7 +330,7 @@ export function CompanySetupModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="contact@entreprise.fr"
-                className="w-full h-11 px-3.5 rounded-xl bg-[#0B1120] border border-[#26334D] text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB]"
+                className="w-full h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
               />
             </div>
           </div>
@@ -341,9 +341,9 @@ export function CompanySetupModal({
               <div>
                 <label
                   htmlFor="setup-hourly-rate"
-                  className="block text-xs font-bold text-slate-200 mb-1.5"
+                  className="block text-xs font-semibold text-slate-800 mb-1.5"
                 >
-                  Taux horaire (€ HT/h) <span className="text-[#60A5FA]">*</span>
+                  Taux horaire (€ HT/h) <span className="text-slate-900 font-bold">*</span>
                 </label>
                 <input
                   id="setup-hourly-rate"
@@ -355,13 +355,13 @@ export function CompanySetupModal({
                   value={hourlyRateInput}
                   onChange={(e) => setHourlyRateInput(e.target.value)}
                   placeholder="65"
-                  className="w-full h-11 px-3.5 rounded-xl bg-[#0B1120] border border-[#26334D] text-sm font-extrabold text-white tabular-nums placeholder-slate-500 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-900 tabular-nums placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
                 />
               </div>
               <div>
                 <label
                   htmlFor="setup-travel-fee"
-                  className="block text-xs font-bold text-slate-200 mb-1.5"
+                  className="block text-xs font-semibold text-slate-800 mb-1.5"
                 >
                   Déplacement (€ HT)
                 </label>
@@ -374,7 +374,7 @@ export function CompanySetupModal({
                   value={travelFeeInput}
                   onChange={(e) => setTravelFeeInput(e.target.value)}
                   placeholder="0"
-                  className="w-full h-11 px-3.5 rounded-xl bg-[#0B1120] border border-[#26334D] text-sm font-extrabold text-white tabular-nums placeholder-slate-500 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-900 tabular-nums placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
                 />
               </div>
             </div>
@@ -387,10 +387,10 @@ export function CompanySetupModal({
                     key={preset}
                     type="button"
                     onClick={() => setHourlyRateInput(String(preset))}
-                    className={`h-10 rounded-xl text-xs font-bold tabular-nums border transition-colors ${
+                    className={`h-9 rounded-xl text-xs font-semibold tabular-nums border transition-colors ${
                       active
-                        ? 'bg-[#2563EB] border-[#2563EB] text-white'
-                        : 'bg-[#0B1120] border-[#26334D] text-slate-300 hover:bg-[#161F30]'
+                        ? 'bg-slate-900 border-slate-900 text-white'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
                     {preset} €/h
@@ -402,7 +402,7 @@ export function CompanySetupModal({
 
           {/* 6. Régime / Taux de TVA */}
           <div>
-            <span className="block text-xs font-bold text-slate-200 mb-1.5">
+            <span className="block text-xs font-semibold text-slate-800 mb-1.5">
               Régime / Taux de TVA par défaut
             </span>
             <div className="grid grid-cols-2 gap-2">
@@ -413,23 +413,23 @@ export function CompanySetupModal({
                     key={opt.rate}
                     type="button"
                     onClick={() => setDefaultVat(opt.rate)}
-                    className={`min-h-[56px] p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                    className={`min-h-[52px] p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
                       selected
-                        ? 'bg-[#2563EB]/15 border-[#2563EB] text-white shadow-[0_0_0_1px_rgba(37,99,235,0.4)]'
-                        : 'bg-[#0B1120] border-[#26334D] text-slate-300 hover:bg-[#161F30]'
+                        ? 'bg-slate-900 border-slate-900 text-white shadow-xs'
+                        : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1 w-full">
-                      <span className="text-xs font-extrabold tabular-nums text-white">
+                      <span className={`text-xs font-bold tabular-nums ${selected ? 'text-white' : 'text-slate-900'}`}>
                         {opt.label}
                       </span>
                       {selected && (
-                        <span className="w-4 h-4 rounded-full bg-[#2563EB] text-white flex items-center justify-center shrink-0">
+                        <span className="w-4 h-4 rounded-full bg-white text-slate-900 flex items-center justify-center shrink-0">
                           <Check className="w-2.5 h-2.5 stroke-[3]" />
                         </span>
                       )}
                     </div>
-                    <span className="text-[10.5px] text-slate-400 leading-tight mt-0.5">
+                    <span className={`text-[10.5px] leading-tight mt-0.5 ${selected ? 'text-slate-300' : 'text-slate-500'}`}>
                       {opt.caption}
                     </span>
                   </button>
@@ -443,7 +443,7 @@ export function CompanySetupModal({
             <button
               type="submit"
               disabled={saving || uploadingLogo}
-              className="w-full h-12 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 active:scale-[0.985] text-sm font-bold text-white shadow-lg shadow-[#2563EB]/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-sm font-semibold text-white transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
             >
               {saving ? (
                 <>

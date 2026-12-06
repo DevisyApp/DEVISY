@@ -7,8 +7,8 @@
 
   html,
   body {
-    background-color: #060a14;
-    color: #f8fafc;
+    background-color: #F8FAFC;
+    color: #0F172A;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     overscroll-behavior-y: none;
   }
@@ -19,14 +19,14 @@
 }
 
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0b1120;
+  background: #F1F5F9;
 }
 ::-webkit-scrollbar-thumb {
-  background: #26334d;
+  background: #CBD5E1;
   border-radius: 9999px;
 }
 

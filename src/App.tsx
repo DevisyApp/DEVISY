@@ -338,13 +338,13 @@ export default function App() {
     confirmPayment();
   }, [authUser, pendingPaymentSuccess]);
 
-  const isLight = false;
+  const isLight = true;
 
   useEffect(() => {
-    document.documentElement.classList.remove('light');
-    document.documentElement.classList.add('dark');
-    document.body.style.backgroundColor = '#060A14';
-    document.body.style.color = '#F8FAFC';
+    document.documentElement.classList.remove('dark');
+    document.documentElement.classList.add('light');
+    document.body.style.backgroundColor = '#F8FAFC';
+    document.body.style.color = '#0F172A';
   }, []);
 
   const clientMap = useMemo(() => {
@@ -613,23 +613,13 @@ export default function App() {
   }
 
   return (
-    <div
-      className={
-        isLight
-          ? 'bg-slate-300 min-h-screen text-slate-950 selection:bg-[#2563EB]/25'
-          : 'bg-[#060A14] min-h-screen text-white selection:bg-[#2563EB]/30'
-      }
-    >
+    <div className="bg-[#F8FAFC] min-h-screen text-slate-900 selection:bg-slate-200">
       {/* Conteneur Mobile-First centré */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.3 }}
-        className={`max-w-md mx-auto min-h-screen ${
-          isLight ? 'bg-[#F8FAFC] text-slate-900' : 'bg-[#0B1120] text-white'
-        } relative flex flex-col shadow-[0_0_60px_rgba(0,0,0,0.65)] sm:border-x ${
-          isLight ? 'sm:border-slate-300' : 'sm:border-[#26334D]/50'
-        }`}
+        className="max-w-md mx-auto min-h-screen bg-[#F8FAFC] text-slate-900 relative flex flex-col sm:border-x sm:border-slate-200 shadow-sm"
       >
         {/* Toasts */}
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-2rem)] max-w-sm pointer-events-none flex flex-col gap-2">
