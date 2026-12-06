@@ -3,6 +3,7 @@ import type { User } from '@supabase/supabase-js';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
+  Building2,
   Check,
   CheckCircle2,
   CheckSquare,
@@ -613,14 +614,72 @@ export default function App() {
   }
 
   return (
-    <div className="bg-[#F8FAFC] min-h-screen text-slate-900 selection:bg-slate-200">
-      {/* Conteneur Mobile-First centré */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.3 }}
-        className="max-w-md mx-auto min-h-screen bg-[#F8FAFC] text-slate-900 relative flex flex-col sm:border-x sm:border-slate-200 shadow-sm"
-      >
+    <div className="bg-[#F8FAFC] min-h-screen text-slate-900 selection:bg-slate-200 flex">
+      {/* Desktop Sidebar (w-64 fixed left) */}
+      <aside aria-label="Navigation principale ordinateur" className="hidden lg:flex flex-col w-64 fixed top-0 bottom-0 left-0 bg-white border-r border-slate-200 z-40 p-6 justify-between">
+        <div className="space-y-6">
+          <div className="flex items-center gap-3">
+            {profile.logoDataUrl ? (
+              <img src={profile.logoDataUrl} alt="Logo" className="w-9 h-9 rounded-lg object-contain border border-slate-200 p-0.5 shrink-0" />
+            ) : (
+              <img src="/assets/aistudio/Firefly_4c131486.png" alt="DEVISY" className="w-9 h-9 rounded-lg object-cover shrink-0" />
+            )}
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-900 truncate">{profile.companyName || 'DEVISY Pro'}</p>
+              <p className="text-[10px] text-slate-500 font-medium">Espace Artisan</p>
+            </div>
+          </div>
+
+          <nav className="space-y-1">
+            {[
+              { id: 'home', label: 'Tableau de bord', Icon: Home },
+              { id: 'quotes', label: 'Devis & Factures', Icon: FileText },
+              { id: 'clients', label: 'Clients', Icon: Users },
+              { id: 'profile', label: 'Paramètres entreprise', Icon: Building2 },
+            ].map(({ id, label, Icon }) => {
+              const active = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(id as any);
+                    if (id !== 'quotes') {
+                      setSelectMode(false);
+                      setSelectedQuoteIds([]);
+                    }
+                  }}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                    active ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-slate-900 truncate">{authUser?.email || 'Artisan'}</p>
+            <p className="text-[10px] text-emerald-600 font-medium">Abonnement Pro actif</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => supabase.auth.signOut()}
+            title="Déconnexion"
+            className="p-2 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+          >
+            ⏻
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Workspace Container */}
+      <div className="flex-1 lg:pl-64 min-h-screen bg-[#F8FAFC] flex flex-col relative pb-24 lg:pb-0">
+        <div className="max-w-md mx-auto sm:max-w-none w-full min-h-screen bg-[#F8FAFC] text-slate-900 relative flex flex-col shadow-sm sm:border-x sm:border-slate-200 lg:border-x-0">
         {/* Toasts */}
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-2rem)] max-w-sm pointer-events-none flex flex-col gap-2">
           <AnimatePresence>
@@ -1396,10 +1455,10 @@ export default function App() {
           )}
         </main>
 
-        {/* Barre de navigation fixe en bas */}
+        {/* Barre de navigation fixe en bas (mobile uniquement) */}
         <nav
-          aria-label="Navigation principale"
-          className="fixed bottom-0 left-0 right-0 z-30 pointer-events-none"
+          aria-label="Navigation principale mobile"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 pointer-events-none"
         >
           <div className={`max-w-md mx-auto pointer-events-auto ${isLight ? 'bg-white/95 border-slate-200' : 'bg-[#101829]/95 border-[#26334D]/80'} backdrop-blur-md border-t px-2 pt-2 pb-3`}>
             <div className="grid grid-cols-4 gap-1">
@@ -1541,7 +1600,8 @@ export default function App() {
             }}
           />
         )}
-      </motion.div>
+        </div>
+      </div>
     </div>
   );
 }
