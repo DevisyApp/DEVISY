@@ -16,7 +16,11 @@ export type QuoteTemplate =
   | 'artisanal'
   | 'industriel'
   | 'compact'
-  | 'premium';
+  | 'premium'
+  | 'technique'
+  | 'minimaliste'
+  | 'corporate'
+  | 'neo';
 
 export interface ArtisanProfile {
   companyName: string;
@@ -35,6 +39,7 @@ export interface ArtisanProfile {
   theme: 'dark' | 'light';
   subscriptionStatus?: 'active' | 'trialing' | 'inactive' | 'free';
   trialEndsAt?: string | null;
+  defaultQuoteTemplate?: QuoteTemplate;
 }
 
 export interface DefaultService {

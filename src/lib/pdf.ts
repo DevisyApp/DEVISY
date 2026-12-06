@@ -84,6 +84,30 @@ const TEMPLATE_PALETTES: Record<QuoteTemplate, Palette> = {
     tint: [238, 242, 255],
     border: [199, 210, 254],
   },
+  technique: {
+    primary: [14, 116, 144], // #0E7490
+    header: [8, 51, 68],     // #083344
+    tint: [236, 253, 245],
+    border: [153, 246, 228],
+  },
+  minimaliste: {
+    primary: [0, 0, 0],
+    header: [38, 38, 38],
+    tint: [250, 250, 250],
+    border: [229, 229, 229],
+  },
+  corporate: {
+    primary: [29, 78, 216],
+    header: [30, 58, 138],
+    tint: [239, 246, 255],
+    border: [191, 219, 254],
+  },
+  neo: {
+    primary: [249, 115, 22],
+    header: [15, 41, 74],
+    tint: [255, 247, 237],
+    border: [254, 215, 170],
+  },
 };
 
 function buildDocumentPdf(
@@ -99,7 +123,7 @@ function buildDocumentPdf(
     compress: true,
   });
 
-  const tpl = docItem.quoteTemplate || 'classique';
+  const tpl = docItem.quoteTemplate || profile.defaultQuoteTemplate || 'classique';
   const palette = TEMPLATE_PALETTES[tpl] || TEMPLATE_PALETTES.classique;
 
   const pageW = 210;

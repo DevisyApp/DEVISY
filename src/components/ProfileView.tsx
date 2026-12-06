@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   Briefcase,
   ChevronDown,
+  Eye,
+  FileText,
   Loader2,
   LogOut,
   Pencil,
@@ -17,7 +20,8 @@ import { api } from '../lib/api.ts';
 import { formatMoney } from '../lib/format.ts';
 import { processCompanyLogoFile } from '../lib/logoUpload.ts';
 import { SignaturePad } from './SignaturePad.tsx';
-import type { ArtisanProfile, DefaultService } from '../types.ts';
+import { QuoteA4Sheet } from './QuoteA4Sheet.tsx';
+import type { ArtisanProfile, DefaultService, QuoteTemplate } from '../types.ts';
 
 interface ProfileViewProps {
   profile: ArtisanProfile;
@@ -26,6 +30,35 @@ interface ProfileViewProps {
   onProfileUpdated: (profile: ArtisanProfile) => void;
   onServicesUpdated: (services: DefaultService[]) => void;
   onToast: (message: string, type?: 'success' | 'error' | 'info') => void;
+}
+
+const PDF_TEMPLATES: { id: QuoteTemplate; name: string; desc: string; badge: string }[] = [
+  { id: 'classique', name: 'Classique Pro', desc: 'Bleu professionnel épuré et structuré', badge: 'Populaire' },
+  { id: 'moderne', name: 'Moderne Épuré', desc: 'Design contemporain et minimaliste', badge: 'Tendance' },
+  { id: 'artisanal', name: 'Artisan Chaleureux', desc: 'Tons ambrés et chaleureux pour le bâtiment', badge: 'Bâtiment' },
+  { id: 'technique', name: 'Bleu Technique', desc: 'Cyan / Bleu océan pour installations pro', badge: 'Technique' },
+  { id: 'industriel', name: 'Industriel / Métal', desc: 'Gris ardoise et structure technique', badge: 'Solide' },
+  { id: 'compact', name: 'Compact 1 page', desc: 'Optimisé pour tenir sur une seule page A4', badge: 'Optimisé' },
+  { id: 'premium', name: 'Premium Prestige', desc: 'Indigo profond et élégance haut de gamme', badge: 'Luxe' },
+  { id: 'minimaliste', name: 'Minimaliste Noir & Blanc', desc: 'Épuré, sobre et direct', badge: 'Pur' },
+  { id: 'corporate', name: 'Corporate Entreprise', desc: 'Bleu institutionnel et formel', badge: 'Pro' },
+  { id: 'neo', name: 'Néo Bâtiment', desc: 'Orange vif et marine profond (style Devisy)', badge: 'Signature' },
+];
+
+function getWireframeHeaderBg(id: QuoteTemplate) {
+  switch (id) {
+    case 'classique': return 'bg-blue-600';
+    case 'moderne': return 'bg-slate-900';
+    case 'artisanal': return 'bg-amber-700';
+    case 'technique': return 'bg-cyan-700';
+    case 'industriel': return 'bg-slate-700';
+    case 'compact': return 'bg-indigo-600';
+    case 'premium': return 'bg-indigo-950';
+    case 'minimaliste': return 'bg-black';
+    case 'corporate': return 'bg-blue-700';
+    case 'neo': return 'bg-[#0F294A] border-b-2 border-orange-500';
+    default: return 'bg-blue-600';
+  }
 }
 
 export function ProfileView({
@@ -38,11 +71,13 @@ export function ProfileView({
 }: ProfileViewProps) {
   const isLight = true;
 
-  const [subTab, setSubTab] = useState<'company' | 'rates'>('company');
+  const [subTab, setSubTab] = useState<'company' | 'rates' | 'templates'>('company');
   const [form, setForm] = useState<ArtisanProfile>(profile);
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [previewingTemplate, setPreviewingTemplate] = useState<QuoteTemplate | null>(null);
 
   // Formulaire ajout / édition de prestation par défaut
   const [editingServiceId, setEditingServiceId] = useState<number | null>(null);
@@ -82,6 +117,18 @@ export function ProfileView({
       onToast(err?.message || 'Erreur lors de la sauvegarde du profil.', 'error');
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const selectDefaultTemplate = async (tplId: QuoteTemplate) => {
+    const updatedForm = { ...form, defaultQuoteTemplate: tplId };
+    setForm(updatedForm);
+    try {
+      const updated = await api.updateProfile(updatedForm);
+      onProfileUpdated(updated);
+      onToast(`Modèle "${PDF_TEMPLATES.find(t => t.id === tplId)?.name}" défini par défaut.`);
+    } catch (err: any) {
+      onToast(err?.message || 'Erreur lors de la mise à jour du modèle.', 'error');
     }
   };
 
@@ -203,31 +250,43 @@ export function ProfileView({
         </div>
       </div>
 
-      {/* Sous-onglets Entreprise / Mes Tarifs */}
-      <div className={`grid grid-cols-2 gap-1.5 p-1 rounded-2xl ${subTabContainerCls} border`}>
+      {/* Sous-onglets Entreprise / Mes Tarifs / Modèles PDF */}
+      <div className={`grid grid-cols-3 gap-1 p-1 rounded-2xl ${subTabContainerCls} border`}>
         <button
           type="button"
           onClick={() => setSubTab('company')}
-          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
             subTab === 'company'
               ? 'bg-[#0F294A] text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <Briefcase className="w-3.5 h-3.5" />
-          <span>Mon entreprise</span>
+          <span>Entreprise</span>
         </button>
         <button
           type="button"
           onClick={() => setSubTab('rates')}
-          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
             subTab === 'rates'
               ? 'bg-[#0F294A] text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <Tag className="w-3.5 h-3.5" />
-          <span>Mes tarifs ({defaultServices.length})</span>
+          <span>Tarifs ({defaultServices.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('templates')}
+          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+            subTab === 'templates'
+              ? 'bg-[#0F294A] text-white shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5" />
+          <span>Modèles PDF</span>
         </button>
       </div>
 
@@ -466,7 +525,7 @@ export function ProfileView({
             <span>Enregistrer le profil</span>
           </button>
         </form>
-      ) : (
+      ) : subTab === 'rates' ? (
         <div className="space-y-4">
           {/* Formulaire Ajout / Édition prestation par défaut */}
           <form
@@ -593,6 +652,165 @@ export function ProfileView({
               ))
             )}
           </div>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2">
+            <h3 className="text-sm font-bold text-slate-900">Modèle de devis &amp; facture (PDF) par défaut</h3>
+            <p className="text-xs text-slate-500">
+              Visualisez et choisissez ci-dessous le style visuel appliqué automatiquement à la génération de tous vos documents PDF.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {PDF_TEMPLATES.map((tpl) => {
+              const selected = (form.defaultQuoteTemplate || 'classique') === tpl.id;
+              return (
+                <div
+                  key={tpl.id}
+                  onClick={() => selectDefaultTemplate(tpl.id)}
+                  className={`text-left rounded-2xl p-4 border transition-all cursor-pointer flex flex-col justify-between space-y-3 relative overflow-hidden ${
+                    selected
+                      ? 'bg-orange-50/60 border-orange-500 ring-2 ring-orange-500/20 shadow-sm'
+                      : 'bg-white hover:bg-slate-50 border-slate-200 shadow-xs'
+                  }`}
+                >
+                  {/* Miniature Wireframe CSS */}
+                  <div className="w-full aspect-[16/9] rounded-xl bg-slate-100 border border-slate-200 overflow-hidden relative flex flex-col p-2 space-y-1 shadow-inner pointer-events-none">
+                    <div className={`w-full h-4 rounded-sm ${getWireframeHeaderBg(tpl.id)} flex items-center justify-between px-1.5`}>
+                      <div className="w-6 h-1 bg-white/80 rounded-[1px]" />
+                      <div className="w-4 h-1 bg-white/60 rounded-[1px]" />
+                    </div>
+                    <div className="flex gap-1">
+                      <div className="w-1/2 h-2.5 bg-slate-200 rounded-[2px]" />
+                      <div className="w-1/4 h-2.5 bg-slate-200 rounded-[2px] ml-auto" />
+                    </div>
+                    <div className="w-full space-y-0.5 pt-1">
+                      <div className="w-full h-1.5 bg-slate-200 rounded-[1px]" />
+                      <div className="w-5/6 h-1.5 bg-slate-200 rounded-[1px]" />
+                    </div>
+                    <div className="mt-auto pt-1 flex justify-end">
+                      <div className="w-8 h-2 bg-orange-500 rounded-[1px]" />
+                    </div>
+                  </div>
+
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                        {tpl.badge}
+                      </span>
+                      <h4 className="text-sm font-bold text-slate-900 mt-1.5">{tpl.name}</h4>
+                    </div>
+                    {selected && (
+                      <span className="w-5 h-5 rounded-full bg-orange-500 text-white flex items-center justify-center shrink-0 text-xs font-bold">
+                        ✓
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <span className="text-[11px] text-slate-500 truncate mr-2">{tpl.desc}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPreviewingTemplate(tpl.id);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Voir un exemple</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Modale d'Aperçu du Modèle PDF */}
+      {previewingTemplate && (
+        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            className="w-full max-w-2xl bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+          >
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50 shrink-0">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Aperçu du modèle : {PDF_TEMPLATES.find(t => t.id === previewingTemplate)?.name}
+                </h3>
+                <p className="text-xs text-slate-500">Exemple de devis réaliste mis en page avec ce template</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewingTemplate(null)}
+                className="w-9 h-9 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-100">
+              <div className="max-w-xl mx-auto shadow-lg rounded-2xl overflow-hidden bg-white">
+                <QuoteA4Sheet
+                  quote={{
+                    id: 999,
+                    number: 'DEV-2026-001',
+                    title: 'Remplacement chauffe-eau & radiateur',
+                    clientId: 1,
+                    status: 'Accepté',
+                    vatRate: form.defaultVat || 10,
+                    validUntil: '2026-12-31',
+                    createdAt: '2026-12-06',
+                    totalHT: 780,
+                    totalTTC: 858,
+                    depositPercent: 30,
+                    includePhotosInPdf: false,
+                    lines: [
+                      { designation: 'Fourniture et pose chauffe-eau 200L', qty: 1, unit: 'u', unitPrice: 580 },
+                      { designation: 'Main-d’œuvre pose et raccordement', qty: 3, unit: 'h', unitPrice: 65 },
+                      { designation: 'Forfait déplacement et mise en service', qty: 1, unit: 'forfait', unitPrice: 50 },
+                    ],
+                    photos: [],
+                    clientSignature: '',
+                    clientSignedAt: '',
+                    quoteTemplate: previewingTemplate,
+                  }}
+                  profile={form}
+                  client={{
+                    id: 1,
+                    name: 'Madame Dupont',
+                    phone: '06 12 34 56 78',
+                    email: 'm.dupont@example.com',
+                    address: '12 rue de la République, 75001 Paris',
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="px-6 py-4 bg-white border-t border-slate-100 flex items-center justify-between gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPreviewingTemplate(null)}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                Fermer
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  selectDefaultTemplate(previewingTemplate);
+                  setPreviewingTemplate(null);
+                }}
+                className="px-6 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-xs font-bold text-white shadow-sm cursor-pointer transition-all"
+              >
+                Choisir ce modèle
+              </button>
+            </div>
+          </motion.div>
         </div>
       )}
     </div>

@@ -100,10 +100,46 @@ const TEMPLATE_CONFIGS: Record<
     headerBg: 'bg-[#1E1B4B]',
     badgeStyle: 'text-[#312E81] bg-[#EEF2FF] border-[#C7D2FE]',
   },
+  technique: {
+    name: 'Bleu Technique',
+    primaryBg: 'bg-cyan-700',
+    primaryText: 'text-cyan-700',
+    accentBg: 'bg-cyan-50',
+    borderCol: 'border-cyan-200',
+    headerBg: 'bg-cyan-950',
+    badgeStyle: 'text-cyan-800 bg-cyan-50 border-cyan-200',
+  },
+  minimaliste: {
+    name: 'Minimaliste Noir & Blanc',
+    primaryBg: 'bg-black',
+    primaryText: 'text-black',
+    accentBg: 'bg-zinc-100',
+    borderCol: 'border-zinc-300',
+    headerBg: 'bg-zinc-900',
+    badgeStyle: 'text-black bg-zinc-100 border-zinc-300',
+  },
+  corporate: {
+    name: 'Corporate',
+    primaryBg: 'bg-blue-700',
+    primaryText: 'text-blue-700',
+    accentBg: 'bg-blue-50',
+    borderCol: 'border-blue-200',
+    headerBg: 'bg-blue-950',
+    badgeStyle: 'text-blue-800 bg-blue-50 border-blue-200',
+  },
+  neo: {
+    name: 'Néo Bâtiment',
+    primaryBg: 'bg-orange-500',
+    primaryText: 'text-orange-500',
+    accentBg: 'bg-orange-50',
+    borderCol: 'border-orange-200',
+    headerBg: 'bg-[#0F294A]',
+    badgeStyle: 'text-orange-600 bg-orange-50 border-orange-200',
+  },
 };
 
 export function QuoteA4Sheet({ quote, profile, client, docType = 'quote' }: QuoteA4SheetProps) {
-  const activeTemplate: QuoteTemplate = quote.quoteTemplate || 'classique';
+  const activeTemplate: QuoteTemplate = quote.quoteTemplate || profile.defaultQuoteTemplate || 'classique';
   const cfg = TEMPLATE_CONFIGS[activeTemplate] || TEMPLATE_CONFIGS.classique;
   const isInvoice = docType === 'invoice';
 
