@@ -73,6 +73,22 @@ async function updateSupabaseSubscription(
   }
 }
 
+async function getAuthenticatedUser(request: Request, env: Env) {
+  const authHeader = request.headers.get('Authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return null;
+  }
+  const token = authHeader.replace('Bearer ', '').trim();
+  const userRes = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+    headers: {
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!userRes.ok) return null;
+  return (await userRes.json()) as { id: string; email?: string };
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -169,43 +185,21 @@ export default {
               error: 'Variables manquantes dans Cloudflare',
               envKeys: Object.keys(env),
             }),
-            {
-              status: 500,
-              headers: { 'Content-Type': 'application/json' },
-            },
+            { status: 500, headers: { 'Content-Type': 'application/json' } },
           );
         }
 
-        const authHeader = request.headers.get('Authorization');
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
-          return new Response(JSON.stringify({ error: 'Non authentifié' }), {
+        const supaUser = await getAuthenticatedUser(request, env);
+        if (!supaUser) {
+          return new Response(JSON.stringify({ error: 'Non authentifié ou session invalide' }), {
             status: 401,
             headers: { 'Content-Type': 'application/json' },
           });
         }
 
-        const token = authHeader.replace('Bearer ', '').trim();
-
-        // Vérifier le token auprès de Supabase Auth
-        const userRes = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
-          headers: {
-            apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (!userRes.ok) {
-          return new Response(JSON.stringify({ error: 'Session invalide' }), {
-            status: 401,
-            headers: { 'Content-Type': 'application/json' },
-          });
-        }
-
-        const supaUser = (await userRes.json()) as { id: string; email?: string };
         const uid = supaUser.id;
         const email = supaUser.email || '';
 
-        // Lire le profil dans la table "users" de Supabase
         const dbRes = await fetch(
           `${env.SUPABASE_URL}/rest/v1/users?uid=eq.${encodeURIComponent(uid)}&select=*`,
           {
@@ -219,7 +213,6 @@ export default {
         const rows = dbRes.ok ? ((await dbRes.json()) as any[]) : [];
         const u = rows[0];
 
-        // Créer l'utilisateur dans Supabase s'il n'existe pas encore
         if (!u) {
           const insertRes = await fetch(`${env.SUPABASE_URL}/rest/v1/users`, {
             method: 'POST',
@@ -292,18 +285,75 @@ export default {
             quotes: [],
             invoices: [],
           }),
-          {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          },
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
       } catch (err: any) {
         return new Response(
           JSON.stringify({ error: err?.message || 'Erreur interne bootstrap' }),
-          {
-            status: 500,
+          { status: 500, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+    }
+
+    // 1ter. Route /api/profile (enregistre le profil, la signature et le logo)
+    if (url.pathname === '/api/profile' && request.method === 'PUT') {
+      try {
+        const supaUser = await getAuthenticatedUser(request, env);
+        if (!supaUser) {
+          return new Response(JSON.stringify({ error: 'Non authentifié' }), {
+            status: 401,
             headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        const body = (await request.json()) as any;
+        const payload = {
+          company_name: body.companyName ?? '',
+          initials: body.initials ?? '',
+          siret: body.siret ?? '',
+          address: body.address ?? '',
+          phone: body.phone ?? '',
+          contact_email: body.email ?? supaUser.email ?? '',
+          default_vat: Number(body.defaultVat ?? 10),
+          hourly_rate: Number(body.hourlyRate ?? 65),
+          travel_fee: Number(body.travelFee ?? 50),
+          default_deposit: Number(body.defaultDeposit ?? 30),
+          signature_data_url: body.signatureDataUrl ?? '',
+          logo_data_url: body.logoDataUrl ?? '',
+          profile_configured: Boolean(body.profileConfigured ?? true),
+          theme: body.theme === 'light' ? 'light' : 'dark',
+        };
+
+        const updateRes = await fetch(
+          `${env.SUPABASE_URL}/rest/v1/users?uid=eq.${encodeURIComponent(supaUser.id)}`,
+          {
+            method: 'PATCH',
+            headers: {
+              apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+              Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+              'Content-Type': 'application/json',
+              Prefer: 'return=minimal',
+            },
+            body: JSON.stringify(payload),
           },
+        );
+
+        if (!updateRes.ok) {
+          const errText = await updateRes.text();
+          return new Response(
+            JSON.stringify({ error: `Erreur mise à jour profil: ${errText}` }),
+            { status: 500, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      } catch (err: any) {
+        return new Response(
+          JSON.stringify({ error: err?.message || 'Erreur interne profile' }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } },
         );
       }
     }
