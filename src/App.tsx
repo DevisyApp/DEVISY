@@ -613,73 +613,24 @@ export default function App() {
     );
   }
 
+  const companyNameStr = profile.companyName || 'Zagaroli Plomberie';
+  const companyInitials = companyNameStr
+    .split(' ')
+    .map((w) => w[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase() || 'ZP';
+
   return (
-    <div className="bg-[#F8FAFC] min-h-screen text-slate-900 selection:bg-slate-200 flex">
-      {/* Desktop Sidebar (w-64 fixed left) */}
-      <aside aria-label="Navigation principale ordinateur" className="hidden lg:flex flex-col w-64 fixed top-0 bottom-0 left-0 bg-white border-r border-slate-200 z-40 p-6 justify-between">
-        <div className="space-y-6">
-          <div className="flex items-center gap-3">
-            {profile.logoDataUrl ? (
-              <img src={profile.logoDataUrl} alt="Logo" className="w-9 h-9 rounded-lg object-contain border border-slate-200 p-0.5 shrink-0" />
-            ) : (
-              <img src="/assets/aistudio/Firefly_4c131486.png" alt="DEVISY" className="w-9 h-9 rounded-lg object-cover shrink-0" />
-            )}
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-900 truncate">{profile.companyName || 'DEVISY Pro'}</p>
-              <p className="text-[10px] text-slate-500 font-medium">Espace Artisan</p>
-            </div>
-          </div>
-
-          <nav className="space-y-1">
-            {[
-              { id: 'home', label: 'Tableau de bord', Icon: Home },
-              { id: 'quotes', label: 'Devis & Factures', Icon: FileText },
-              { id: 'clients', label: 'Clients', Icon: Users },
-              { id: 'profile', label: 'Paramètres entreprise', Icon: Building2 },
-            ].map(({ id, label, Icon }) => {
-              const active = activeTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => {
-                    setActiveTab(id as any);
-                    if (id !== 'quotes') {
-                      setSelectMode(false);
-                      setSelectedQuoteIds([]);
-                    }
-                  }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                    active ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-slate-900 truncate">{authUser?.email || 'Artisan'}</p>
-            <p className="text-[10px] text-emerald-600 font-medium">Abonnement Pro actif</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => supabase.auth.signOut()}
-            title="Déconnexion"
-            className="p-2 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
-          >
-            ⏻
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Workspace Container */}
-      <div className="flex-1 lg:pl-64 min-h-screen bg-[#F8FAFC] flex flex-col relative pb-24 lg:pb-0">
-        <div className="max-w-md mx-auto sm:max-w-none w-full min-h-screen bg-[#F8FAFC] text-slate-900 relative flex flex-col shadow-sm sm:border-x sm:border-slate-200 lg:border-x-0">
+    <div className="bg-[#F8FAFC] min-h-screen text-slate-900 selection:bg-slate-200">
+      {/* Conteneur Mobile-First centré */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.3 }}
+        className="max-w-md mx-auto min-h-screen bg-[#F8FAFC] text-slate-900 relative flex flex-col shadow-sm sm:border-x sm:border-slate-200 pb-28"
+      >
         {/* Toasts */}
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-2rem)] max-w-sm pointer-events-none flex flex-col gap-2">
           <AnimatePresence>
@@ -775,198 +726,235 @@ export default function App() {
             </div>
           ) : activeTab === 'home' ? (
             /* ==================== ÉCRAN ACCUEIL ==================== */
-            <div className="space-y-0">
+            <div className="space-y-5 px-4 pt-4">
+              {/* 1. Header */}
               <motion.header
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-                className="flex items-center justify-between gap-3 mb-5"
+                transition={{ duration: 0.4 }}
+                className="flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <motion.div
-                    layoutId="devisy-logo"
+                  <div
                     onClick={() => setActiveTab('profile')}
                     title="Mon profil entreprise"
-                    className={`relative w-11 h-11 rounded-2xl overflow-hidden flex items-center justify-center shrink-0 cursor-pointer shadow-[0_0_20px_rgba(37,99,235,0.3)] hover:opacity-95 transition-opacity ${
-                      profile.logoDataUrl ? 'bg-white p-1 border border-[#26334D]' : 'bg-transparent'
-                    }`}
+                    className="w-11 h-11 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-sm tracking-wide shrink-0 border border-slate-300 cursor-pointer hover:opacity-95 transition-opacity"
                   >
                     {profile.logoDataUrl ? (
-                      <img
-                        src={profile.logoDataUrl}
-                        alt={profile.companyName || 'Logo entreprise'}
-                        className="w-full h-full object-contain relative z-10"
-                      />
+                      <img src={profile.logoDataUrl} alt="Logo" className="w-full h-full object-contain rounded-full" />
                     ) : (
-                      <>
-                        <div className="absolute inset-0 bg-blue-600/20 blur-md pointer-events-none" />
-                        <img
-                          src="/assets/aistudio/Firefly_4c131486.png"
-                          alt="DEVISY"
-                          className="w-full h-full object-cover relative z-10"
-                          style={{ mixBlendMode: 'lighten' }}
-                        />
-                      </>
+                      companyInitials
                     )}
-                  </motion.div>
+                  </div>
                   <div className="min-w-0">
-                    <p className="text-xs text-slate-400 font-medium leading-tight">Bonjour</p>
-                    <h1 className="text-[17px] font-extrabold text-white truncate leading-snug tracking-tight">
-                      {profile.companyName || 'Mon entreprise'}
+                    <p className="text-xs text-slate-500 font-medium leading-tight">Bonjour,</p>
+                    <h1 className="text-base font-bold text-orange-500 truncate leading-snug tracking-tight">
+                      {profile.companyName || 'Zagaroli Plomberie'}
                     </h1>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowTutorialModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#161F30] border border-[#26334D] text-xs font-semibold text-white hover:bg-[#1E293B] transition-colors shrink-0 min-h-[38px]"
+                  className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-3 py-2 flex flex-col items-center justify-center shrink-0 shadow-sm transition-all cursor-pointer"
                 >
-                  <HelpCircle className="w-4 h-4 text-[#3B82F6]" />
-                  <span>Tutoriel</span>
+                  <HelpCircle className="w-4 h-4 stroke-[2.5]" />
+                  <span className="text-[10px] font-semibold mt-0.5">Tutoriel</span>
                 </button>
               </motion.header>
 
-                {/* Grande carte bleue dictée vocale IA */}
+              {/* 2. Assistant Voix */}
+              <section className="space-y-2">
+                <h2 className="text-sm font-bold text-slate-900 tracking-tight">Assistant Voix</h2>
                 <motion.button
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: 0.23, ease: [0.16, 1, 0.3, 1] }}
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.99 }}
                   type="button"
                   onClick={() => setShowVoiceModal(true)}
-                  className="w-full text-left bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.985] rounded-[24px] p-5 flex items-center gap-4 shadow-lg shadow-[#2563EB]/25 transition-all mb-5"
+                  className="w-full text-left bg-[#0F294A] rounded-2xl p-5 shadow-md relative overflow-hidden flex items-center justify-between gap-4 cursor-pointer"
                 >
-                  <div className="w-14 h-14 rounded-full bg-white/15 flex items-center justify-center shrink-0">
-                    <Mic className="w-7 h-7 text-white" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[18px] font-extrabold text-white leading-tight">
-                      Nouveau devis
-                    </p>
-                    <p className="text-[13.5px] text-blue-100/90 mt-0.5 leading-snug">
-                      Dictez votre chantier à la voix
-                    </p>
+                  <div className="absolute right-0 top-0 bottom-0 w-32 bg-gradient-to-l from-orange-500/20 to-transparent pointer-events-none" />
+                  <div className="flex items-center gap-4 min-w-0 relative z-10">
+                    <div className="w-14 h-14 rounded-full bg-orange-500 flex items-center justify-center shrink-0 shadow-lg relative">
+                      <div className="absolute -inset-1 rounded-full border border-orange-400/40 animate-ping pointer-events-none" />
+                      <Mic className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-base font-bold text-white tracking-tight">Nouveau devis</p>
+                      <div className="w-8 h-1 bg-orange-500 rounded-full" />
+                      <p className="text-xs font-medium text-white/90">Dictée vocale intelligente</p>
+                      <p className="text-[11px] text-slate-300 italic truncate">
+                        &apos;Remplacement de chauffe-eau chez M. Martin...&apos;
+                      </p>
+                    </div>
                   </div>
                 </motion.button>
+              </section>
 
-              {/* 2 Cartes Statistiques */}
-              <motion.section
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.31, ease: [0.16, 1, 0.3, 1] }}
-                className="grid grid-cols-2 gap-3 mb-5"
-                aria-label="Statistiques"
-              >
-                <div className="bg-[#161F30] border border-[#26334D]/75 rounded-[20px] p-4">
-                  <p className="text-[13px] text-slate-400 font-medium">En attente</p>
-                  <p className="text-[24px] font-extrabold text-white mt-1.5 tabular-nums tracking-tight">
-                    {formatMoney(stats.pendingTotal, false)}
-                  </p>
-                </div>
-                <div className="bg-[#161F30] border border-[#26334D]/75 rounded-[20px] p-4">
-                  <p className="text-[13px] text-slate-400 font-medium">Acceptés ce mois</p>
-                  <p className="text-[24px] font-extrabold text-white mt-1.5 tabular-nums tracking-tight">
-                    {formatMoney(stats.acceptedTotal, false)}
-                  </p>
-                </div>
-              </motion.section>
-
-              {/* Recherche client */}
-              <motion.div
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.39, ease: [0.16, 1, 0.3, 1] }}
-                className="relative mb-4"
-              >
-                <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="search"
-                  value={homeSearch}
-                  onChange={(e) => setHomeSearch(e.target.value)}
-                  placeholder="Rechercher un client..."
-                  className="w-full h-11 pl-11 pr-4 rounded-full bg-[#11192B] border border-[#26334D] text-sm text-white placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
-                />
-              </motion.div>
-
-              {/* Filtres statut */}
-              <motion.div
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.47, ease: [0.16, 1, 0.3, 1] }}
-                className="flex items-center gap-2 overflow-x-auto pb-1 mb-4"
-              >
-                {(['Tous', 'Brouillons', 'Envoyés', 'Acceptés'] as HomeFilter[]).map((tab) => {
-                  const active = homeFilter === tab;
-                  return (
-                    <button
-                      key={tab}
-                      type="button"
-                      onClick={() => setHomeFilter(tab)}
-                      className={`px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all whitespace-nowrap shrink-0 ${
-                        active
-                          ? 'bg-[#2563EB] text-white shadow-md shadow-[#2563EB]/25'
-                          : 'bg-[#161F30] text-slate-200 border border-[#26334D] hover:bg-[#1C263B]'
-                      }`}
-                    >
-                      {tab}
-                    </button>
-                  );
-                })}
-              </motion.div>
-
-              {/* Liste récente */}
-              <section className="space-y-3" aria-label="Devis récents">
-                {filteredHomeQuotes.length === 0 ? (
-                  <div className="bg-[#161F30] border border-[#26334D]/80 rounded-[20px] p-8 text-center">
-                    <div className="w-12 h-12 rounded-2xl bg-[#1E293B] flex items-center justify-center mx-auto mb-3 text-slate-400">
-                      <FileSearch className="w-6 h-6" />
+              {/* 3. Statistiques & Activité */}
+              <section className="space-y-2">
+                <h2 className="text-sm font-bold text-slate-900 tracking-tight">Statistiques &amp; Activité</h2>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="border border-slate-200 rounded-2xl bg-white p-4 shadow-sm flex flex-col justify-between space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-600">En attente</span>
+                      <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
                     </div>
-                    <p className="text-sm font-semibold text-white">Aucun devis trouvé</p>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Dictez un chantier pour générer votre prochain devis automatiquement.
-                    </p>
+                    <div className="flex items-end justify-between">
+                      <div>
+                        <p className="text-xl font-bold text-slate-900 tabular-nums tracking-tight">
+                          {formatMoney(stats.pendingTotal, false)}
+                        </p>
+                      </div>
+                      <div className="w-7 h-7 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+                        <span className="text-xs font-bold">↗</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="border border-slate-200 rounded-2xl bg-white p-4 shadow-sm flex flex-col justify-between space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-600">Acceptés ce mois</span>
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                    </div>
+                    <div className="flex items-end justify-between">
+                      <div>
+                        <p className="text-xl font-bold text-slate-900 tabular-nums tracking-tight">
+                          {formatMoney(stats.acceptedTotal, false)}
+                        </p>
+                      </div>
+                      <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                        <span className="text-xs font-bold">↘</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* 4. Pipeline */}
+              <section className="space-y-2.5">
+                <h2 className="text-sm font-bold text-slate-900 tracking-tight">Pipeline</h2>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={homeSearch}
+                      onChange={(e) => setHomeSearch(e.target.value)}
+                      placeholder="Rechercher un client ou un devis..."
+                      className="w-full h-11 pl-10 pr-4 rounded-full bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 shadow-sm"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="w-11 h-11 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-50 shrink-0 shadow-sm cursor-pointer"
+                    title="Filtrer"
+                  >
+                    <HelpCircle className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Status Pills */}
+                <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                  {(['Tous', 'Brouillons', 'Envoyés', 'Acceptés'] as HomeFilter[]).map((tab) => {
+                    const active = homeFilter === tab;
+                    const count = tab === 'Tous' ? quotes.length : tab === 'Brouillons' ? quotes.filter(q => q.status === 'Brouillon').length : tab === 'Envoyés' ? quotes.filter(q => q.status === 'Envoyé').length : quotes.filter(q => q.status === 'Accepté').length;
+                    return (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setHomeFilter(tab)}
+                        className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                          active
+                            ? 'bg-[#0F294A] text-white shadow-sm'
+                            : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span>{tab}</span>
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${active ? 'bg-orange-500 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* 5. Création & Onboarding / Liste des devis */}
+              <section className="space-y-2.5">
+                <h2 className="text-sm font-bold text-slate-900 tracking-tight">
+                  Création &amp; Onboarding <span className="text-xs font-normal text-slate-500">({filteredHomeQuotes.length})</span>
+                </h2>
+
+                {filteredHomeQuotes.length === 0 ? (
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                    <div className="flex items-start gap-4">
+                      <div className="w-12 h-12 rounded-2xl bg-orange-50 text-orange-500 border border-orange-200 flex items-center justify-center shrink-0">
+                        <Mic className="w-6 h-6" />
+                      </div>
+                      <div className="space-y-1 min-w-0">
+                        <h3 className="text-sm font-bold text-slate-900">Prêt pour votre premier devis ?</h3>
+                        <p className="text-xs text-slate-600 leading-relaxed">
+                          Dictez simplement votre chantier à voix haute. Notre IA s&apos;occupe de rédiger le devis pour vous.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditorState({ mode: 'create', quote: null })}
+                        className="px-4 py-2.5 rounded-full bg-[#0F294A] hover:bg-[#1a3862] text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
+                      >
+                        Créer manuellement
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowVoiceModal(true)}
+                        className="px-4 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
+                      >
+                        Essayer un exemple
+                      </button>
+                    </div>
                   </div>
                 ) : (
-                  filteredHomeQuotes.map((q) => {
-                    const cl = q.clientId ? clientMap.get(q.clientId) : null;
-                    return (
-                      <article
-                        key={q.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => openQuotePreview(q.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            openQuotePreview(q.id);
-                          }
-                        }}
-                        className="bg-[#161F30] hover:bg-[#1A253A] active:scale-[0.99] border border-[#26334D]/75 rounded-[20px] p-4 transition-all cursor-pointer"
-                      >
-                        <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-2.5">
+                    {filteredHomeQuotes.map((q) => {
+                      const cl = q.clientId ? clientMap.get(q.clientId) : null;
+                      return (
+                        <article
+                          key={q.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => openQuotePreview(q.id)}
+                          className="bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl p-4 shadow-xs transition-all cursor-pointer flex items-center justify-between gap-3"
+                        >
                           <div className="min-w-0">
-                            <h3 className="text-[15px] font-bold text-white truncate">
+                            <p className="text-xs font-bold text-slate-900 truncate">
                               {cl ? cl.name : 'Client non assigné'}
-                            </h3>
-                            <p className="text-[13.5px] text-slate-400 truncate mt-0.5">
+                            </p>
+                            <p className="text-xs text-slate-600 truncate mt-0.5">
                               {q.title || 'Sans titre'}
                             </p>
-                            <p className="text-xs text-slate-500 mt-1.5">
+                            <p className="text-[10px] text-slate-400 mt-1">
                               {formatDateFr(q.createdAt)}
                             </p>
                           </div>
-                          <div className="flex flex-col items-end gap-2 shrink-0">
-                            <span className="text-[15px] font-bold text-white tabular-nums">
+                          <div className="flex flex-col items-end gap-1.5 shrink-0">
+                            <span className="text-sm font-bold text-slate-900 tabular-nums">
                               {formatMoney(q.totalTTC, true)}
                             </span>
-                            <StatusBadge status={q.status} />
+                            <span className="text-[10px] px-2 py-0.5 rounded-md font-semibold bg-slate-100 text-slate-700">
+                              {q.status}
+                            </span>
                           </div>
-                        </div>
-                      </article>
-                    );
-                  })
+                        </article>
+                      );
+                    })}
+                  </div>
                 )}
               </section>
-              </div>
+            </div>
           ) : activeTab === 'quotes' ? (
             /* ==================== ÉCRAN DEVIS & FACTURES ==================== */
             <div>
@@ -1455,45 +1443,40 @@ export default function App() {
           )}
         </main>
 
-        {/* Barre de navigation fixe en bas (mobile uniquement) */}
+        {/* Barre de navigation inférieure (Bottom Navigation Bar) */}
         <nav
-          aria-label="Navigation principale mobile"
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 pointer-events-none"
+          aria-label="Navigation principale"
+          className="fixed bottom-3 left-3 right-3 max-w-[calc(28rem-1.5rem)] mx-auto bg-white rounded-2xl shadow-lg border border-slate-100 z-30 px-3 py-2 flex items-center justify-around pointer-events-auto"
         >
-          <div className={`max-w-md mx-auto pointer-events-auto ${isLight ? 'bg-white/95 border-slate-200' : 'bg-[#101829]/95 border-[#26334D]/80'} backdrop-blur-md border-t px-2 pt-2 pb-3`}>
-            <div className="grid grid-cols-4 gap-1">
-              {(
-                [
-                  { id: 'home', label: 'Accueil', Icon: Home },
-                  { id: 'quotes', label: 'Devis', Icon: FileText },
-                  { id: 'clients', label: 'Clients', Icon: Users },
-                  { id: 'profile', label: 'Profil', Icon: UserIcon },
-                ] as const
-              ).map(({ id, label, Icon }) => {
-                const active = activeTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(id);
-                      if (id !== 'quotes') {
-                        setSelectMode(false);
-                        setSelectedQuoteIds([]);
-                      }
-                      window.scrollTo({ top: 0, behavior: 'instant' });
-                    }}
-                    className={`flex flex-col items-center justify-center min-h-[48px] rounded-xl transition-colors focus:outline-none focus:ring-0 ring-0 outline-none ${
-                      active ? 'text-[#2563EB]' : isLight ? 'text-slate-500 hover:text-slate-800' : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <Icon className={`w-[22px] h-[22px] ${active ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
-                    <span className="text-[11px] mt-1 font-medium tracking-tight">{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          {[
+            { id: 'home', label: 'Accueil', Icon: Home },
+            { id: 'quotes', label: 'Devis', Icon: FileText },
+            { id: 'clients', label: 'Clients', Icon: Users },
+            { id: 'profile', label: 'Mon Profil', Icon: UserIcon },
+          ].map(({ id, label, Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(id as any);
+                  if (id !== 'quotes') {
+                    setSelectMode(false);
+                    setSelectedQuoteIds([]);
+                  }
+                  window.scrollTo({ top: 0, behavior: 'instant' });
+                }}
+                className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-colors cursor-pointer ${
+                  active ? 'text-orange-500 font-bold' : 'text-slate-500 hover:text-slate-900 font-medium'
+                }`}
+              >
+                {active && <span className="w-1.5 h-1.5 rounded-full bg-orange-500 mb-0.5 shrink-0" />}
+                <Icon className={`w-5 h-5 ${active ? 'stroke-[2.5]' : 'stroke-[1.7]'}`} />
+                <span className="text-[11px] mt-0.5 tracking-tight">{label}</span>
+              </button>
+            );
+          })}
         </nav>
           </>
         )}
@@ -1600,8 +1583,7 @@ export default function App() {
             }}
           />
         )}
-        </div>
-      </div>
+      </motion.div>
     </div>
   );
 }
