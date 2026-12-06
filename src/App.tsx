@@ -387,31 +387,34 @@ export default function App() {
 
   const filteredAllInvoices = useMemo(() => {
     const qLower = invoicesSearch.trim().toLowerCase();
-    return [...invoices]
+    return [...(invoices || [])].filter(Boolean)
       .filter((inv) => {
-        if (invoicesStatusFilter !== 'all' && inv.status !== invoicesStatusFilter) return false;
-        if (invoicesClientFilter !== 'all' && String(inv.clientId || '') !== invoicesClientFilter) {
+        if (!inv) return false;
+        if (invoicesStatusFilter !== 'all' && inv?.status !== invoicesStatusFilter) return false;
+        if (invoicesClientFilter !== 'all' && String(inv?.clientId || '') !== invoicesClientFilter) {
           return false;
         }
         if (!qLower) return true;
-        const cl = inv.clientId ? clientMap.get(inv.clientId) : null;
+        const cl = inv?.clientId ? clientMap.get(inv.clientId) : null;
         return (
-          (inv.title || '').toLowerCase().includes(qLower) ||
-          (inv.number || '').toLowerCase().includes(qLower) ||
+          (inv?.title || '').toLowerCase().includes(qLower) ||
+          (inv?.number || '').toLowerCase().includes(qLower) ||
           (cl?.name || '').toLowerCase().includes(qLower)
         );
       })
-      .sort((a, b) => parseQuoteNumberSeq(b.number) - parseQuoteNumberSeq(a.number));
+      .sort((a, b) => parseQuoteNumberSeq(b?.number) - parseQuoteNumberSeq(a?.number));
   }, [invoices, invoicesSearch, invoicesStatusFilter, invoicesClientFilter, clientMap]);
 
   const stats = useMemo(() => {
     let pendingTotal = 0;
     let acceptedTotal = 0;
-    quotes.forEach((q) => {
-      if (q.status === 'Brouillon' || q.status === 'Envoyé') {
-        pendingTotal += Number(q.totalTTC) || 0;
-      } else if (q.status === 'Accepté') {
-        acceptedTotal += Number(q.totalTTC) || 0;
+    ([...(quotes || [])].filter(Boolean)).forEach((q) => {
+      if (!q) return;
+      const st = q?.status;
+      if (st === 'Brouillon' || st === 'Envoyé') {
+        pendingTotal += Number(q?.totalTTC) || 0;
+      } else if (st === 'Accepté') {
+        acceptedTotal += Number(q?.totalTTC) || 0;
       }
     });
     return { pendingTotal, acceptedTotal };
@@ -427,60 +430,63 @@ export default function App() {
     const target = mapFilter[homeFilter];
     const qLower = homeSearch.trim().toLowerCase();
 
-    return [...quotes]
+    return [...(quotes || [])].filter(Boolean)
       .filter((q) => {
-        if (target && q.status !== target) return false;
+        if (!q) return false;
+        if (target && q?.status !== target) return false;
         if (!qLower) return true;
-        const cl = q.clientId ? clientMap.get(q.clientId) : null;
+        const cl = q?.clientId ? clientMap.get(q.clientId) : null;
         return (
           (cl?.name || '').toLowerCase().includes(qLower) ||
-          (q.title || '').toLowerCase().includes(qLower) ||
-          (q.number || '').toLowerCase().includes(qLower)
+          (q?.title || '').toLowerCase().includes(qLower) ||
+          (q?.number || '').toLowerCase().includes(qLower)
         );
       })
       .sort((a, b) => {
-        const diff = (b.createdAt || '').localeCompare(a.createdAt || '');
+        const diff = (b?.createdAt || '').localeCompare(a?.createdAt || '');
         if (diff !== 0) return diff;
-        return parseQuoteNumberSeq(b.number) - parseQuoteNumberSeq(a.number);
+        return parseQuoteNumberSeq(b?.number) - parseQuoteNumberSeq(a?.number);
       });
   }, [quotes, homeFilter, homeSearch, clientMap]);
 
   const filteredAllQuotes = useMemo(() => {
     const qLower = quotesSearch.trim().toLowerCase();
-    return [...quotes]
+    return [...(quotes || [])].filter(Boolean)
       .filter((q) => {
-        if (quotesStatusFilter !== 'all' && q.status !== quotesStatusFilter) return false;
-        if (quotesClientFilter !== 'all' && String(q.clientId || '') !== quotesClientFilter) {
+        if (!q) return false;
+        if (quotesStatusFilter !== 'all' && q?.status !== quotesStatusFilter) return false;
+        if (quotesClientFilter !== 'all' && String(q?.clientId || '') !== quotesClientFilter) {
           return false;
         }
         if (!qLower) return true;
-        const cl = q.clientId ? clientMap.get(q.clientId) : null;
+        const cl = q?.clientId ? clientMap.get(q.clientId) : null;
         return (
-          (q.title || '').toLowerCase().includes(qLower) ||
-          (q.number || '').toLowerCase().includes(qLower) ||
+          (q?.title || '').toLowerCase().includes(qLower) ||
+          (q?.number || '').toLowerCase().includes(qLower) ||
           (cl?.name || '').toLowerCase().includes(qLower)
         );
       })
-      .sort((a, b) => parseQuoteNumberSeq(b.number) - parseQuoteNumberSeq(a.number));
+      .sort((a, b) => parseQuoteNumberSeq(b?.number) - parseQuoteNumberSeq(a?.number));
   }, [quotes, quotesSearch, quotesStatusFilter, quotesClientFilter, clientMap]);
 
   const filteredClients = useMemo(() => {
     const qLower = clientsSearch.trim().toLowerCase();
-    return clients.filter((c) => {
+    return (clients || []).filter(Boolean).filter((c) => {
+      if (!c) return false;
       if (!qLower) return true;
       return (
-        c.name.toLowerCase().includes(qLower) ||
-        c.phone.toLowerCase().includes(qLower) ||
-        c.email.toLowerCase().includes(qLower) ||
-        c.address.toLowerCase().includes(qLower)
+        (c?.name || '').toLowerCase().includes(qLower) ||
+        (c?.phone || '').toLowerCase().includes(qLower) ||
+        (c?.email || '').toLowerCase().includes(qLower) ||
+        (c?.address || '').toLowerCase().includes(qLower)
       );
     });
   }, [clients, clientsSearch]);
 
   const selectedQuotesTotalTTC = useMemo(() => {
-    return quotes
-      .filter((q) => selectedQuoteIds.includes(q.id))
-      .reduce((acc, q) => acc + (Number(q.totalTTC) || 0), 0);
+    return [...(quotes || [])].filter(Boolean)
+      .filter((q) => q && selectedQuoteIds.includes(q.id))
+      .reduce((acc, q) => acc + (Number(q?.totalTTC) || 0), 0);
   }, [quotes, selectedQuoteIds]);
 
   const toggleQuoteSelection = (id: number) => {
@@ -1490,16 +1496,20 @@ export default function App() {
               setEditorState({ mode: 'create', quote: null });
             }}
             onQuoteGenerated={({ quote: createdQuote, client: resolvedClient, clientCreated }) => {
+              if (!createdQuote) return;
+              if (!createdQuote.status) {
+                createdQuote.status = 'Brouillon';
+              }
               if (resolvedClient) {
                 setClients((prev) => {
-                  const exists = prev.some((c) => c.id === resolvedClient.id);
+                  const exists = (prev || []).filter(Boolean).some((c) => c.id === resolvedClient.id);
                   if (exists) {
-                    return prev.map((c) => (c.id === resolvedClient.id ? resolvedClient : c));
+                    return (prev || []).filter(Boolean).map((c) => (c.id === resolvedClient.id ? resolvedClient : c));
                   }
-                  return [resolvedClient, ...prev];
+                  return [resolvedClient, ...(prev || []).filter(Boolean)];
                 });
               }
-              setQuotes((prev) => [createdQuote, ...prev]);
+              setQuotes((prev) => [createdQuote, ...(prev || []).filter(Boolean)]);
               setShowVoiceModal(false);
               showToast(
                 clientCreated
