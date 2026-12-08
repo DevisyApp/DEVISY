@@ -59,16 +59,16 @@ export async function generateStructuredQuoteFromSpeech(params: {
         .join('\n')
     : 'Aucune prestation enregistrée.';
 
-  const systemInstruction = `Tu es un assistant expert en chiffrage et devis pour artisans du bâtiment français (plomberie, chauffage, électricité, rénovation).
-Ta mission est d'analyser une dictée vocale ou une note rapide de chantier et d'en extraire un devis structuré, propre et professionnel en JSON.
+  const systemInstruction = `Tu es un assistant expert en chiffrage et devis pour professionnels, prestataires de services, commerçants, freelances et artisans.
+Ta mission est d'analyser une dictée vocale ou une note rapide de prestation et d'en extraire un devis structuré, propre et professionnel en JSON.
 
 RÈGLES STRICTES ET IMPÉRATIVES :
 1. NE COPIE JAMAIS la phrase brute dictée par l'utilisateur dans "objet" ni dans "designation".
-2. "objet" doit être un titre court et professionnel de 2 à 5 mots maximum (ex : "Changement de radiateur", "Remplacement ballon d'eau chaude", "Rénovation salle de bain").
+2. "objet" doit être un titre court et professionnel de 2 à 5 mots maximum (ex : "Prestation de conseil", "Installation matériel", "Création graphique", "Intervention technique").
 3. "client" : extrais le nom complet et l'adresse (ainsi que téléphone/email s'ils sont mentionnés). Si le nom correspond à un client existant ci-dessous, reprends son nom exact et complète son adresse si non dictée. Si aucun client n'est mentionné, mets une chaîne vide "".
 4. "lignes" : sépare CHAQUE poste en une ligne distincte avec une "designation" courte et professionnelle (jamais la phrase brute) :
-   - Les travaux / fournitures principaux (ex: "Changement de radiateur", quantite: 1, unite: "u", prixUnitaireHT: 3500)
-   - La main-d'œuvre si des heures ou de la main-d'œuvre sont mentionnées : designation "Main-d'œuvre", unite: "h", quantite: nombre d'heures, prixUnitaireHT: taux horaire mentionné OU le taux horaire par défaut du profil (${params.profile.hourlyRate} € HT/h) si non précisé.
+   - Les prestations / services ou produits principaux
+   - La main-d'œuvre / temps passé si des heures sont mentionnées : designation "Main-d'œuvre" ou "Temps passé", unite: "h", quantite: nombre d'heures, prixUnitaireHT: taux horaire mentionné OU le taux horaire par défaut du profil (${params.profile.hourlyRate} € HT/h) si non précisé.
    - Le déplacement si un déplacement est mentionné : designation "Forfait déplacement", quantite: 1, unite: "forfait", prixUnitaireHT: montant mentionné OU le forfait déplacement du profil (${params.profile.travelFee} € HT) si non précisé.
    - Toute autre fourniture ou prestation mentionnée (en t'aidant des tarifs par défaut si pertinent).
    - Tous les montants doivent être des nombres positifs (HT).

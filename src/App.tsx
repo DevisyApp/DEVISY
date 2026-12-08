@@ -22,6 +22,7 @@ import {
   Phone,
   Plus,
   Search,
+  CreditCard,
   Send,
   Sparkles,
   Square,
@@ -47,6 +48,8 @@ import { VoiceGeneratorModal } from './components/VoiceGeneratorModal.tsx';
 import { QuoteEditorModal } from './components/QuoteEditorModal.tsx';
 import { QuotePreviewView } from './components/QuotePreviewView.tsx';
 import { InvoicePreviewView } from './components/InvoicePreviewView.tsx';
+import { PaymentsTrackingView } from './components/PaymentsTrackingView.tsx';
+import { InteractiveTutorialTour } from './components/InteractiveTutorialTour.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
 import { ClientFormModal } from './components/ClientFormModal.tsx';
 import { OnboardingTour } from './components/OnboardingTour.tsx';
@@ -58,11 +61,12 @@ import type {
   DefaultService,
   Invoice,
   InvoiceStatus,
+  PaymentRecord,
   Quote,
   QuoteStatus,
 } from './types.ts';
 
-type TabId = 'home' | 'quotes' | 'clients' | 'profile';
+type TabId = 'home' | 'quotes' | 'clients' | 'payments' | 'profile';
 type HomeFilter = 'Tous' | 'Brouillons' | 'Envoyés' | 'Acceptés';
 
 interface ToastItem {
@@ -83,16 +87,84 @@ function StatusBadge({ status }: { status: QuoteStatus }) {
   );
 }
 
+// Paiement temporairement désactivé pour les tests :
+// les nouveaux comptes accèdent directement à l'application dès l'inscription.
+const PAYMENT_GATE_ENABLED = false;
+
+function parseAuthCallbackFromUrl() {
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashStr = window.location.hash.startsWith('#')
+    ? window.location.hash.slice(1)
+    : window.location.hash;
+  const hashParams = new URLSearchParams(hashStr);
+
+  const code = searchParams.get('code');
+  const tokenHash = searchParams.get('token_hash');
+  const accessToken = hashParams.get('access_token');
+  const refreshToken = hashParams.get('refresh_token');
+  const rawError =
+    searchParams.get('error_description') ||
+    searchParams.get('error') ||
+    hashParams.get('error_description') ||
+    hashParams.get('error') ||
+    '';
+
+  let decodedError = rawError;
+  if (rawError) {
+    try {
+      decodedError = decodeURIComponent(rawError.replace(/\+/g, ' '));
+    } catch {
+      decodedError = rawError;
+    }
+  }
+
+  return {
+    code,
+    isCallback: Boolean(code || tokenHash || accessToken || refreshToken),
+    authError: decodedError.slice(0, 300),
+  };
+}
+
+function cleanAuthUrlParams() {
+  const url = new URL(window.location.href);
+  let modified = false;
+  for (const key of ['code', 'state', 'error', 'error_code', 'error_description', 'token_hash', 'type']) {
+    if (url.searchParams.has(key)) {
+      url.searchParams.delete(key);
+      modified = true;
+    }
+  }
+  const hashLower = url.hash.toLowerCase();
+  if (
+    hashLower.includes('access_token=') ||
+    hashLower.includes('refresh_token=') ||
+    hashLower.includes('error=') ||
+    hashLower.includes('error_description=')
+  ) {
+    url.hash = '';
+    modified = true;
+  }
+  if (modified) {
+    const cleanUrl = url.pathname + (url.search ? url.search : '') + (url.hash ? url.hash : '');
+    window.history.replaceState({}, document.title, cleanUrl);
+  }
+}
+
 export default function App() {
+  const initialAuthCallback = useMemo(() => parseAuthCallbackFromUrl(), []);
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authCallbackError, setAuthCallbackError] = useState<string>(initialAuthCallback.authError);
   const [dataLoading, setDataLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [showSplash, setShowSplash] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get('payment') !== 'success';
+    if (params.get('payment') === 'success') return false;
+    if (initialAuthCallback.isCallback || Boolean(initialAuthCallback.authError)) return false;
+    return true;
   });
   const [onboardingCompleted, setOnboardingCompleted] = useState<boolean>(() => {
+    if (initialAuthCallback.isCallback || Boolean(initialAuthCallback.authError)) return true;
     return localStorage.getItem('devisy_onboarding_completed') === 'true';
   });
 
@@ -116,9 +188,33 @@ export default function App() {
   const [clients, setClients] = useState<Client[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [payments, setPayments] = useState<PaymentRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem('devisy_payments');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('devisy_payments', JSON.stringify(payments));
+    } catch {}
+  }, [payments]);
+
   const [quoteSubTab, setQuoteSubTab] = useState<'quotes' | 'invoices'>('quotes');
 
   const [activeTab, setActiveTab] = useState<TabId>('home');
+  const [interactiveTourStep, setInteractiveTourStep] = useState<number | null>(null);
+  const TOUR_TABS = ['profile', 'profile', 'clients', 'home', 'home'];
+
+  const handleTourStepChange = (newStep: number) => {
+    setInteractiveTourStep(newStep);
+    const targetTab = TOUR_TABS[newStep] as TabId;
+    if (targetTab) {
+      setActiveTab(targetTab);
+    }
+  };
   const [homeSearch, setHomeSearch] = useState('');
   const [homeFilter, setHomeFilter] = useState<HomeFilter>('Tous');
 
@@ -180,20 +276,134 @@ export default function App() {
   };
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setAuthUser(session?.user ?? null);
+    let active = true;
+    let oauthCallbackPending = initialAuthCallback.isCallback;
+
+    const resolveAuthenticatedUser = (user: User) => {
+      if (!active) return;
+      oauthCallbackPending = false;
+      localStorage.setItem('devisy_onboarding_completed', 'true');
+      setOnboardingCompleted(true);
+      setAuthCallbackError('');
+      setAuthUser(user);
       setAuthLoading(false);
+      cleanAuthUrlParams();
+    };
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+
+      if (session?.user) {
+        resolveAuthenticatedUser(session.user);
+        return;
+      }
+
+      if (event === 'SIGNED_OUT') {
+        oauthCallbackPending = false;
+        setAuthUser(null);
+        setAuthLoading(false);
+        return;
+      }
+
+      // Ne pas terminer le chargement tant que le retour OAuth Google est en cours de traitement
+      if (event === 'INITIAL_SESSION' && !oauthCallbackPending) {
+        setAuthUser(null);
+        setAuthLoading(false);
+      }
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAuthUser(session?.user ?? null);
-      setAuthLoading(false);
-    });
+    const hydrateSession = async () => {
+      try {
+        if (initialAuthCallback.authError) {
+          cleanAuthUrlParams();
+          if (active) {
+            setAuthCallbackError(initialAuthCallback.authError);
+            setOnboardingCompleted(true);
+            setAuthUser(null);
+            setAuthLoading(false);
+          }
+          return;
+        }
+
+        const {
+          data: { session },
+          error,
+        } = await supabase.auth.getSession();
+
+        if (!active) return;
+
+        if (session?.user) {
+          resolveAuthenticatedUser(session.user);
+          return;
+        }
+
+        if (oauthCallbackPending) {
+          // Si un code PKCE est présent dans l'URL et non encore échangé automatiquement, on l'échange explicitement
+          if (initialAuthCallback.code) {
+            try {
+              const { data: exchanged } = await supabase.auth.exchangeCodeForSession(
+                initialAuthCallback.code,
+              );
+              if (exchanged?.session?.user) {
+                resolveAuthenticatedUser(exchanged.session.user);
+                return;
+              }
+            } catch {
+              // Le code a peut-être déjà été échangé par Supabase en parallèle : on revérifie la session ci-dessous
+            }
+          }
+
+          // Attendre brièvement la finalisation asynchrone de la session OAuth avant de conclure à un échec
+          for (let attempt = 0; attempt < 8; attempt++) {
+            if (!active || !oauthCallbackPending) return;
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            if (!active || !oauthCallbackPending) return;
+            const { data: retryData } = await supabase.auth.getSession();
+            if (retryData.session?.user) {
+              resolveAuthenticatedUser(retryData.session.user);
+              return;
+            }
+          }
+
+          if (active && oauthCallbackPending) {
+            oauthCallbackPending = false;
+            cleanAuthUrlParams();
+            setAuthCallbackError(
+              error?.message || "La connexion Google n'a pas pu être finalisée. Veuillez réessayer.",
+            );
+            setOnboardingCompleted(true);
+            setAuthUser(null);
+            setAuthLoading(false);
+          }
+          return;
+        }
+
+        setAuthUser(null);
+        setAuthLoading(false);
+      } catch (err: any) {
+        if (!active) return;
+        oauthCallbackPending = false;
+        cleanAuthUrlParams();
+        if (initialAuthCallback.isCallback) {
+          setAuthCallbackError(
+            err?.message || "Erreur lors de la récupération de votre session Google. Veuillez réessayer.",
+          );
+          setOnboardingCompleted(true);
+        }
+        setAuthUser(null);
+        setAuthLoading(false);
+      }
+    };
+
+    hydrateSession();
 
     return () => {
+      active = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [initialAuthCallback]);
 
   const lastSyncRef = useRef<number>(0);
 
@@ -355,6 +565,8 @@ export default function App() {
   }, [clients]);
 
   const isSubscribed = useMemo(() => {
+    if (!authUser) return false;
+    if (!PAYMENT_GATE_ENABLED) return true;
     if (!profile) return false;
     const status = profile.subscriptionStatus;
     if (status === 'active') return true;
@@ -363,7 +575,7 @@ export default function App() {
       return new Date(profile.trialEndsAt).getTime() > Date.now();
     }
     return false;
-  }, [profile]);
+  }, [authUser, profile]);
 
   const previewQuote = useMemo(() => {
     if (!previewQuoteState) return null;
@@ -543,7 +755,7 @@ export default function App() {
         />
       );
     }
-    return <AuthGate loading={false} />;
+    return <AuthGate loading={false} initialError={authCallbackError} />;
   }
 
   if (authUser && (dataLoading || confirmingPayment || (!bootstrapLoaded && !loadError))) {
@@ -675,6 +887,9 @@ export default function App() {
             client={previewInvoice.clientId ? clientMap.get(previewInvoice.clientId) || null : null}
             clients={clients}
             defaultServices={defaultServices}
+            payments={payments}
+            onPaymentCreated={(p) => setPayments((prev) => [p, ...prev])}
+            onPaymentDeleted={(id) => setPayments((prev) => prev.filter((p) => p.id !== id))}
             onBack={() => setPreviewInvoiceState(null)}
             onInvoiceUpdated={(updated) => {
               setInvoices((prev) => prev.map((inv) => (inv.id === updated.id ? updated : inv)));
@@ -719,16 +934,25 @@ export default function App() {
               <p className="text-sm font-medium">Synchronisation de vos devis...</p>
             </div>
           ) : loadError ? (
-            <div className="bg-[#161F30] border border-red-500/30 rounded-[20px] p-6 text-center space-y-3 mt-8">
-              <AlertCircle className="w-8 h-8 text-red-400 mx-auto" />
-              <p className="text-sm font-bold text-white">{loadError}</p>
-              <button
-                type="button"
-                onClick={() => loadBootstrap(false)}
-                className="px-4 py-2 rounded-xl bg-[#2563EB] text-xs font-bold text-white"
-              >
-                Réessayer
-              </button>
+            <div className="bg-white border border-red-200 rounded-2xl p-6 text-center space-y-3 mt-8 shadow-sm">
+              <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
+              <p className="text-sm font-bold text-slate-900">{loadError}</p>
+              <div className="flex items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => loadBootstrap(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-bold text-white cursor-pointer"
+                >
+                  Réessayer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => supabase.auth.signOut()}
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+                >
+                  Se déconnecter
+                </button>
+              </div>
             </div>
           ) : activeTab === 'home' ? (
             /* ==================== ÉCRAN ACCUEIL ==================== */
@@ -761,7 +985,10 @@ export default function App() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowTutorialModal(true)}
+                  onClick={() => {
+                    setInteractiveTourStep(0);
+                    setActiveTab('profile');
+                  }}
                   className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-3 py-2 flex flex-col items-center justify-center shrink-0 shadow-sm transition-all cursor-pointer"
                 >
                   <HelpCircle className="w-4 h-4 stroke-[2.5]" />
@@ -776,6 +1003,7 @@ export default function App() {
                   whileHover={{ scale: 1.01 }}
                   whileTap={{ scale: 0.99 }}
                   type="button"
+                  data-tour="step-4"
                   onClick={() => setShowVoiceModal(true)}
                   className="w-full text-left bg-[#0F294A] rounded-2xl p-5 shadow-md relative overflow-hidden flex items-center justify-between gap-4 cursor-pointer"
                 >
@@ -887,7 +1115,7 @@ export default function App() {
               </section>
 
               {/* 5. Création & Onboarding / Liste des devis */}
-              <section className="space-y-2.5">
+              <section data-tutorial="quotes-list" className="space-y-2.5">
                 <h2 className="text-sm font-bold text-slate-900 tracking-tight">
                   Création &amp; Onboarding <span className="text-xs font-normal text-slate-500">({filteredHomeQuotes.length})</span>
                 </h2>
@@ -1313,6 +1541,7 @@ export default function App() {
                 </div>
                 <button
                   type="button"
+                  data-tour="step-3"
                   onClick={() => setClientModalState({ open: true, client: null })}
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-sm font-semibold text-white shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
                 >
@@ -1437,6 +1666,16 @@ export default function App() {
                 )}
               </section>
             </div>
+          ) : activeTab === 'payments' ? (
+            <PaymentsTrackingView
+              invoices={invoices}
+              clients={clients}
+              payments={payments}
+              profile={profile}
+              onPaymentCreated={(p) => setPayments((prev) => [p, ...prev])}
+              onPaymentDeleted={(id) => setPayments((prev) => prev.filter((p) => p.id !== id))}
+              onToast={showToast}
+            />
           ) : (
             <ProfileView
                 profile={profile}
@@ -1458,6 +1697,7 @@ export default function App() {
             { id: 'home', label: 'Accueil', Icon: Home },
             { id: 'quotes', label: 'Devis', Icon: FileText },
             { id: 'clients', label: 'Clients', Icon: Users },
+            { id: 'payments', label: 'Paiements', Icon: CreditCard },
             { id: 'profile', label: 'Mon Profil', Icon: UserIcon },
           ].map(({ id, label, Icon }) => {
             const active = activeTab === id;
@@ -1591,6 +1831,14 @@ export default function App() {
               localStorage.setItem('devisy_onboarding_tour_seen', 'true');
               setShowTutorialModal(false);
             }}
+          />
+        )}
+
+        {interactiveTourStep !== null && (
+          <InteractiveTutorialTour
+            currentStep={interactiveTourStep}
+            onStepChange={handleTourStepChange}
+            onClose={() => setInteractiveTourStep(null)}
           />
         )}
       </motion.div>

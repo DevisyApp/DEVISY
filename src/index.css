@@ -59,3 +59,32 @@ input[type='date']::-webkit-calendar-picker-indicator {
 .voice-ripple {
   animation: voiceRipple 1.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
+
+@media print {
+  body {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+  }
+  body > * {
+    display: none !important;
+  }
+  .print-container,
+  .print-container * {
+    display: block !important;
+    visibility: visible !important;
+  }
+  .print-container {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+}

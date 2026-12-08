@@ -293,7 +293,7 @@ export function QuoteEditorModal({
       photos,
       clientSignature,
       clientSignedAt: clientSignature ? clientSignedAt || getTodayISO() : '',
-      quoteTemplate: quote?.quoteTemplate || 'classique',
+      quoteTemplate: quote?.quoteTemplate || profile.defaultQuoteTemplate || 'classique',
     };
   };
 

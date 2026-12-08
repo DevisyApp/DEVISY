@@ -156,9 +156,9 @@ export function VoiceGeneratorModal({
       >
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-extrabold text-white">Dicter votre chantier</h2>
+            <h2 className="text-lg font-extrabold text-white">Dicter votre projet</h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              L&apos;IA Gemini extrait client, objet court, lignes &amp; TVA
+              L&apos;IA Gemini extrait client, titre, lignes &amp; TVA
             </p>
           </div>
           <button
@@ -227,7 +227,7 @@ export function VoiceGeneratorModal({
         {/* Transcription / Saisie */}
         <div>
           <label htmlFor="voice-input-area" className="block text-xs font-semibold text-slate-400 mb-1.5">
-            Description du chantier
+            Description de la prestation / projet
           </label>
           <textarea
             id="voice-input-area"
@@ -238,7 +238,7 @@ export function VoiceGeneratorModal({
               setTranscript(e.target.value);
               setInterim('');
             }}
-            placeholder="Dictez ou saisissez le nom du client, les travaux, les fournitures, les heures de main-d'œuvre et le déplacement..."
+            placeholder="Dictez ou saisissez le nom du client, les prestations, les tarifs et les détails..."
             className="w-full p-3.5 rounded-2xl bg-[#0F172A] border border-[#26334D] text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB] resize-none disabled:opacity-60"
           />
         </div>

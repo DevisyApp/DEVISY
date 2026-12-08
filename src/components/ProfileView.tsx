@@ -5,11 +5,13 @@ import {
   ChevronDown,
   Eye,
   FileText,
+  Image as ImageIcon,
   Loader2,
   LogOut,
   Pencil,
   Plus,
   Save,
+  Sparkles,
   Tag,
   Trash2,
   Upload,
@@ -18,7 +20,7 @@ import {
 import { supabase } from '../lib/supabase.ts';
 import { api } from '../lib/api.ts';
 import { formatMoney } from '../lib/format.ts';
-import { processCompanyLogoFile } from '../lib/logoUpload.ts';
+import { processCompanyLogoFile, validateLogoFile, createGeneratedLogoDataUrl } from '../lib/logoUpload.ts';
 import { SignaturePad } from './SignaturePad.tsx';
 import { QuoteA4Sheet } from './QuoteA4Sheet.tsx';
 import type { ArtisanProfile, DefaultService, QuoteTemplate } from '../types.ts';
@@ -69,13 +71,17 @@ export function ProfileView({
   onServicesUpdated,
   onToast,
 }: ProfileViewProps) {
-  const isLight = true;
-
-  const [subTab, setSubTab] = useState<'company' | 'rates' | 'templates'>('company');
+  const [subTab, setSubTab] = useState<'company' | 'logo' | 'rates' | 'templates'>('company');
   const [form, setForm] = useState<ArtisanProfile>(profile);
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [logoErrorMsg, setLogoErrorMsg] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Logo Generator state
+  const [genInitials, setGenInitials] = useState(form.initials || 'ZP');
+  const [genColor, setGenColor] = useState('#0F294A');
+  const [genShape, setGenShape] = useState<'circle' | 'square' | 'pill'>('square');
 
   const [previewingTemplate, setPreviewingTemplate] = useState<QuoteTemplate | null>(null);
 
@@ -88,22 +94,33 @@ export function ProfileView({
 
   useEffect(() => {
     setForm(profile);
+    if (profile.initials) setGenInitials(profile.initials);
   }, [profile]);
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setLogoErrorMsg(null);
     setUploadingLogo(true);
     try {
+      validateLogoFile(file);
       const dataUrl = await processCompanyLogoFile(file);
       setForm((prev) => ({ ...prev, logoDataUrl: dataUrl }));
-      onToast('Logo importé. Pensez à enregistrer le profil.', 'info');
+      onToast('Logo importé avec succès. Pensez à enregistrer le profil.', 'success');
     } catch (err: any) {
-      onToast(err?.message || "Impossible d'importer ce logo.", 'error');
+      const msg = err?.message || "Impossible d'importer ce logo.";
+      setLogoErrorMsg(msg);
+      onToast(msg, 'error');
     } finally {
       setUploadingLogo(false);
     }
+  };
+
+  const handleApplyGeneratedLogo = () => {
+    const dataUrl = createGeneratedLogoDataUrl(genInitials, genColor, genShape);
+    setForm((prev) => ({ ...prev, logoDataUrl: dataUrl }));
+    onToast('Logo généré appliqué. Pensez à enregistrer le profil.', 'success');
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -250,10 +267,11 @@ export function ProfileView({
         </div>
       </div>
 
-      {/* Sous-onglets Entreprise / Mes Tarifs / Modèles PDF */}
-      <div className={`grid grid-cols-3 gap-1 p-1 rounded-2xl ${subTabContainerCls} border`}>
+      {/* Sous-onglets Entreprise / Mon Logo / Tarifs / Modèles PDF */}
+      <div className={`grid grid-cols-4 gap-1 p-1 rounded-2xl ${subTabContainerCls} border`}>
         <button
           type="button"
+          data-tour="step-1"
           onClick={() => setSubTab('company')}
           className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
             subTab === 'company'
@@ -266,6 +284,18 @@ export function ProfileView({
         </button>
         <button
           type="button"
+          onClick={() => setSubTab('logo')}
+          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+            subTab === 'logo'
+              ? 'bg-[#0F294A] text-white shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <ImageIcon className="w-3.5 h-3.5" />
+          <span>Mon Logo</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setSubTab('rates')}
           className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
             subTab === 'rates'
@@ -274,10 +304,11 @@ export function ProfileView({
           }`}
         >
           <Tag className="w-3.5 h-3.5" />
-          <span>Tarifs ({defaultServices.length})</span>
+          <span>Tarifs</span>
         </button>
         <button
           type="button"
+          data-tour="step-2"
           onClick={() => setSubTab('templates')}
           className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
             subTab === 'templates'
@@ -286,13 +317,14 @@ export function ProfileView({
           }`}
         >
           <FileText className="w-3.5 h-3.5" />
-          <span>Modèles PDF</span>
+          <span>Modèles</span>
         </button>
       </div>
 
       {subTab === 'company' ? (
         <form
           onSubmit={handleSaveProfile}
+          data-tutorial="company-form"
           className={`${cardCls} border rounded-2xl p-5 space-y-4`}
         >
           <div className="grid grid-cols-3 gap-3">
@@ -324,57 +356,6 @@ export function ProfileView({
                 className={`w-full h-11 px-3 rounded-xl border text-sm font-bold text-center uppercase ${inputCls} focus:outline-none`}
               />
             </div>
-          </div>
-
-          {/* Logo de l'entreprise (optionnel) */}
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              {form.logoDataUrl ? (
-                <div className="w-12 h-12 rounded-xl bg-white p-1 border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
-                  <img
-                    src={form.logoDataUrl}
-                    alt="Logo entreprise"
-                    className="max-w-full max-h-full object-contain"
-                  />
-                </div>
-              ) : (
-                <div className="w-12 h-12 rounded-xl bg-slate-200 border border-slate-300 flex items-center justify-center text-xs font-bold text-slate-600 shrink-0">
-                  Logo
-                </div>
-              )}
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-900">Logo entreprise (optionnel)</p>
-                <p className="text-[11px] text-slate-500 truncate">Affiché sur vos devis et factures PDF</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                disabled={uploadingLogo}
-                onClick={() => logoInputRef.current?.click()}
-                className="h-9 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
-              >
-                {uploadingLogo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5 text-slate-600" />}
-                <span>{form.logoDataUrl ? 'Changer' : 'Importer'}</span>
-              </button>
-              {form.logoDataUrl && (
-                <button
-                  type="button"
-                  onClick={() => setForm((prev) => ({ ...prev, logoDataUrl: '' }))}
-                  aria-label="Retirer le logo"
-                  className="w-9 h-9 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-            <input
-              ref={logoInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={handleLogoUpload}
-              className="hidden"
-            />
           </div>
 
           {/* Tarifs de base */}
@@ -525,6 +506,187 @@ export function ProfileView({
             <span>Enregistrer le profil</span>
           </button>
         </form>
+      ) : subTab === 'logo' ? (
+        <div className="space-y-4">
+          <div className={`${cardCls} border rounded-2xl p-5 space-y-4`}>
+            <div>
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <ImageIcon className="w-5 h-5 text-orange-500" />
+                <span>Logo et Filigrane de l&apos;entreprise</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Importez votre logo (PNG, JPG, SVG, WebP • max 2 Mo) ou utilisez notre générateur pour un rendu professionnel sur vos documents et un filigrane discret en arrière-plan.
+              </p>
+            </div>
+
+            {/* Error banner if validation failed */}
+            {logoErrorMsg && (
+              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2.5">
+                <X className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <p className="font-bold">Erreur de chargement du logo</p>
+                  <p className="mt-0.5">{logoErrorMsg}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLogoErrorMsg(null)}
+                  className="text-red-500 hover:text-red-700 font-bold"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {/* Current Logo Preview & Upload */}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-700">Logo actuel</span>
+                {form.logoDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setForm((prev) => ({ ...prev, logoDataUrl: '' }))}
+                    className="text-xs text-red-600 hover:text-red-700 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Supprimer le logo</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-4">
+                <div className="w-20 h-20 rounded-2xl bg-white border border-slate-200 p-2 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
+                  {form.logoDataUrl ? (
+                    <img
+                      src={form.logoDataUrl}
+                      alt="Logo entreprise"
+                      className="max-w-full max-h-full object-contain"
+                    />
+                  ) : (
+                    <div className="text-center text-slate-400 text-[10px] font-medium">
+                      Aucun logo
+                    </div>
+                  )}
+                </div>
+                <div className="flex-1 space-y-2">
+                  <p className="text-xs text-slate-600">
+                    Format recommandé : PNG transparent ou SVG vectoriel. Poids maximum autorisé : <strong className="text-slate-900">2 Mo</strong>.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={uploadingLogo}
+                    onClick={() => logoInputRef.current?.click()}
+                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-2 cursor-pointer shadow-xs transition-colors"
+                  >
+                    {uploadingLogo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4 text-orange-500" />}
+                    <span>Importer un fichier logo (Max 2 Mo)</span>
+                  </button>
+                </div>
+              </div>
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml"
+                onChange={handleLogoUpload}
+                className="hidden"
+              />
+            </div>
+
+            {/* Instant Logo Creator Tool */}
+            <div className="p-4 rounded-2xl bg-orange-50/60 border border-orange-200 space-y-3.5">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-orange-500" />
+                <h4 className="text-xs font-bold text-orange-900">Créateur de logo express</h4>
+              </div>
+              <p className="text-[11px] text-orange-800/80">
+                Vous n&apos;avez pas de fichier logo ? Créez instantanément un logo vectoriel propre, sans pixelisation ni déformation.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Initiales / Texte</label>
+                  <input
+                    type="text"
+                    maxLength={3}
+                    value={genInitials}
+                    onChange={(e) => setGenInitials(e.target.value.toUpperCase())}
+                    className="w-full h-9 px-3 rounded-xl border border-slate-200 text-xs font-bold bg-white uppercase"
+                    placeholder="ZP"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Forme</label>
+                  <select
+                    value={genShape}
+                    onChange={(e: any) => setGenShape(e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl border border-slate-200 text-xs bg-white font-medium"
+                  >
+                    <option value="square">Carré arrondi</option>
+                    <option value="circle">Cercle parfait</option>
+                    <option value="pill">Pilule</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Couleur de fond</label>
+                  <div className="flex items-center gap-1.5 h-9">
+                    {['#0F294A', '#2563EB', '#D97706', '#312E81', '#1E293B', '#065F46'].map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        onClick={() => setGenColor(color)}
+                        className={`w-7 h-7 rounded-lg border-2 transition-all cursor-pointer ${
+                          genColor === color ? 'border-orange-500 scale-110 shadow-xs' : 'border-white'
+                        }`}
+                        style={{ backgroundColor: color }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <div
+                    className="w-10 h-10 rounded-xl flex items-center justify-center text-white text-xs font-bold shadow-xs"
+                    style={{
+                      backgroundColor: genColor,
+                      borderRadius: genShape === 'circle' ? '9999px' : genShape === 'pill' ? '12px' : '10px',
+                    }}
+                  >
+                    {genInitials || 'ZP'}
+                  </div>
+                  <span className="text-xs text-slate-600 font-medium">Aperçu direct</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleApplyGeneratedLogo}
+                  className="h-9 px-4 rounded-xl bg-orange-500 hover:bg-orange-600 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer"
+                >
+                  Appliquer ce logo
+                </button>
+              </div>
+            </div>
+
+            {/* Watermark Info */}
+            <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-600 space-y-1">
+              <p className="font-bold text-slate-900 flex items-center gap-1.5">
+                <span>✨ Filigrane (Watermark) automatique sur PDF</span>
+              </p>
+              <p className="text-[11px]">
+                Votre logo est intégré en arrière-plan au centre de chaque page de vos devis et factures (aperçu interactif et PDF exporté) avec une faible opacité (6 %), non cliquable, sans gêner la lecture du texte.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSaveProfile}
+              disabled={savingProfile}
+              className="w-full h-12 rounded-2xl bg-[#0F294A] hover:bg-[#1a3862] disabled:opacity-60 active:scale-[0.985] text-sm font-bold text-white shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {savingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              <span>Enregistrer le profil &amp; le logo</span>
+            </button>
+          </div>
+        </div>
       ) : subTab === 'rates' ? (
         <div className="space-y-4">
           {/* Formulaire Ajout / Édition prestation par défaut */}
@@ -555,7 +717,7 @@ export function ProfileView({
               required
               value={srvDesignation}
               onChange={(e) => setSrvDesignation(e.target.value)}
-              placeholder="Ex : Main-d'œuvre, Forfait déplacement..."
+              placeholder="Ex : Prestation de conseil, Forfait intervention..."
               className={`w-full h-10 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
             />
 
@@ -662,7 +824,7 @@ export function ProfileView({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div data-tutorial="templates-section" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {PDF_TEMPLATES.map((tpl) => {
               const selected = (form.defaultQuoteTemplate || 'classique') === tpl.id;
               return (
@@ -759,20 +921,19 @@ export function ProfileView({
                   quote={{
                     id: 999,
                     number: 'DEV-2026-001',
-                    title: 'Remplacement chauffe-eau & radiateur',
+                    title: 'Prestation de conseil & accompagnement',
                     clientId: 1,
                     status: 'Accepté',
-                    vatRate: form.defaultVat || 10,
+                    vatRate: form.defaultVat || 20,
                     validUntil: '2026-12-31',
                     createdAt: '2026-12-06',
                     totalHT: 780,
-                    totalTTC: 858,
+                    totalTTC: 936,
                     depositPercent: 30,
                     includePhotosInPdf: false,
                     lines: [
-                      { designation: 'Fourniture et pose chauffe-eau 200L', qty: 1, unit: 'u', unitPrice: 580 },
-                      { designation: 'Main-d’œuvre pose et raccordement', qty: 3, unit: 'h', unitPrice: 65 },
-                      { designation: 'Forfait déplacement et mise en service', qty: 1, unit: 'forfait', unitPrice: 50 },
+                      { designation: 'Audit et analyse initiale des besoins', qty: 1, unit: 'forfait', unitPrice: 380 },
+                      { designation: 'Accompagnement opérationnel et suivi', qty: 4, unit: 'h', unitPrice: 100 },
                     ],
                     photos: [],
                     clientSignature: '',

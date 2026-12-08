@@ -9,15 +9,15 @@ interface OnboardingWelcomeProps {
 const STEPS = [
   {
     icon: Mic,
-    title: 'Dictez votre chantier à la voix',
+    title: 'Dictez votre projet à la voix',
     description:
-      'Plus besoin de passer des heures sur votre clavier. Parlez simplement de votre intervention et notre IA structure instantanément votre devis.',
+      'Plus besoin de passer des heures sur votre clavier. Parlez simplement de votre prestation et notre IA structure instantanément votre devis.',
   },
   {
     icon: FileText,
     title: 'Devis & Factures professionnels',
     description:
-      'Chiffrez avec vos tarifs, choisissez parmi 6 superbes templates PDF A4, ajoutez vos photos avant/après et obtenez la signature électronique.',
+      'Chiffrez avec vos tarifs, choisissez parmi 10 superbes templates PDF A4, ajoutez vos visuels et obtenez la signature électronique.',
   },
   {
     icon: Send,
@@ -126,7 +126,7 @@ export function OnboardingWelcome({ onComplete }: OnboardingWelcomeProps) {
 
         <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
           <Zap className="w-3.5 h-3.5 text-[#3B82F6]" />
-          <span>Conçu pour les artisans et professionnels du bâtiment</span>
+          <span>Conçu pour tous les professionnels (freelances, prestataires, commerçants, artisans)</span>
         </div>
       </div>
     </div>

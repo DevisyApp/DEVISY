@@ -208,7 +208,7 @@ export function InvoiceEditorModal({
       photos,
       clientSignature,
       clientSignedAt: clientSignature ? clientSignedAt || getTodayISO() : '',
-      quoteTemplate: invoice.quoteTemplate || 'classique',
+      quoteTemplate: invoice.quoteTemplate || profile.defaultQuoteTemplate || 'classique',
     };
   };
 

@@ -61,6 +61,19 @@ export type QuoteStatus = 'Brouillon' | 'Envoyé' | 'Accepté';
 
 export type InvoiceStatus = 'Brouillon' | 'Envoyée' | 'Payée' | 'En retard';
 
+export type PaymentMethod = 'Espèces' | 'Carte bancaire' | 'Chèque' | 'Virement';
+
+export interface PaymentRecord {
+  id: number;
+  invoiceId: number;
+  invoiceNumber: string;
+  clientName: string;
+  amount: number;
+  method: PaymentMethod;
+  date: string; // YYYY-MM-DD
+  reference?: string;
+}
+
 export interface Quote {
   id: number;
   number: string;
@@ -108,4 +121,5 @@ export interface BootstrapPayload {
   clients: Client[];
   quotes: Quote[];
   invoices: Invoice[];
+  payments?: PaymentRecord[];
 }

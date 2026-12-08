@@ -166,9 +166,19 @@ export function QuoteA4Sheet({ quote, profile, client, docType = 'quote' }: Quot
 
   return (
     <div
-      className={`w-full bg-white text-[#0F172A] rounded-xl shadow-[0_14px_40px_rgba(0,0,0,0.45)] border ${cfg.borderCol} overflow-hidden`}
+      className={`relative w-full bg-white text-[#0F172A] rounded-xl shadow-[0_14px_40px_rgba(0,0,0,0.45)] border ${cfg.borderCol} overflow-hidden`}
     >
-      <div className={isCompact ? 'p-3 space-y-2.5' : 'p-4 sm:p-5 space-y-4'}>
+      {profile.logoDataUrl && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0 overflow-hidden">
+          <img
+            src={profile.logoDataUrl}
+            alt="Filigrane"
+            className="w-96 h-96 object-contain opacity-[0.06] select-none"
+          />
+        </div>
+      )}
+
+      <div className={`relative z-10 ${isCompact ? 'p-3 space-y-2.5' : 'p-4 sm:p-5 space-y-4'}`}>
         {/* En-tête A4 : Entreprise (gauche) / Devis N° + Date + Client (droite) */}
         <div className="grid grid-cols-12 gap-3 items-start">
           {/* Haut gauche : Infos entreprise */}

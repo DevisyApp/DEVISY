@@ -1,59 +1,181 @@
-import { useState } from 'react';
-import { Mail, Lock, ArrowRight, CheckCircle2, Sparkles, ShieldCheck, Mic, FileText, Check } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  Mail,
+  Lock,
+  ArrowRight,
+  CheckCircle2,
+  Sparkles,
+  ShieldCheck,
+  Mic,
+  FileText,
+  Check,
+} from 'lucide-react';
 import { supabase } from '../lib/supabase.ts';
 
 interface AuthGateProps {
   loading: boolean;
+  initialError?: string;
 }
 
-export function AuthGate({ loading }: AuthGateProps) {
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function formatAuthError(err: unknown, fallback: string): string {
+  const raw =
+    typeof err === 'string'
+      ? err
+      : err && typeof err === 'object' && 'message' in err && typeof (err as any).message === 'string'
+      ? (err as any).message
+      : '';
+  const msg = raw.trim();
+  const lower = msg.toLowerCase();
+
+  if (!msg) return fallback;
+  if (lower.includes('invalid login credentials') || lower.includes('invalid_credentials')) {
+    return 'Email ou mot de passe incorrect. Vérifiez vos identifiants ou créez un compte.';
+  }
+  if (lower.includes('user already registered') || lower.includes('already been registered')) {
+    return 'Un compte existe déjà avec cette adresse email. Connectez-vous ou utilisez Google.';
+  }
+  if (lower.includes('email not confirmed')) {
+    return "Votre adresse email n'est pas encore confirmée. Cliquez sur le lien reçu dans votre boîte mail (vérifiez aussi les spams).";
+  }
+  if (lower.includes('password should be at least') || lower.includes('weak_password')) {
+    return 'Le mot de passe est trop court (6 caractères minimum requis).';
+  }
+  if (lower.includes('unable to validate email') || lower.includes('invalid format') || lower.includes('invalid email')) {
+    return "L'adresse email saisie n'est pas valide.";
+  }
+  if (
+    lower.includes('rate limit') ||
+    lower.includes('too many requests') ||
+    lower.includes('for security purposes') ||
+    lower.includes('over_email_send_rate_limit')
+  ) {
+    return 'Trop de tentatives en peu de temps. Veuillez patienter quelques instants avant de réessayer.';
+  }
+  if (lower.includes('signup is disabled') || lower.includes('signups not allowed')) {
+    return 'Les inscriptions par email sont temporairement désactivées sur le serveur.';
+  }
+  if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network request failed')) {
+    return "Impossible de joindre le serveur d'authentification. Vérifiez votre connexion internet.";
+  }
+  if (lower.includes('access_denied')) {
+    return 'La connexion Google a été annulée. Vous pouvez réessayer à tout moment.';
+  }
+
+  return msg;
+}
+
+export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
   const [authMethod, setAuthMethod] = useState<'google' | 'email'>('google');
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [emailMode, setEmailMode] = useState<'password' | 'magic'>('password');
-  
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(initialError);
   const [successMsg, setSuccessMsg] = useState('');
+
+  useEffect(() => {
+    if (initialError) {
+      setError(formatAuthError(initialError, initialError));
+    }
+  }, [initialError]);
 
   const handleGoogleAuth = async () => {
     setBusy(true);
     setError('');
+    setSuccessMsg('');
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
+      const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
           redirectTo: window.location.origin,
         },
       });
-      if (error) throw error;
-    } catch (err: any) {
-      setError(err?.message || 'Connexion Google impossible. Veuillez réessayer.');
-    } finally {
+      if (oauthError) throw oauthError;
+      if (!data?.url) {
+        setBusy(false);
+      }
+    } catch (err: unknown) {
+      setError(formatAuthError(err, 'Connexion Google impossible. Veuillez réessayer.'));
       setBusy(false);
     }
   };
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
-      setError('Veuillez renseigner votre email et mot de passe.');
+    const trimmedEmail = email.trim();
+    setError('');
+    setSuccessMsg('');
+
+    if (!trimmedEmail || !password) {
+      setError('Veuillez renseigner votre adresse email et votre mot de passe.');
       return;
     }
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setError('Veuillez saisir une adresse email valide.');
+      return;
+    }
+    if (mode === 'signup' && password.length < 6) {
+      setError('Le mot de passe doit contenir au moins 6 caractères.');
+      return;
+    }
+
     setBusy(true);
-    setError('');
     try {
       if (mode === 'signup') {
-        const { error } = await supabase.auth.signUp({ email, password });
-        if (error) throw error;
-        setSuccessMsg('Compte créé ! Vérifiez vos emails ou connectez-vous.');
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email: trimmedEmail,
+          password,
+          options: {
+            emailRedirectTo: window.location.origin,
+          },
+        });
+        if (signUpError) throw signUpError;
+
+        // Supabase returns an empty identities array when the email is already registered
+        if (
+          data?.user &&
+          Array.isArray(data.user.identities) &&
+          data.user.identities.length === 0
+        ) {
+          setError(
+            'Un compte existe déjà avec cette adresse email. Passez sur "Connexion" ou utilisez Google.',
+          );
+          return;
+        }
+
+        if (data?.session) {
+          setSuccessMsg('Compte créé ! Connexion à votre espace en cours...');
+        } else if (data?.user) {
+          setSuccessMsg(
+            `Compte créé ! Un email de confirmation vient d'être envoyé à ${trimmedEmail}. Cliquez sur le lien reçu pour activer votre compte.`,
+          );
+        } else {
+          setError("L'inscription n'a pas pu être finalisée. Veuillez réessayer.");
+        }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        const { data, error: signInError } = await supabase.auth.signInWithPassword({
+          email: trimmedEmail,
+          password,
+        });
+        if (signInError) throw signInError;
+        if (!data?.session) {
+          setError("Impossible d'ouvrir votre session. Veuillez réessayer.");
+        }
       }
-    } catch (err: any) {
-      setError(err?.message || "Erreur lors de l'authentification. Vérifiez vos informations.");
+    } catch (err: unknown) {
+      setError(
+        formatAuthError(
+          err,
+          mode === 'signup'
+            ? "Erreur lors de la création du compte. Vérifiez vos informations et réessayez."
+            : "Erreur lors de la connexion. Vérifiez vos identifiants.",
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -61,23 +183,31 @@ export function AuthGate({ loading }: AuthGateProps) {
 
   const handleMagicLink = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) {
+    const trimmedEmail = email.trim();
+    setError('');
+    setSuccessMsg('');
+
+    if (!trimmedEmail) {
       setError('Veuillez entrer votre adresse email professionnelle.');
       return;
     }
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setError('Veuillez saisir une adresse email valide.');
+      return;
+    }
+
     setBusy(true);
-    setError('');
     try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email,
+      const { error: otpError } = await supabase.auth.signInWithOtp({
+        email: trimmedEmail,
         options: {
           emailRedirectTo: window.location.origin,
         },
       });
-      if (error) throw error;
+      if (otpError) throw otpError;
       setSuccessMsg('Lien magique envoyé par email ! Vérifiez votre boîte de réception.');
-    } catch (err: any) {
-      setError(err?.message || "Erreur lors de l'envoi du lien magique.");
+    } catch (err: unknown) {
+      setError(formatAuthError(err, "Erreur lors de l'envoi du lien magique."));
     } finally {
       setBusy(false);
     }
@@ -180,8 +310,12 @@ export function AuthGate({ loading }: AuthGateProps) {
           </div>
 
           {error && (
-            <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700">
-              {error}
+            <div
+              role="alert"
+              className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700 flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-600 mt-0.5" />
+              <span className="leading-snug font-medium">{error}</span>
             </div>
           )}
 
@@ -232,7 +366,7 @@ export function AuthGate({ loading }: AuthGateProps) {
               </div>
 
               {emailMode === 'password' ? (
-                <form onSubmit={handleEmailAuth} className="space-y-3.5">
+                <form onSubmit={handleEmailAuth} noValidate className="space-y-3.5">
                   <div>
                     <label className="block text-xs font-semibold text-slate-800 mb-1.5">Email professionnel</label>
                     <div className="relative">
@@ -261,6 +395,9 @@ export function AuthGate({ loading }: AuthGateProps) {
                         className="w-full h-10 bg-white border border-slate-200 rounded-xl pl-10 pr-4 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
                       />
                     </div>
+                    {mode === 'signup' && (
+                      <p className="text-[11px] text-slate-500 mt-1">6 caractères minimum.</p>
+                    )}
                   </div>
 
                   <button
@@ -273,7 +410,7 @@ export function AuthGate({ loading }: AuthGateProps) {
                   </button>
                 </form>
               ) : (
-                <form onSubmit={handleMagicLink} className="space-y-3.5">
+                <form onSubmit={handleMagicLink} noValidate className="space-y-3.5">
                   <div>
                     <label className="block text-xs font-semibold text-slate-800 mb-1.5">Email professionnel</label>
                     <div className="relative">
@@ -306,7 +443,7 @@ export function AuthGate({ loading }: AuthGateProps) {
 
         {/* Footer info */}
         <div className="pt-4 border-t border-slate-100 text-xs text-slate-500 text-center">
-          <span>Devisy Pro — Conçu pour les artisans exigeants.</span>
+          <span>Devisy Pro — Conçu pour les professionnels exigeants.</span>
         </div>
       </div>
 
@@ -316,13 +453,13 @@ export function AuthGate({ loading }: AuthGateProps) {
         
         <div className="relative z-10 space-y-4 max-w-lg">
           <span className="inline-block px-3 py-1 rounded-md bg-slate-800 text-slate-300 text-xs font-semibold uppercase tracking-wider">
-            Application Pro BTP
+            Facturation & Devis Pro
           </span>
           <h2 className="text-4xl font-extrabold tracking-tight text-white leading-[1.15]">
             Créez vos devis à la voix en 30 secondes.
           </h2>
           <p className="text-sm text-slate-400 leading-relaxed">
-            Fini les soirées passées sur la paperasse. Dictée vocale intelligente, devis conformes aux normes et facturation instantanée depuis le chantier.
+            Fini les soirées passées sur la paperasse. Dictée vocale intelligente, devis impeccables et facturation instantanée où que vous soyez.
           </p>
         </div>
 

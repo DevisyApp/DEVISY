@@ -12,6 +12,7 @@ import {
   MessageSquare,
   Pencil,
   PenTool,
+  Printer,
   Share2,
 } from 'lucide-react';
 import { api } from '../lib/api.ts';
@@ -442,19 +443,33 @@ export function QuotePreviewView({
           <span>Faire signer sur place</span>
         </button>
 
-        {/* Bouton principal "Télécharger en PDF" */}
-        <button
-          type="button"
-          onClick={handleDownloadPdf}
-          className={`w-full h-12 rounded-2xl ${
-            isLight
-              ? 'bg-white hover:bg-slate-50 border-slate-200 text-[#2563EB]'
-              : 'bg-[#161F30] hover:bg-[#1E293B] border-[#26334D] text-[#60A5FA]'
-          } border text-sm font-extrabold flex items-center justify-center gap-2 shadow-sm transition-all`}
-        >
-          <Download className="w-4 h-4 stroke-[2.5]" />
-          <span>Télécharger en PDF</span>
-        </button>
+        {/* Boutons "Télécharger en PDF" & "Imprimer" */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            className={`h-12 rounded-2xl ${
+              isLight
+                ? 'bg-white hover:bg-slate-50 border-slate-200 text-[#2563EB]'
+                : 'bg-[#161F30] hover:bg-[#1E293B] border-[#26334D] text-[#60A5FA]'
+            } border text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer`}
+          >
+            <Download className="w-4 h-4 stroke-[2.5]" />
+            <span>Télécharger PDF</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className={`h-12 rounded-2xl ${
+              isLight
+                ? 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800'
+                : 'bg-[#161F30] hover:bg-[#1E293B] border-[#26334D] text-slate-200'
+            } border text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer`}
+          >
+            <Printer className="w-4 h-4 stroke-[2.5] text-orange-500" />
+            <span>Imprimer</span>
+          </button>
+        </div>
 
         {/* Format du message & Partage */}
         <section
@@ -586,7 +601,7 @@ export function QuotePreviewView({
         </section>
 
         {/* Aperçu visuel de la feuille A4 */}
-        <div className="space-y-2 pt-2">
+        <div className="print-container space-y-2 pt-2">
           <QuoteA4Sheet quote={{ ...quote, quoteTemplate: activeTemplate }} profile={profile} client={client} />
         </div>
       </div>
