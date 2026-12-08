@@ -174,7 +174,7 @@ export function SignaturePad({
 
   return (
     <div className="space-y-2.5">
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         {label && (
           <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
             <PenTool className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
@@ -211,7 +211,7 @@ export function SignaturePad({
             className="h-auto py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 disabled:opacity-45 border border-red-200 text-xs font-bold text-red-600 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 leading-none transition-colors shadow-xs cursor-pointer"
           >
             <Eraser className="w-3.5 h-3.5 shrink-0" />
-            <span>Effacer / Refaire</span>
+            <span>Effacer</span>
           </button>
         </div>
       </div>
