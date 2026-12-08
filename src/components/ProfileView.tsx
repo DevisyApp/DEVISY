@@ -268,55 +268,55 @@ export function ProfileView({
       </div>
 
       {/* Sous-onglets Entreprise / Mon Logo / Tarifs / Modèles PDF */}
-      <div className={`grid grid-cols-4 gap-1 p-1 rounded-2xl ${subTabContainerCls} border`}>
+      <div className={`flex items-center gap-1.5 p-1.5 rounded-2xl ${subTabContainerCls} border overflow-x-auto no-scrollbar`}>
         <button
           type="button"
           data-tour="step-1"
           onClick={() => setSubTab('company')}
-          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+          className={`flex-1 min-w-fit shrink-0 whitespace-nowrap px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
             subTab === 'company'
               ? 'bg-[#0F294A] text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <Briefcase className="w-3.5 h-3.5" />
+          <Briefcase className="w-3.5 h-3.5 shrink-0" />
           <span>Entreprise</span>
         </button>
         <button
           type="button"
           onClick={() => setSubTab('logo')}
-          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+          className={`flex-1 min-w-fit shrink-0 whitespace-nowrap px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
             subTab === 'logo'
               ? 'bg-[#0F294A] text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <ImageIcon className="w-3.5 h-3.5" />
+          <ImageIcon className="w-3.5 h-3.5 shrink-0" />
           <span>Mon Logo</span>
         </button>
         <button
           type="button"
           onClick={() => setSubTab('rates')}
-          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+          className={`flex-1 min-w-fit shrink-0 whitespace-nowrap px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
             subTab === 'rates'
               ? 'bg-[#0F294A] text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <Tag className="w-3.5 h-3.5" />
+          <Tag className="w-3.5 h-3.5 shrink-0" />
           <span>Tarifs</span>
         </button>
         <button
           type="button"
           data-tour="step-2"
           onClick={() => setSubTab('templates')}
-          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+          className={`flex-1 min-w-fit shrink-0 whitespace-nowrap px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
             subTab === 'templates'
               ? 'bg-[#0F294A] text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <FileText className="w-3.5 h-3.5" />
+          <FileText className="w-3.5 h-3.5 shrink-0" />
           <span>Modèles</span>
         </button>
       </div>

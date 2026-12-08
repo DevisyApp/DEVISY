@@ -173,25 +173,23 @@ export function SignaturePad({
   };
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        {label ? (
-          <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-            <PenTool className="w-3.5 h-3.5 text-[#60A5FA]" />
-            {label}
+    <div className="space-y-2.5">
+      <div className="flex flex-col gap-2.5">
+        {label && (
+          <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+            <PenTool className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
+            <span>{label}</span>
           </span>
-        ) : (
-          <span />
         )}
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {allowImageImport && (
             <>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="h-8 px-2.5 rounded-xl bg-[#1E293B] hover:bg-[#26334D] border border-[#334155] text-[11px] font-semibold text-slate-200 inline-flex items-center gap-1.5 transition-colors"
+                className="h-auto py-2 px-3 rounded-xl bg-[#1E293B] hover:bg-[#26334D] border border-[#334155] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 leading-none transition-colors cursor-pointer"
               >
-                <Upload className="w-3.5 h-3.5 text-[#60A5FA]" />
+                <Upload className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
                 <span>Importer</span>
               </button>
               <input
@@ -210,9 +208,9 @@ export function SignaturePad({
             type="button"
             onClick={handleClear}
             disabled={!hasStroke}
-            className="h-8 px-3 rounded-xl bg-red-500/15 hover:bg-red-500/25 disabled:opacity-40 border border-red-500/30 text-xs font-bold text-red-300 inline-flex items-center gap-1.5 transition-colors shadow-sm"
+            className="h-auto py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 disabled:opacity-45 border border-red-200 text-xs font-bold text-red-600 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 leading-none transition-colors shadow-xs cursor-pointer"
           >
-            <Eraser className="w-3.5 h-3.5" />
+            <Eraser className="w-3.5 h-3.5 shrink-0" />
             <span>Effacer / Refaire</span>
           </button>
         </div>
