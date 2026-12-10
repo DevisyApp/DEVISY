@@ -89,7 +89,7 @@ function StatusBadge({ status }: { status: QuoteStatus }) {
 
 // Paiement temporairement désactivé pour les tests :
 // les nouveaux comptes accèdent directement à l'application dès l'inscription.
-const PAYMENT_GATE_ENABLED = false;
+const PAYMENT_GATE_ENABLED = true;
 
 function parseAuthCallbackFromUrl() {
   const searchParams = new URLSearchParams(window.location.search);
@@ -206,7 +206,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [interactiveTourStep, setInteractiveTourStep] = useState<number | null>(null);
-  const TOUR_TABS = ['profile', 'profile', 'clients', 'home', 'home'];
+  const TOUR_TABS = ['profile', 'home', 'home', 'home'];
 
   const handleTourStepChange = (newStep: number) => {
     setInteractiveTourStep(newStep);
@@ -780,22 +780,22 @@ export default function App() {
     );
   }
 
-  // Modale de remerciement après paiement Stripe réussi (avant la configuration entreprise)
+  // Page de remerciement post-paiement (Abonnement activé)
   if (authUser && isSubscribed && showPaymentSuccessModal) {
     return (
-      <div className="min-h-screen bg-[#060A14] text-white flex items-center justify-center p-4">
+      <div className="min-h-screen bg-slate-50 text-[#0F172A] flex items-center justify-center p-4 font-sans">
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          className="bg-[#121A2C] border border-blue-500/40 rounded-[28px] p-6 sm:p-8 max-w-sm w-full text-center shadow-[0_0_50px_rgba(37,99,235,0.3)] space-y-5"
+          className="bg-white border border-slate-200 rounded-[28px] p-6 sm:p-8 max-w-sm w-full text-center shadow-xl space-y-5"
         >
-          <div className="w-16 h-16 rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center mx-auto shadow-lg shadow-blue-500/20">
+          <div className="w-16 h-16 rounded-2xl bg-orange-50 text-[#F97316] border border-orange-200 flex items-center justify-center mx-auto shadow-md">
             <Sparkles className="w-8 h-8" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-xl font-black text-white">Merci et bienvenue sur Devisy !</h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Votre Devisy Pass est désormais actif. Configurez votre entreprise en 30 secondes pour commencer à créer vos devis.
+            <h2 className="text-xl font-black text-[#0F172A]">Abonnement activé !</h2>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Votre accès Devisy Pro est désormais actif. Configurez votre entreprise pour commencer à créer vos devis professionnels.
             </p>
           </div>
           <button
@@ -806,10 +806,10 @@ export default function App() {
                 setShowTutorialModal(true);
               }
             }}
-            className="w-full h-12 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.985] text-sm font-bold text-white shadow-lg shadow-[#2563EB]/35 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full h-12 rounded-2xl bg-[#F97316] hover:bg-[#ea580c] active:scale-[0.985] text-sm font-bold text-white shadow-md shadow-orange-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <span>
-              {profile.companyName.trim() ? 'Commencer le tutoriel' : 'Configurer mon entreprise'}
+              {profile.companyName.trim() ? "Accéder à l'application" : 'Configurer mon entreprise'}
             </span>
           </button>
         </motion.div>
@@ -962,38 +962,48 @@ export default function App() {
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4 }}
-                className="flex items-center justify-between gap-3 px-4 pt-3 pb-2 bg-white/80 backdrop-blur-md border-b border-slate-100 sticky top-0 z-30"
+                className="pt-3 pb-2 sticky top-0 z-30 bg-white/80 backdrop-blur-md"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    onClick={() => setActiveTab('profile')}
-                    title="Mon profil entreprise"
-                    className="w-10 h-10 rounded-2xl bg-white p-1 border border-slate-200 flex items-center justify-center shrink-0 shadow-xs cursor-pointer hover:scale-105 transition-transform"
-                  >
-                    {profile.logoDataUrl ? (
-                      <img src={profile.logoDataUrl} alt="Logo" className="w-full h-full object-contain rounded-xl" />
-                    ) : (
-                      <img src="/assets/aistudio/IMG_3601_9c967dc6.png" alt="Logo" className="w-full h-full object-cover rounded-xl" />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold leading-none">Espace Pro</p>
-                    <h1 className="text-sm font-black text-slate-900 truncate leading-snug tracking-tight mt-0.5">
-                      {profile.companyName || 'Mon Entreprise'}
-                    </h1>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInteractiveTourStep(0);
-                    setActiveTab('profile');
-                  }}
-                  className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-3 py-2 flex flex-col items-center justify-center shrink-0 shadow-sm transition-all cursor-pointer"
+                <div
+                  onClick={() => setActiveTab('profile')}
+                  className="rounded-2xl bg-white border border-slate-200/80 shadow-sm p-4 flex items-center justify-between gap-3 cursor-pointer hover:border-orange-200 transition-all group"
                 >
-                  <HelpCircle className="w-4 h-4 stroke-[2.5]" />
-                  <span className="text-[10px] font-semibold mt-0.5">Tutoriel</span>
-                </button>
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-12 h-12 rounded-xl border border-slate-100 bg-slate-50 p-1.5 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+                      {profile.logoDataUrl ? (
+                        <img src={profile.logoDataUrl} alt="Logo" className="w-full h-full object-contain" />
+                      ) : (
+                        <img src="/assets/aistudio/IMG_3601_9c967dc6.png" alt="Logo" className="w-full h-full object-contain" />
+                      )}
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="bg-orange-50 text-orange-600 text-[10px] font-bold px-2 py-0.5 rounded-full border border-orange-100/50">
+                          Espace Pro
+                        </span>
+                      </div>
+                      <h1 className="text-base sm:text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors truncate leading-tight">
+                        {profile.companyName || 'Mon Entreprise'}
+                      </h1>
+                      <p className="text-xs text-slate-500 truncate">
+                        {profile.siret ? `SIRET : ${profile.siret}` : profile.address ? profile.address : 'Prêt à facturer'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setInteractiveTourStep(0);
+                      setActiveTab('profile');
+                    }}
+                    className="bg-slate-50 hover:bg-orange-50 text-slate-700 hover:text-orange-600 border border-slate-200 rounded-full px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 shadow-xs"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5 text-orange-500" />
+                    <span>Tutoriel</span>
+                  </button>
+                </div>
               </motion.header>
 
               {/* 2. Assistant Voix */}

@@ -1,6 +1,5 @@
 const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/svg+xml'];
 const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2 MB max size requirement
-const MAX_INPUT_BYTES = 10 * 1024 * 1024; // 10 MB source cap before client resize
 
 export function validateLogoFile(file: File): void {
   if (!ALLOWED_LOGO_TYPES.includes(file.type.toLowerCase())) {
@@ -34,29 +33,29 @@ export async function processCompanyLogoFile(file: File): Promise<string> {
     image.src = rawDataUrl;
   });
 
-  const maxSide = 400;
-  let targetW = img.naturalWidth || img.width;
-  let targetH = img.naturalHeight || img.height;
-
-  if (targetW > maxSide || targetH > maxSide) {
-    const ratio = Math.min(maxSide / targetW, maxSide / targetH);
-    targetW = Math.max(1, Math.round(targetW * ratio));
-    targetH = Math.max(1, Math.round(targetH * ratio));
-  }
-
+  const maxDim = 400;
   const canvas = document.createElement('canvas');
-  canvas.width = targetW;
-  canvas.height = targetH;
+  canvas.width = maxDim;
+  canvas.height = maxDim;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     throw new Error("Impossible de traiter l'image sur ce navigateur.");
   }
 
-  ctx.clearRect(0, 0, targetW, targetH);
-  ctx.drawImage(img, 0, 0, targetW, targetH);
+  ctx.clearRect(0, 0, maxDim, maxDim);
+
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  const ratio = Math.min(maxDim / iw, maxDim / ih);
+  const w = iw * ratio;
+  const h = ih * ratio;
+  const x = (maxDim - w) / 2;
+  const y = (maxDim - h) / 2;
+
+  ctx.drawImage(img, x, y, w, h);
 
   const isPngLike = file.type.toLowerCase() === 'image/png' || file.type.toLowerCase() === 'image/webp';
-  return isPngLike ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.88);
+  return isPngLike ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.9);
 }
 
 export function createGeneratedLogoDataUrl(

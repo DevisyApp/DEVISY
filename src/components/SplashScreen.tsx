@@ -100,12 +100,14 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
           )}
         </h1>
 
-        {/* Subtitle with typewriter effect ("Vos devis pros en 30 secondes.") */}
+        {/* Subtitle with precise typewriter effect without double printing */}
         <div className="mt-2 min-h-[40px] flex items-center justify-center">
           {showSubtitle && (
-            <p className="text-xs sm:text-sm text-slate-500 font-medium tracking-normal leading-relaxed">
-              {SUBTITLE_TEXT.slice(0, subtitleCount).replace('30 secondes.', '')}
-              {subtitleCount >= 18 && (
+            <p className="text-xs sm:text-sm font-medium tracking-normal leading-relaxed">
+              <span className="text-slate-500">
+                {SUBTITLE_TEXT.slice(0, Math.min(subtitleCount, 18))}
+              </span>
+              {subtitleCount > 18 && (
                 <span className="text-[#FF6B00] font-bold">
                   {SUBTITLE_TEXT.slice(18, subtitleCount)}
                 </span>

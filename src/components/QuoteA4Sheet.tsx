@@ -185,11 +185,11 @@ export function QuoteA4Sheet({ quote, profile, client, docType = 'quote' }: Quot
           <div className="col-span-6 min-w-0 space-y-1">
             <div className="flex items-center gap-2">
               {profile.logoDataUrl ? (
-                <div className="w-9 h-9 rounded-md border border-[#E2E8F0] bg-white p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+                <div className="w-14 h-9 rounded-md border border-[#E2E8F0] bg-white p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
                   <img
                     src={profile.logoDataUrl}
                     alt={profile.companyName || 'Logo'}
-                    className="max-w-full max-h-full object-contain"
+                    className="w-full h-full object-contain"
                   />
                 </div>
               ) : (

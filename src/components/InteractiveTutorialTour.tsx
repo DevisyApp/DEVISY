@@ -6,8 +6,7 @@ import {
   ChevronRight,
   FileText,
   Mic,
-  Pencil,
-  Users,
+  Send,
   X,
 } from 'lucide-react';
 
@@ -19,34 +18,32 @@ interface InteractiveTutorialTourProps {
 
 const TOUR_STEPS = [
   {
-    title: '1. Mon Profil — Infos & Logo',
-    description: 'Remplissez ici le nom de votre entreprise, vos coordonnées professionnelles et ajoutez votre logo qui s’affichera sur vos documents et en filigrane.',
+    title: '1. Mon Profil & Logo',
+    description: 'Renseignez le nom de votre entreprise, vos coordonnées professionnelles et importez votre logo ou cachet pour qu’il apparaisse sur tous vos devis.',
     tab: 'profile',
     icon: Briefcase,
+    badge: 'Étape 1 sur 4',
   },
   {
-    title: '2. Tarifs & Modèles PDF',
-    description: 'Configurez votre taux horaire et votre forfait déplacement par défaut, puis choisissez parmi nos 10 templates professionnels celui qui s’appliquera à vos devis.',
-    tab: 'profile',
-    icon: FileText,
-  },
-  {
-    title: '3. Gestion des Clients',
-    description: 'Ajoutez et retrouvez tous vos clients en un clin d’œil. Cliquez sur un client pour voir son historique et lui créer un devis en 1 clic.',
-    tab: 'clients',
-    icon: Users,
-  },
-  {
-    title: '4. Dictée Vocale Intelligente',
-    description: 'Depuis l’accueil, appuyez sur le grand micro et dictez votre chantier naturellement. Notre IA structure instantanément le client, les prestations et les prix.',
+    title: '2. Dictée vocale',
+    description: 'Depuis l’accueil, appuyez sur le grand bouton micro et dictez votre chantier. Notre IA structure instantanément le client et les prestations.',
     tab: 'home',
     icon: Mic,
+    badge: 'Étape 2 sur 4',
   },
   {
-    title: '5. Édition & Validation',
-    description: 'Ajustez et modifiez manuellement les lignes, la TVA ou l’acompte avant de valider. Faites signer le client sur écran ou exportez directement en PDF A4.',
+    title: '3. Aperçu & PDF',
+    description: 'Visualisez votre devis mis en page selon votre modèle professionnel favori, ajustez les prix et faites signer le client sur place.',
     tab: 'home',
-    icon: Pencil,
+    icon: FileText,
+    badge: 'Étape 3 sur 4',
+  },
+  {
+    title: '4. Envoi client',
+    description: 'Téléchargez le PDF A4 ou envoyez-le directement par WhatsApp et email en un clic pour valider votre chantier.',
+    tab: 'home',
+    icon: Send,
+    badge: 'Étape 4 sur 4',
   },
 ];
 
@@ -55,9 +52,7 @@ export function InteractiveTutorialTour({
   onStepChange,
   onClose,
 }: InteractiveTutorialTourProps) {
-  const step = TOUR_STEPS[currentStep];
-  if (!step) return null;
-
+  const step = TOUR_STEPS[currentStep] || TOUR_STEPS[0];
   const IconComp = step.icon;
 
   const handleNext = () => {
@@ -84,21 +79,21 @@ export function InteractiveTutorialTour({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -20, scale: 0.96 }}
         transition={{ duration: 0.2 }}
-        className="pointer-events-auto w-full max-w-md bg-white text-slate-900 rounded-[28px] border border-slate-200 shadow-2xl p-6 relative overflow-hidden"
+        className="pointer-events-auto w-full max-w-md bg-white text-[#0F172A] rounded-[28px] border border-slate-200 shadow-2xl p-6 relative overflow-hidden"
       >
         {/* Top accent bar */}
-        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-orange-500 to-[#0F294A]" />
+        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#F97316] to-[#0F294A]" />
 
         <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center font-bold shadow-xs">
-              <IconComp className="w-5 h-5" />
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#F97316] border border-orange-200 flex items-center justify-center font-bold shadow-xs shrink-0">
+              <IconComp className="w-6 h-6" />
             </div>
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-orange-500">
-                Visite guidée • Étape {currentStep + 1} / {TOUR_STEPS.length}
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#F97316]">
+                {step.badge}
               </span>
-              <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
+              <h3 className="text-base font-extrabold text-[#0F172A] tracking-tight">
                 {step.title}
               </h3>
             </div>
@@ -106,10 +101,10 @@ export function InteractiveTutorialTour({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Quitter le tutoriel"
-            className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
+            className="h-8 px-3 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <span>Fermer</span>
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
 
@@ -124,7 +119,7 @@ export function InteractiveTutorialTour({
               <div
                 key={idx}
                 className={`h-1.5 rounded-full transition-all ${
-                  idx === currentStep ? 'w-6 bg-orange-500' : 'w-1.5 bg-slate-200'
+                  idx === currentStep ? 'w-6 bg-[#F97316]' : 'w-1.5 bg-slate-200'
                 }`}
               />
             ))}
@@ -144,9 +139,9 @@ export function InteractiveTutorialTour({
             <button
               type="button"
               onClick={handleNext}
-              className="h-10 px-5 rounded-xl bg-[#0F294A] hover:bg-[#1a3862] text-xs font-bold text-white shadow-sm flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="h-10 px-5 rounded-xl bg-[#F97316] hover:bg-[#ea580c] text-xs font-bold text-white shadow-sm flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <span>{currentStep === TOUR_STEPS.length - 1 ? 'Terminer' : 'Suivant'}</span>
+              <span>{currentStep === TOUR_STEPS.length - 1 ? 'Commencer' : 'Suivant'}</span>
               {currentStep === TOUR_STEPS.length - 1 ? (
                 <Check className="w-3.5 h-3.5 stroke-[2.5]" />
               ) : (

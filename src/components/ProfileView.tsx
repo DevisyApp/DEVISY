@@ -236,7 +236,7 @@ export function ProfileView({
             <img
               src={form.logoDataUrl}
               alt={form.companyName || 'Logo entreprise'}
-              className="max-w-full max-h-full object-contain"
+              className="w-full h-full object-contain p-1"
             />
           </div>
         ) : (
@@ -553,13 +553,13 @@ export function ProfileView({
                 )}
               </div>
 
-              <div className="flex items-center gap-4">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                 <div className="w-20 h-20 rounded-2xl bg-white border border-slate-200 p-2 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
                   {form.logoDataUrl ? (
                     <img
                       src={form.logoDataUrl}
                       alt="Logo entreprise"
-                      className="max-w-full max-h-full object-contain"
+                      className="w-full h-full object-contain p-2"
                     />
                   ) : (
                     <div className="text-center text-slate-400 text-[10px] font-medium">
@@ -567,7 +567,7 @@ export function ProfileView({
                     </div>
                   )}
                 </div>
-                <div className="flex-1 space-y-2">
+                <div className="flex-1 space-y-2 w-full">
                   <p className="text-xs text-slate-600">
                     Format recommandé : PNG transparent ou SVG vectoriel. Poids maximum autorisé : <strong className="text-slate-900">2 Mo</strong>.
                   </p>
@@ -575,10 +575,12 @@ export function ProfileView({
                     type="button"
                     disabled={uploadingLogo}
                     onClick={() => logoInputRef.current?.click()}
-                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-2 cursor-pointer shadow-xs transition-colors"
+                    className="h-auto min-h-[44px] py-2.5 px-4 w-full sm:w-auto rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-colors"
                   >
-                    {uploadingLogo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4 text-orange-500" />}
-                    <span>Importer un fichier logo (Max 2 Mo)</span>
+                    {uploadingLogo ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Upload className="w-4 h-4 text-orange-500 shrink-0" />}
+                    <span className="text-center leading-tight">
+                      Importer un logo <span className="text-[10px] text-slate-400 font-normal block sm:inline sm:ml-1">(Max 2 Mo)</span>
+                    </span>
                   </button>
                 </div>
               </div>

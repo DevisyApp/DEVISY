@@ -163,7 +163,7 @@ export async function ensureUserAndBootstrap(
         nextInvoiceSeq: 1,
         seeded: true,
         profileConfigured: false,
-        subscriptionStatus: 'active',
+        subscriptionStatus: 'free',
         trialEndsAt: null,
       })
       .onConflictDoUpdate({
@@ -190,7 +190,7 @@ export async function ensureUserAndBootstrap(
           nextInvoiceSeq: 1,
           seeded: true,
           profileConfigured: false,
-          subscriptionStatus: 'active',
+          subscriptionStatus: 'free',
           trialEndsAt: null,
         })
         .returning();
