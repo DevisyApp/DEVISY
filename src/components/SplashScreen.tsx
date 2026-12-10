@@ -5,73 +5,118 @@ interface SplashScreenProps {
   onFinish: () => void;
 }
 
+const TITLE_TEXT = 'DEVISY';
+const SUBTITLE_TEXT = 'Vos devis pros en 30 secondes.';
+
 export function SplashScreen({ onFinish }: SplashScreenProps) {
   const [exiting, setExiting] = useState(false);
+  const [titleCount, setTitleCount] = useState(0);
+  const [showSubtitle, setShowSubtitle] = useState(false);
+  const [subtitleCount, setSubtitleCount] = useState(0);
 
+  // Typewriter effect for Title
   useEffect(() => {
-    // Show splash for 1.8s then start exit fade
-    const exitTimer = setTimeout(() => {
-      setExiting(true);
-    }, 1800);
+    if (titleCount < TITLE_TEXT.length) {
+      const timer = setTimeout(() => {
+        setTitleCount((prev) => prev + 1);
+      }, 70);
+      return () => clearTimeout(timer);
+    } else {
+      const timer = setTimeout(() => {
+        setShowSubtitle(true);
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [titleCount]);
 
-    // Complete after 0.5s fade out
-    const finishTimer = setTimeout(() => {
-      onFinish();
-    }, 2300);
+  // Typewriter effect for Subtitle
+  useEffect(() => {
+    if (showSubtitle && subtitleCount < SUBTITLE_TEXT.length) {
+      const timer = setTimeout(() => {
+        setSubtitleCount((prev) => prev + 1);
+      }, 30);
+      return () => clearTimeout(timer);
+    }
+  }, [showSubtitle, subtitleCount]);
 
-    return () => {
-      clearTimeout(exitTimer);
-      clearTimeout(finishTimer);
-    };
-  }, [onFinish]);
+  // Complete after typing finishes plus pause (~1.8s total)
+  useEffect(() => {
+    if (showSubtitle && subtitleCount >= SUBTITLE_TEXT.length) {
+      const exitTimer = setTimeout(() => {
+        setExiting(true);
+      }, 400);
+
+      const finishTimer = setTimeout(() => {
+        onFinish();
+      }, 950);
+
+      return () => {
+        clearTimeout(exitTimer);
+        clearTimeout(finishTimer);
+      };
+    }
+  }, [showSubtitle, subtitleCount, onFinish]);
 
   return (
     <motion.div
-      initial={{ opacity: 1 }}
-      animate={{ opacity: exiting ? 0 : 1 }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      className="fixed inset-0 z-[100] bg-[#000000] flex flex-col items-center justify-center px-6 overflow-hidden select-none"
+      initial={{ opacity: 1, y: 0 }}
+      animate={{ opacity: exiting ? 0 : 1, y: exiting ? -25 : 0 }}
+      transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+      className="fixed inset-0 z-[100] bg-white text-slate-900 flex flex-col items-center justify-center px-6 overflow-hidden select-none"
     >
-      {/* Subtle discreet blue halo behind logo */}
-      <div 
-        className="absolute w-[320px] h-[320px] pointer-events-none rounded-full z-0"
-        style={{
-          background: 'radial-gradient(circle, rgba(0, 119, 255, 0.20) 0%, transparent 70%)',
-          filter: 'blur(25px)',
-        }}
-      />
+      <div className="relative flex flex-col items-center z-10 max-w-sm text-center">
+        
+        {/* Logo Container with Spring Bounce, Subtle Rotation, and Light Wave Halo */}
+        <div className="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center mb-6">
+          {/* Soft light wave halo expanding once behind logo */}
+          <motion.div
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: [0.8, 1.8, 2.2], opacity: [0.4, 0.15, 0] }}
+            transition={{ duration: 0.9, ease: 'easeOut' }}
+            className="absolute inset-0 rounded-full bg-orange-500/25 blur-xl pointer-events-none"
+          />
 
-      {/* Center content */}
-      <motion.div
-        initial={{ scale: 0.95, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-        className="relative flex flex-col items-center z-10"
-      >
-        {/* Logo container with blue glow halo */}
-        <div className="relative w-36 h-36 sm:w-44 sm:h-44 flex items-center justify-center overflow-hidden rounded-[36px] bg-[#0A1020] shadow-[0_0_60px_rgba(37,99,235,0.45)] border border-blue-500/30">
-          <div className="absolute inset-0 bg-blue-600/30 blur-2xl pointer-events-none" />
-          <img
-            src="/assets/aistudio/Firefly_4c131486.png"
+          {/* Logo with spring bounce & rotation */}
+          <motion.img
+            src="/assets/aistudio/IMG_3601_9c967dc6.png"
             alt="DEVISY Logo"
-            className="w-full h-full object-cover select-none pointer-events-none relative z-10"
-            style={{
-              mixBlendMode: 'lighten',
-              filter: 'contrast(1.08) brightness(0.98)',
+            initial={{ scale: 0.5, rotate: -8, opacity: 0 }}
+            animate={{ scale: 1, rotate: 0, opacity: 1 }}
+            transition={{
+              type: 'spring',
+              stiffness: 350,
+              damping: 22,
+              mass: 0.8,
             }}
+            className="w-full h-full object-contain rounded-3xl select-none pointer-events-none relative z-10 shadow-lg shadow-slate-900/10"
           />
         </div>
 
-        {/* Title & Subtitle */}
-        <div className="flex flex-col items-center mt-6 text-center">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-[0.2em] uppercase">
-            DEVISY
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1.5 tracking-wide font-normal">
-            Les devis pour les artisans
-          </p>
+        {/* Title with typewriter effect (#0B1F3A) */}
+        <h1 className="text-2xl sm:text-[28px] font-black text-[#0B1F3A] tracking-[0.25em] uppercase min-h-[36px]">
+          {TITLE_TEXT.slice(0, titleCount)}
+          {titleCount < TITLE_TEXT.length && (
+            <span className="inline-block w-2 h-6 bg-[#0B1F3A] ml-1 animate-pulse align-middle" />
+          )}
+        </h1>
+
+        {/* Subtitle with typewriter effect ("Vos devis pros en 30 secondes.") */}
+        <div className="mt-2 min-h-[40px] flex items-center justify-center">
+          {showSubtitle && (
+            <p className="text-xs sm:text-sm text-slate-500 font-medium tracking-normal leading-relaxed">
+              {SUBTITLE_TEXT.slice(0, subtitleCount).replace('30 secondes.', '')}
+              {subtitleCount >= 18 && (
+                <span className="text-[#FF6B00] font-bold">
+                  {SUBTITLE_TEXT.slice(18, subtitleCount)}
+                </span>
+              )}
+              {subtitleCount < SUBTITLE_TEXT.length && (
+                <span className="inline-block w-1.5 h-4 bg-[#FF6B00] ml-0.5 animate-pulse align-middle" />
+              )}
+            </p>
+          )}
         </div>
-      </motion.div>
+      </div>
     </motion.div>
   );
 }

@@ -962,24 +962,24 @@ export default function App() {
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4 }}
-                className="flex items-center justify-between gap-3"
+                className="flex items-center justify-between gap-3 px-4 pt-3 pb-2 bg-white/80 backdrop-blur-md border-b border-slate-100 sticky top-0 z-30"
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <div
                     onClick={() => setActiveTab('profile')}
                     title="Mon profil entreprise"
-                    className="w-11 h-11 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-sm tracking-wide shrink-0 border border-slate-300 cursor-pointer hover:opacity-95 transition-opacity"
+                    className="w-10 h-10 rounded-2xl bg-white p-1 border border-slate-200 flex items-center justify-center shrink-0 shadow-xs cursor-pointer hover:scale-105 transition-transform"
                   >
                     {profile.logoDataUrl ? (
-                      <img src={profile.logoDataUrl} alt="Logo" className="w-full h-full object-contain rounded-full" />
+                      <img src={profile.logoDataUrl} alt="Logo" className="w-full h-full object-contain rounded-xl" />
                     ) : (
-                      companyInitials
+                      <img src="/assets/aistudio/IMG_3601_9c967dc6.png" alt="Logo" className="w-full h-full object-cover rounded-xl" />
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs text-slate-500 font-medium leading-tight">Bonjour,</p>
-                    <h1 className="text-base font-bold text-orange-500 truncate leading-snug tracking-tight">
-                      {profile.companyName || 'Zagaroli Plomberie'}
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold leading-none">Espace Pro</p>
+                    <h1 className="text-sm font-black text-slate-900 truncate leading-snug tracking-tight mt-0.5">
+                      {profile.companyName || 'Mon Entreprise'}
                     </h1>
                   </div>
                 </div>
@@ -1193,7 +1193,7 @@ export default function App() {
             /* ==================== ÉCRAN DEVIS & FACTURES ==================== */
             <div className="space-y-4 px-4 pt-4">
               <header className="flex items-center justify-between gap-2 mb-2">
-                <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight">Devis &amp; Factures</h1>
+                <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight">Devis</h1>
                 <div className="flex items-center gap-2 shrink-0">
                   {quoteSubTab === 'quotes' && (
                     <button
@@ -1223,37 +1223,7 @@ export default function App() {
                 </div>
               </header>
 
-              {/* Sélecteur Devis / Factures */}
-              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-white border border-slate-200 mb-4 shadow-sm">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuoteSubTab('quotes');
-                    setPreviewInvoiceState(null);
-                  }}
-                  className={`h-10 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    quoteSubTab === 'quotes'
-                      ? 'bg-[#0F294A] text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Devis ({quotes.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuoteSubTab('invoices');
-                    setSelectMode(false);
-                  }}
-                  className={`h-10 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    quoteSubTab === 'invoices'
-                      ? 'bg-[#0F294A] text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Factures ({invoices.length})
-                </button>
-              </div>
+
 
               {quoteSubTab === 'quotes' ? (
                 <>

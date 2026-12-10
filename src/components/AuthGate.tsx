@@ -7,9 +7,7 @@ import {
   CheckCircle2,
   Sparkles,
   ShieldCheck,
-  Mic,
-  FileText,
-  Check,
+  LockKeyhole,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase.ts';
 
@@ -38,7 +36,7 @@ function formatAuthError(err: unknown, fallback: string): string {
     return 'Un compte existe déjà avec cette adresse email. Connectez-vous ou utilisez Google.';
   }
   if (lower.includes('email not confirmed')) {
-    return "Votre adresse email n'est pas encore confirmée. Cliquez sur le lien reçu dans votre boîte mail (vérifiez aussi les spams).";
+    return "Votre adresse email n'est pas encore confirmée. Cliquez sur le lien reçu dans votre boîte mail.";
   }
   if (lower.includes('password should be at least') || lower.includes('weak_password')) {
     return 'Le mot de passe est trop court (6 caractères minimum requis).';
@@ -52,13 +50,7 @@ function formatAuthError(err: unknown, fallback: string): string {
     lower.includes('for security purposes') ||
     lower.includes('over_email_send_rate_limit')
   ) {
-    return 'Trop de tentatives en peu de temps. Veuillez patienter quelques instants avant de réessayer.';
-  }
-  if (lower.includes('signup is disabled') || lower.includes('signups not allowed')) {
-    return 'Les inscriptions par email sont temporairement désactivées sur le serveur.';
-  }
-  if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network request failed')) {
-    return "Impossible de joindre le serveur d'authentification. Vérifiez votre connexion internet.";
+    return 'Trop de tentatives en peu de temps. Veuillez patienter quelques instants.';
   }
   if (lower.includes('access_denied')) {
     return 'La connexion Google a été annulée. Vous pouvez réessayer à tout moment.';
@@ -68,10 +60,7 @@ function formatAuthError(err: unknown, fallback: string): string {
 }
 
 export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
-  const [authMethod, setAuthMethod] = useState<'google' | 'email'>('google');
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
-  const [emailMode, setEmailMode] = useState<'password' | 'magic'>('password');
-
+  const [authTab, setAuthTab] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -105,6 +94,56 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
     }
   };
 
+  const handleAppleAuth = async () => {
+    setBusy(true);
+    setError('');
+    setSuccessMsg('');
+    try {
+      const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'apple',
+        options: {
+          redirectTo: window.location.origin,
+        },
+      });
+      if (oauthError) throw oauthError;
+      if (!data?.url) {
+        setBusy(false);
+      }
+    } catch (err: unknown) {
+      setError(formatAuthError(err, 'Connexion Apple impossible. Veuillez réessayer.'));
+      setBusy(false);
+    }
+  };
+
+  const handleMagicLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedEmail = email.trim();
+    setError('');
+    setSuccessMsg('');
+
+    if (!trimmedEmail) {
+      setError("Veuillez d'abord renseigner votre e-mail ci-dessus.");
+      return;
+    }
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setError('Veuillez saisir une adresse e-mail valide.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+        redirectTo: window.location.origin,
+      });
+      if (resetError) throw resetError;
+      setSuccessMsg(`Un e-mail de réinitialisation a été envoyé à ${trimmedEmail}.`);
+    } catch (err: unknown) {
+      setError(formatAuthError(err, "Erreur lors de l'envoi de l'e-mail de réinitialisation."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedEmail = email.trim();
@@ -112,21 +151,21 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
     setSuccessMsg('');
 
     if (!trimmedEmail || !password) {
-      setError('Veuillez renseigner votre adresse email et votre mot de passe.');
+      setError('Veuillez renseigner votre adresse e-mail et votre mot de passe.');
       return;
     }
     if (!EMAIL_REGEX.test(trimmedEmail)) {
-      setError('Veuillez saisir une adresse email valide.');
+      setError('Veuillez saisir une adresse e-mail valide.');
       return;
     }
-    if (mode === 'signup' && password.length < 6) {
+    if (authTab === 'signup' && password.length < 6) {
       setError('Le mot de passe doit contenir au moins 6 caractères.');
       return;
     }
 
     setBusy(true);
     try {
-      if (mode === 'signup') {
+      if (authTab === 'signup') {
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: trimmedEmail,
           password,
@@ -136,24 +175,19 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
         });
         if (signUpError) throw signUpError;
 
-        // Supabase returns an empty identities array when the email is already registered
         if (
           data?.user &&
           Array.isArray(data.user.identities) &&
           data.user.identities.length === 0
         ) {
-          setError(
-            'Un compte existe déjà avec cette adresse email. Passez sur "Connexion" ou utilisez Google.',
-          );
+          setError('Un compte existe déjà avec cette adresse e-mail. Connectez-vous.');
           return;
         }
 
         if (data?.session) {
-          setSuccessMsg('Compte créé ! Connexion à votre espace en cours...');
+          setSuccessMsg('Compte créé ! Connexion en cours...');
         } else if (data?.user) {
-          setSuccessMsg(
-            `Compte créé ! Un email de confirmation vient d'être envoyé à ${trimmedEmail}. Cliquez sur le lien reçu pour activer votre compte.`,
-          );
+          setSuccessMsg(`Compte créé ! Un e-mail de confirmation a été envoyé à ${trimmedEmail}.`);
         } else {
           setError("L'inscription n'a pas pu être finalisée. Veuillez réessayer.");
         }
@@ -171,8 +205,8 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
       setError(
         formatAuthError(
           err,
-          mode === 'signup'
-            ? "Erreur lors de la création du compte. Vérifiez vos informations et réessayez."
+          authTab === 'signup'
+            ? "Erreur lors de la création du compte. Vérifiez vos informations."
             : "Erreur lors de la connexion. Vérifiez vos identifiants.",
         ),
       );
@@ -181,326 +215,202 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
     }
   };
 
-  const handleMagicLink = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmedEmail = email.trim();
-    setError('');
-    setSuccessMsg('');
-
-    if (!trimmedEmail) {
-      setError('Veuillez entrer votre adresse email professionnelle.');
-      return;
-    }
-    if (!EMAIL_REGEX.test(trimmedEmail)) {
-      setError('Veuillez saisir une adresse email valide.');
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const { error: otpError } = await supabase.auth.signInWithOtp({
-        email: trimmedEmail,
-        options: {
-          emailRedirectTo: window.location.origin,
-        },
-      });
-      if (otpError) throw otpError;
-      setSuccessMsg('Lien magique envoyé par email ! Vérifiez votre boîte de réception.');
-    } catch (err: unknown) {
-      setError(formatAuthError(err, "Erreur lors de l'envoi du lien magique."));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center px-6">
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center px-6">
         <div className="flex flex-col items-center">
-          <div className="w-14 h-14 rounded-xl bg-slate-900 flex items-center justify-center shadow-xs mb-4">
-            <span className="text-white font-bold text-xl tracking-tight">D</span>
+          <div className="w-16 h-16 rounded-2xl bg-white p-1 flex items-center justify-center mb-4">
+            <img src="/assets/aistudio/IMG_3601_9c967dc6.png" alt="Logo" className="w-full h-full object-contain rounded-2xl" />
           </div>
-          <p className="text-sm font-bold text-slate-900 tracking-tight">DEVISY</p>
-          <p className="text-xs text-slate-500 mt-1">Chargement de votre espace...</p>
+          <p className="text-sm font-black text-[#0B1F3A] tracking-[0.2em]">DEVISY</p>
+          <p className="text-xs text-slate-400 mt-1">Chargement de votre espace...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col lg:flex-row selection:bg-slate-200 text-slate-900">
+    <div className="min-h-screen bg-white flex flex-col items-center justify-between px-6 py-8 sm:py-12 selection:bg-orange-100 text-slate-900 font-sans max-w-md mx-auto relative">
       
-      {/* Left Column: Clean white form container (50% on desktop) */}
-      <div className="flex-1 flex flex-col justify-between px-6 py-8 sm:px-12 lg:px-16 bg-white border-r border-slate-200">
-        
-        {/* Top bar logo */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <img
-              src="/assets/aistudio/Firefly_4c131486.png"
-              alt="DEVISY"
-              className="w-9 h-9 rounded-lg object-cover border border-slate-200"
-            />
-            <span className="text-base font-bold tracking-tight text-slate-900">DEVISY</span>
-          </div>
-          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1 rounded-md text-xs font-medium text-slate-700">
-            <ShieldCheck className="w-3.5 h-3.5 text-slate-900" />
-            <span>Sécurisé Pro</span>
-          </div>
-        </div>
-
-        {/* Form Box */}
-        <div className="max-w-md w-full mx-auto my-auto py-8 space-y-6">
-          <div className="space-y-1.5">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-              {mode === 'login' ? 'Connexion à votre espace' : 'Créer votre compte artisan'}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600">
-              {mode === 'login' ? 'Accédez à vos devis et factures en un instant.' : 'Démarrez gratuitement avec Devisy Pro.'}
-            </p>
-          </div>
-
-          {/* Mode Switcher */}
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
-            <button
-              type="button"
-              onClick={() => { setMode('login'); setError(''); setSuccessMsg(''); }}
-              className={`h-9 rounded-lg text-xs font-semibold transition-all ${
-                mode === 'login' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Connexion
-            </button>
-            <button
-              type="button"
-              onClick={() => { setMode('signup'); setError(''); setSuccessMsg(''); }}
-              className={`h-9 rounded-lg text-xs font-semibold transition-all ${
-                mode === 'signup' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Inscription
-            </button>
-          </div>
-
-          {/* Auth Method Toggle */}
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => { setAuthMethod('google'); setError(''); setSuccessMsg(''); }}
-              className={`py-2 px-3 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-2 ${
-                authMethod === 'google' ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                <path fill="currentColor" d="M21.35 11.1h-9.18v2.98h5.27c-.23 1.48-1.74 4.35-5.27 4.35-3.17 0-5.76-2.62-5.76-5.85s2.59-5.85 5.76-5.85c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.78 4.2 14.69 3.3 12.17 3.3 7.21 3.3 3.2 7.31 3.2 12.28s4.01 8.98 8.97 8.98c5.18 0 8.62-3.64 8.62-8.77 0-.59-.06-1.04-.14-1.39z" />
-              </svg>
-              <span>Google</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => { setAuthMethod('email'); setError(''); setSuccessMsg(''); }}
-              className={`py-2 px-3 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-2 ${
-                authMethod === 'email' ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              <Mail className="w-4 h-4 shrink-0" />
-              <span>Email &amp; Mot de passe</span>
-            </button>
-          </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700 flex items-start gap-2"
-            >
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-600 mt-0.5" />
-              <span className="leading-snug font-medium">{error}</span>
-            </div>
-          )}
-
-          {successMsg && (
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-800 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-              <span className="leading-snug">{successMsg}</span>
-            </div>
-          )}
-
-          {authMethod === 'google' && (
-            <div className="space-y-4 pt-2">
-              <p className="text-xs text-slate-600 text-center leading-relaxed">
-                Connexion rapide et sécurisée en un clic avec votre compte Google professionnel.
-              </p>
-              <button
-                type="button"
-                onClick={handleGoogleAuth}
-                disabled={busy}
-                className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold text-white transition-all flex items-center justify-center gap-2.5 cursor-pointer shadow-xs"
-              >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                  <path fill="currentColor" d="M21.35 11.1h-9.18v2.98h5.27c-.23 1.48-1.74 4.35-5.27 4.35-3.17 0-5.76-2.62-5.76-5.85s2.59-5.85 5.76-5.85c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.78 4.2 14.69 3.3 12.17 3.3 7.21 3.3 3.2 7.31 3.2 12.28s4.01 8.98 8.97 8.98c5.18 0 8.62-3.64 8.62-8.77 0-.59-.06-1.04-.14-1.39z" />
-                </svg>
-                <span>{busy ? 'Connexion...' : 'Continuer avec Google'}</span>
-              </button>
-            </div>
-          )}
-
-          {authMethod === 'email' && (
-            <div className="space-y-4 pt-2">
-              <div className="flex rounded-lg bg-slate-100 p-1 border border-slate-200 text-[11px] mb-2">
-                <button
-                  type="button"
-                  onClick={() => { setEmailMode('password'); setError(''); setSuccessMsg(''); }}
-                  className={`flex-1 py-1 rounded-md font-semibold transition-colors ${emailMode === 'password' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-                >
-                  Mot de passe
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setEmailMode('magic'); setError(''); setSuccessMsg(''); }}
-                  className={`flex-1 py-1 rounded-md font-semibold transition-colors flex items-center justify-center gap-1 ${emailMode === 'magic' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-                >
-                  <Sparkles className="w-3 h-3 text-slate-700" />
-                  <span>Lien magique</span>
-                </button>
-              </div>
-
-              {emailMode === 'password' ? (
-                <form onSubmit={handleEmailAuth} noValidate className="space-y-3.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-800 mb-1.5">Email professionnel</label>
-                    <div className="relative">
-                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                      <input
-                        type="email"
-                        required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="artisan@plomberie.fr"
-                        className="w-full h-10 bg-white border border-slate-200 rounded-xl pl-10 pr-4 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-800 mb-1.5">Mot de passe</label>
-                    <div className="relative">
-                      <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                      <input
-                        type="password"
-                        required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••"
-                        className="w-full h-10 bg-white border border-slate-200 rounded-xl pl-10 pr-4 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
-                      />
-                    </div>
-                    {mode === 'signup' && (
-                      <p className="text-[11px] text-slate-500 mt-1">6 caractères minimum.</p>
-                    )}
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold text-white transition-all flex items-center justify-center gap-2 mt-3 shadow-xs cursor-pointer"
-                  >
-                    <span>{busy ? 'Traitement...' : mode === 'login' ? 'Se connecter' : 'Créer le compte'}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </form>
-              ) : (
-                <form onSubmit={handleMagicLink} noValidate className="space-y-3.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-800 mb-1.5">Email professionnel</label>
-                    <div className="relative">
-                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                      <input
-                        type="email"
-                        required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="artisan@plomberie.fr"
-                        className="w-full h-10 bg-white border border-slate-200 rounded-xl pl-10 pr-4 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
-                      />
-                    </div>
-                    <p className="text-[11px] text-slate-500 mt-1">Lien de connexion instantané envoyé par email.</p>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold text-white transition-all flex items-center justify-center gap-2 mt-3 shadow-xs cursor-pointer"
-                  >
-                    <Sparkles className="w-4 h-4 text-slate-300" />
-                    <span>{busy ? 'Envoi en cours...' : 'Envoyer le lien magique'}</span>
-                  </button>
-                </form>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Footer info */}
-        <div className="pt-4 border-t border-slate-100 text-xs text-slate-500 text-center">
-          <span>Devisy Pro — Conçu pour les professionnels exigeants.</span>
-        </div>
+      {/* Top Header Logo */}
+      <div className="flex items-center justify-center gap-2.5 pt-2">
+        <img
+          src="/assets/aistudio/IMG_3601_9c967dc6.png"
+          alt="DEVISY"
+          className="w-9 h-9 object-contain rounded-xl"
+        />
+        <span className="text-lg font-black tracking-[0.2em] text-[#0B1F3A]">DEVISY</span>
       </div>
 
-      {/* Right Column: Sober very dark gray panel (bg-slate-900 text-white) on desktop (50%) */}
-      <div className="hidden lg:flex flex-1 bg-slate-900 text-white flex-col justify-between p-16 relative overflow-hidden">
-        <div className="absolute -top-32 -right-32 w-96 h-96 bg-slate-800 rounded-full blur-3xl pointer-events-none" />
+      {/* Main Form Container */}
+      <div className="w-full my-auto py-6 space-y-6">
         
-        <div className="relative z-10 space-y-4 max-w-lg">
-          <span className="inline-block px-3 py-1 rounded-md bg-slate-800 text-slate-300 text-xs font-semibold uppercase tracking-wider">
-            Facturation & Devis Pro
-          </span>
-          <h2 className="text-4xl font-extrabold tracking-tight text-white leading-[1.15]">
-            Créez vos devis à la voix en 30 secondes.
-          </h2>
-          <p className="text-sm text-slate-400 leading-relaxed">
-            Fini les soirées passées sur la paperasse. Dictée vocale intelligente, devis impeccables et facturation instantanée où que vous soyez.
+        {/* Title & Subtitle */}
+        <div className="text-center space-y-1.5">
+          <h1 className="text-2xl sm:text-[26px] font-black tracking-tight text-[#0B1F3A]">
+            {authTab === 'login' ? 'Connexion à votre espace' : 'Créer votre compte'}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 font-normal">
+            {authTab === 'login' ? 'Accédez à vos devis en un instant.' : 'Démarrez gratuitement avec Devisy Pro.'}
           </p>
         </div>
 
-        <div className="relative z-10 space-y-4 py-8">
-          <div className="flex items-center gap-3 bg-slate-800/80 border border-slate-700/60 rounded-xl p-4">
-            <div className="w-9 h-9 rounded-lg bg-slate-700 text-white flex items-center justify-center shrink-0">
-              <FileText className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-white">Export PDF pro sans filigrane</p>
-              <p className="text-[11px] text-slate-400">À votre logo, prêts à envoyer.</p>
-            </div>
-          </div>
+        {/* Tab Switcher (Se connecter / S'inscrire) */}
+        <div className="relative grid grid-cols-2 p-1.5 rounded-full border border-slate-200 bg-white shadow-xs max-w-sm mx-auto">
+          <button
+            type="button"
+            onClick={() => { setAuthTab('login'); setError(''); setSuccessMsg(''); }}
+            className={`relative h-11 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center justify-center ${
+              authTab === 'login' ? 'bg-[#0B1F3A] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 bg-transparent'
+            }`}
+          >
+            <span>Se connecter</span>
+            {authTab === 'login' && (
+              <span className="absolute top-2.5 right-6 w-2 h-2 rounded-full bg-[#FF6B00]" />
+            )}
+          </button>
 
-          <div className="flex items-center gap-3 bg-slate-800/80 border border-slate-700/60 rounded-xl p-4">
-            <div className="w-9 h-9 rounded-lg bg-slate-700 text-white flex items-center justify-center shrink-0">
-              <Mic className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-white">Envoi WhatsApp / Email en 1 clic</p>
-              <p className="text-[11px] text-slate-400">Faites signer vos clients sur place.</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 bg-slate-800/80 border border-slate-700/60 rounded-xl p-4">
-            <div className="w-9 h-9 rounded-lg bg-slate-700 text-white flex items-center justify-center shrink-0">
-              <Check className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-white">Sans engagement</p>
-              <p className="text-[11px] text-slate-400">Résiliable à tout moment en 1 clic.</p>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => { setAuthTab('signup'); setError(''); setSuccessMsg(''); }}
+            className={`relative h-11 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center justify-center ${
+              authTab === 'signup' ? 'bg-[#0B1F3A] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 bg-transparent'
+            }`}
+          >
+            <span>S&apos;inscrire</span>
+            {authTab === 'signup' && (
+              <span className="absolute top-2.5 right-6 w-2 h-2 rounded-full bg-[#FF6B00]" />
+            )}
+          </button>
         </div>
 
-        <div className="relative z-10 pt-6 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-          <span>© 2026 Devisy</span>
-          <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>Données hébergées en France / RGPD</span>
+        {error && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-700 flex items-start gap-2.5"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 text-red-600 mt-0.5" />
+            <span className="leading-relaxed font-medium">{error}</span>
           </div>
+        )}
+
+        {successMsg && (
+          <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs text-emerald-800 flex items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+            <span className="leading-relaxed font-medium">{successMsg}</span>
+          </div>
+        )}
+
+        {/* Email & Password Form */}
+        <form onSubmit={handleEmailAuth} noValidate className="space-y-4">
+          <div className="relative">
+            <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#FF6B00]">
+              <Mail className="w-4 h-4" />
+            </div>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Adresse e-mail"
+              className="w-full h-12 bg-white border border-slate-200 rounded-xl pl-11 pr-4 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B1F3A] shadow-xs transition-colors"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <div className="relative">
+              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#FF6B00]">
+                <Lock className="w-4 h-4" />
+              </div>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Mot de passe"
+                className="w-full h-12 bg-white border border-slate-200 rounded-xl pl-11 pr-4 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B1F3A] shadow-xs transition-colors"
+              />
+            </div>
+            {authTab === 'login' && (
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!email) {
+                      setError("Veuillez d'abord renseigner votre e-mail ci-dessus.");
+                      return;
+                    }
+                    handleMagicLink({ preventDefault: () => {} } as any);
+                  }}
+                  className="text-[11px] font-bold text-[#FF6B00] hover:underline cursor-pointer"
+                >
+                  Mot de passe oublié ?
+                </button>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full h-12 rounded-full bg-gradient-to-r from-[#FF6B00] to-[#FF8533] hover:opacity-95 active:scale-[0.985] disabled:opacity-50 text-sm font-bold text-white shadow-md shadow-orange-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
+          >
+            <span>{busy ? 'Patientez...' : authTab === 'login' ? 'Se connecter' : "S'inscrire"}</span>
+          </button>
+        </form>
+
+        {/* Separator */}
+        <div className="relative flex py-1 items-center">
+          <div className="flex-grow border-t border-slate-200" />
+          <span className="flex-shrink mx-4 text-xs text-slate-400 font-normal">ou continuer avec</span>
+          <div className="flex-grow border-t border-slate-200" />
+        </div>
+
+        {/* Social Buttons */}
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={handleGoogleAuth}
+            disabled={busy}
+            className="w-full h-12 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 transition-all flex items-center justify-center gap-3 cursor-pointer shadow-xs"
+          >
+            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+            </svg>
+            <span>Continuer avec Google</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleAppleAuth}
+            disabled={busy}
+            className="w-full h-12 rounded-full bg-black hover:bg-slate-900 text-xs font-bold text-white transition-all flex items-center justify-center gap-2.5 cursor-pointer shadow-xs"
+          >
+            <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24">
+              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.95 5.1c.58-.7 1.02-1.68.91-2.66-.9 0-2.02.6-2.68 1.34-.55.62-1.03 1.61-.9 2.58 1.01.08 2.03-.59 2.67-1.26z"/>
+            </svg>
+            <span>Continuer avec Apple</span>
+          </button>
+        </div>
+
+      </div>
+
+      {/* Footer / Reassurance */}
+      <div className="w-full pt-4 pb-2 text-center text-[11px] text-slate-500 font-medium space-y-1">
+        <div className="flex items-center justify-center gap-1.5">
+          <span className="text-[#FF6B00] inline-flex items-center">🔒</span>
+          <span>Connexion 100% sécurisée</span>
+          <span className="text-slate-300">•</span>
+          <span className="text-[#FF6B00]">🛡️</span>
+          <span>Plateforme agréée</span>
+        </div>
+        <div className="flex items-center justify-center gap-1.5 text-slate-400">
+          <span>Données chiffrées &amp; protégées</span>
+          <span className="text-slate-300">•</span>
+          <span>Conforme RGPD</span>
         </div>
       </div>
 

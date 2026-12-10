@@ -26,7 +26,7 @@ const TOUR_STEPS = [
   },
   {
     title: '2. Tarifs & Modèles PDF',
-    description: 'Configurez votre taux horaire et votre forfait déplacement par défaut, puis choisissez parmi nos 10 templates professionnels celui qui s’appliquera à vos devis et factures.',
+    description: 'Configurez votre taux horaire et votre forfait déplacement par défaut, puis choisissez parmi nos 10 templates professionnels celui qui s’appliquera à vos devis.',
     tab: 'profile',
     icon: FileText,
   },

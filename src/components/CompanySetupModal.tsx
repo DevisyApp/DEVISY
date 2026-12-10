@@ -153,7 +153,7 @@ export function CompanySetupModal({
                 Configurez votre entreprise
               </h1>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Étape requise avant d&apos;accéder à votre tableau de bord. Ces informations apparaîtront sur vos devis et factures.
+                Étape requise avant d&apos;accéder à votre tableau de bord. Ces informations apparaîtront sur vos devis.
               </p>
             </div>
           </div>

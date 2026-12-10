@@ -1,29 +1,29 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowRight, Check, FileText, Mic, Send, Zap } from 'lucide-react';
+import { ArrowRight, Check, FileText, Mic, Send, Sparkles } from 'lucide-react';
 
 interface OnboardingWelcomeProps {
   onComplete: () => void;
 }
 
-const STEPS = [
+const POINTS = [
   {
     icon: Mic,
-    title: 'Dictez votre projet à la voix',
+    title: 'Parlez, on rédige',
     description:
-      'Plus besoin de passer des heures sur votre clavier. Parlez simplement de votre prestation et notre IA structure instantanément votre devis.',
+      'Dictez votre chantier à la voix sur place ou dans le camion. Notre IA structure instantanément votre devis.',
   },
   {
     icon: FileText,
-    title: 'Devis & Factures professionnels',
+    title: 'Chiffrage automatique',
     description:
-      'Chiffrez avec vos tarifs, choisissez parmi 10 superbes templates PDF A4, ajoutez vos visuels et obtenez la signature électronique.',
+      'L’application génère un devis propre et professionnel avec vos tarifs, vos prestations et votre logo.',
   },
   {
     icon: Send,
-    title: 'Partage en un clic',
+    title: 'Envoyez et signez',
     description:
-      'Envoyez directement vos devis et factures par WhatsApp, Email ou SMS avec un message d’accompagnement prêt à l’emploi.',
+      'Téléchargez le PDF ou envoyez-le directement par WhatsApp et email pour obtenir la signature électronique.',
   },
 ];
 
@@ -31,40 +31,35 @@ export function OnboardingWelcome({ onComplete }: OnboardingWelcomeProps) {
   const [currentStep, setCurrentStep] = useState(0);
 
   const handleNext = () => {
-    if (currentStep < STEPS.length - 1) {
+    if (currentStep < POINTS.length - 1) {
       setCurrentStep((prev) => prev + 1);
     } else {
       onComplete();
     }
   };
 
-  const step = STEPS[currentStep];
-  const IconComponent = step.icon;
+  const point = POINTS[currentStep];
+  const IconComponent = point.icon;
 
   return (
-    <div className="max-w-md mx-auto min-h-screen bg-[#0B1120] flex flex-col justify-between px-6 py-10 sm:border-x sm:border-[#26334D]/50 relative overflow-hidden">
-      {/* Halo lumineux */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-[#2563EB]/15 blur-3xl"
-      />
-
+    <div className="max-w-md mx-auto min-h-screen bg-white text-slate-900 flex flex-col justify-between px-6 py-10 sm:border-x sm:border-slate-200 relative overflow-hidden font-sans selection:bg-slate-200">
+      
       {/* En-tête / Logo */}
       <header className="flex items-center justify-between pt-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-[#2563EB] flex items-center justify-center shadow-lg shadow-[#2563EB]/30">
+          <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center shadow-xs">
             <img
-              src="/assets/aistudio/Design_sans_titre__9__dcd3a408.png"
+              src="/assets/aistudio/IMG_3601_9c967dc6.png"
               alt="Logo"
-              className="w-6 h-6 object-contain"
+              className="w-6 h-6 object-cover rounded-lg"
             />
           </div>
-          <span className="text-base font-extrabold text-white tracking-tight">Devisy</span>
+          <span className="text-base font-extrabold text-slate-900 tracking-tight">DEVISY</span>
         </div>
         <button
           type="button"
           onClick={onComplete}
-          className="text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+          className="text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
         >
           Passer
         </button>
@@ -75,22 +70,25 @@ export function OnboardingWelcome({ onComplete }: OnboardingWelcomeProps) {
         <AnimatePresence mode="wait">
           <motion.div
             key={currentStep}
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
             className="space-y-6 text-center"
           >
-            <div className="w-20 h-20 rounded-3xl bg-[#161F30] border border-[#26334D] shadow-2xl flex items-center justify-center mx-auto text-[#2563EB]">
-              <IconComponent className="w-10 h-10" />
+            <div className="w-20 h-20 rounded-3xl bg-slate-50 border border-slate-200 shadow-sm flex items-center justify-center mx-auto text-slate-900">
+              <IconComponent className="w-9 h-9 text-slate-900" />
             </div>
 
-            <div className="space-y-2">
-              <h1 className="text-2xl font-extrabold text-white tracking-tight leading-snug">
-                {step.title}
+            <div className="space-y-2.5 max-w-sm mx-auto">
+              <span className="inline-block px-3 py-1 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold uppercase tracking-wider">
+                Étape {currentStep + 1} sur 3
+              </span>
+              <h1 className="text-2xl font-black text-slate-900 tracking-tight leading-snug">
+                {point.title}
               </h1>
-              <p className="text-sm text-slate-400 leading-relaxed max-w-xs mx-auto">
-                {step.description}
+              <p className="text-sm text-slate-600 leading-relaxed">
+                {point.description}
               </p>
             </div>
           </motion.div>
@@ -98,35 +96,34 @@ export function OnboardingWelcome({ onComplete }: OnboardingWelcomeProps) {
 
         {/* Indicateurs de progression (dots) */}
         <div className="flex items-center justify-center gap-2 mt-8">
-          {STEPS.map((_, idx) => (
+          {POINTS.map((_, idx) => (
             <div
               key={idx}
               className={`h-2 rounded-full transition-all duration-300 ${
-                idx === currentStep ? 'w-8 bg-[#2563EB]' : 'w-2 bg-[#1E293B]'
+                idx === currentStep ? 'w-8 bg-slate-900' : 'w-2 bg-slate-200'
               }`}
             />
           ))}
         </div>
       </div>
 
-      {/* Bouton Suivant / Commencer */}
+      {/* Bouton Commencer / Continuer */}
       <div className="space-y-3">
         <button
           type="button"
           onClick={handleNext}
-          className="w-full h-12 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.985] text-sm font-bold text-white shadow-lg shadow-[#2563EB]/30 transition-all flex items-center justify-center gap-2"
+          className="w-full h-12 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.985] text-sm font-bold text-white shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
         >
-          <span>{currentStep === STEPS.length - 1 ? 'Commencer l’aventure' : 'Continuer'}</span>
-          {currentStep === STEPS.length - 1 ? (
-            <Check className="w-4 h-4 stroke-[2.5]" />
+          <span>{currentStep === POINTS.length - 1 ? 'Créer mon premier devis' : 'Continuer'}</span>
+          {currentStep === POINTS.length - 1 ? (
+            <Sparkles className="w-4 h-4" />
           ) : (
             <ArrowRight className="w-4 h-4 stroke-[2.5]" />
           )}
         </button>
 
         <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
-          <Zap className="w-3.5 h-3.5 text-[#3B82F6]" />
-          <span>Conçu pour tous les professionnels (freelances, prestataires, commerçants, artisans)</span>
+          <span>Solution professionnelle pour tous les prestataires et artisans</span>
         </div>
       </div>
     </div>
