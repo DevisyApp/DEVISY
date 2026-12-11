@@ -52,7 +52,6 @@ import { PaymentsTrackingView } from './components/PaymentsTrackingView.tsx';
 import { InteractiveTutorialTour } from './components/InteractiveTutorialTour.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
 import { ClientFormModal } from './components/ClientFormModal.tsx';
-import { OnboardingTour } from './components/OnboardingTour.tsx';
 import { CompanySetupModal } from './components/CompanySetupModal.tsx';
 import { SubscriptionPage } from './components/SubscriptionPage.tsx';
 import type {
@@ -206,7 +205,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [interactiveTourStep, setInteractiveTourStep] = useState<number | null>(null);
-  const TOUR_TABS = ['profile', 'home', 'home', 'home'];
+  const TOUR_TABS = ['profile', 'home', 'quotes', 'home'];
 
   const handleTourStepChange = (newStep: number) => {
     setInteractiveTourStep(newStep);
@@ -233,12 +232,8 @@ export default function App() {
   const [batchBusy, setBatchBusy] = useState(false);
 
   const [clientsSearch, setClientsSearch] = useState('');
-
-  // Modales
   const [showVoiceModal, setShowVoiceModal] = useState(false);
-  const [showTutorialModal, setShowTutorialModal] = useState<boolean>(() => {
-    return localStorage.getItem('devisy_onboarding_tour_seen') !== 'true';
-  });
+
   const [bootstrapLoaded, setBootstrapLoaded] = useState(false);
   const [showPaymentSuccessModal, setShowPaymentSuccessModal] = useState(false);
   const [pendingPaymentSuccess, setPendingPaymentSuccess] = useState<boolean>(() => {
@@ -432,7 +427,6 @@ export default function App() {
         data.invoices.length > 0;
       if (hasExistingAccountData) {
         localStorage.setItem('devisy_onboarding_tour_seen', 'true');
-        setShowTutorialModal(false);
       }
     } catch (err: any) {
       if (!silent) {
@@ -802,9 +796,6 @@ export default function App() {
             type="button"
             onClick={() => {
               setShowPaymentSuccessModal(false);
-              if (profile.companyName.trim()) {
-                setShowTutorialModal(true);
-              }
             }}
             className="w-full h-12 rounded-2xl bg-[#F97316] hover:bg-[#ea580c] active:scale-[0.985] text-sm font-bold text-white shadow-md shadow-orange-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
@@ -1804,15 +1795,6 @@ export default function App() {
           />
         )}
 
-        {/* Modale Tutoriel / Onboarding Tour */}
-        {showTutorialModal && (
-          <OnboardingTour
-            onComplete={() => {
-              localStorage.setItem('devisy_onboarding_tour_seen', 'true');
-              setShowTutorialModal(false);
-            }}
-          />
-        )}
 
         {interactiveTourStep !== null && (
           <InteractiveTutorialTour

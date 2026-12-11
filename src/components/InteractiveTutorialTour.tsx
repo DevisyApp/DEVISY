@@ -19,28 +19,28 @@ interface InteractiveTutorialTourProps {
 const TOUR_STEPS = [
   {
     title: '1. Mon Profil & Logo',
-    description: 'Renseignez le nom de votre entreprise, vos coordonnées professionnelles et importez votre logo ou cachet pour qu’il apparaisse sur tous vos devis.',
+    description: 'Personnalisez votre nom d’entreprise et importez votre logo. Celui-ci s’affichera automatiquement sur tous vos devis professionnels.',
     tab: 'profile',
     icon: Briefcase,
     badge: 'Étape 1 sur 4',
   },
   {
-    title: '2. Dictée vocale',
-    description: 'Depuis l’accueil, appuyez sur le grand bouton micro et dictez votre chantier. Notre IA structure instantanément le client et les prestations.',
+    title: '2. Dictée Vocale Intelligente',
+    description: 'Appuyez sur ce gros bouton micro depuis l’accueil et dictez votre chantier à la voix. L’IA se charge de rédiger le devis à votre place.',
     tab: 'home',
     icon: Mic,
     badge: 'Étape 2 sur 4',
   },
   {
-    title: '3. Aperçu & PDF',
-    description: 'Visualisez votre devis mis en page selon votre modèle professionnel favori, ajustez les prix et faites signer le client sur place.',
-    tab: 'home',
+    title: '3. Devis & Aperçu PDF',
+    description: 'Retrouvez tous vos devis dans cet onglet. Visualisez le rendu exact en A4, modifiez les prestations et faites signer votre client.',
+    tab: 'quotes',
     icon: FileText,
     badge: 'Étape 3 sur 4',
   },
   {
-    title: '4. Envoi client',
-    description: 'Téléchargez le PDF A4 ou envoyez-le directement par WhatsApp et email en un clic pour valider votre chantier.',
+    title: '4. Envoi et Suivi Chantiers',
+    description: 'Envoyez votre devis validé par WhatsApp ou email en un clic, et suivez vos encaissements facilement.',
     tab: 'home',
     icon: Send,
     badge: 'Étape 4 sur 4',
@@ -72,21 +72,24 @@ export function InteractiveTutorialTour({
   };
 
   return (
-    <div className="fixed inset-0 z-[120] pointer-events-none flex flex-col justify-end sm:justify-center items-center p-4 bg-black/60 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-[120] pointer-events-none flex flex-col justify-end items-center p-4 sm:p-8 bg-slate-900/40">
       <motion.div
         key={currentStep}
-        initial={{ opacity: 0, y: 20, scale: 0.96 }}
+        initial={{ opacity: 0, y: 30, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -20, scale: 0.96 }}
-        transition={{ duration: 0.2 }}
-        className="pointer-events-auto w-full max-w-md bg-white text-[#0F172A] rounded-[28px] border border-slate-200 shadow-2xl p-6 relative overflow-hidden"
+        exit={{ opacity: 0, y: 30, scale: 0.95 }}
+        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+        className="pointer-events-auto w-full max-w-md bg-white text-[#0F172A] rounded-[28px] border-2 border-orange-500/50 shadow-2xl p-6 relative overflow-hidden"
       >
+        {/* Pulsing indicator ring decoration */}
+        <div className="absolute -top-12 -right-12 w-28 h-28 rounded-full bg-orange-500/10 pointer-events-none animate-ping" />
+
         {/* Top accent bar */}
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#F97316] to-[#0F294A]" />
 
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#F97316] border border-orange-200 flex items-center justify-center font-bold shadow-xs shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#F97316] border border-orange-200 flex items-center justify-center font-bold shadow-xs shrink-0 ring-4 ring-orange-500/20 animate-pulse">
               <IconComp className="w-6 h-6" />
             </div>
             <div>
@@ -139,13 +142,13 @@ export function InteractiveTutorialTour({
             <button
               type="button"
               onClick={handleNext}
-              className="h-10 px-5 rounded-xl bg-[#F97316] hover:bg-[#ea580c] text-xs font-bold text-white shadow-sm flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="h-10 px-5 rounded-xl bg-[#F97316] hover:bg-[#ea580c] text-xs font-bold text-white shadow-md shadow-orange-500/25 flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <span>{currentStep === TOUR_STEPS.length - 1 ? 'Commencer' : 'Suivant'}</span>
+              <span>{currentStep === TOUR_STEPS.length - 1 ? 'Terminer' : 'Suivant'}</span>
               {currentStep === TOUR_STEPS.length - 1 ? (
                 <Check className="w-3.5 h-3.5 stroke-[2.5]" />
               ) : (
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="w-4 h-4" />
               )}
             </button>
           </div>
