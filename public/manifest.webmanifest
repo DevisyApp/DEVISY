@@ -1,0 +1,17 @@
+{
+  "name": "Devisy – Créez vos devis à la voix",
+  "short_name": "Devisy",
+  "description": "Artisans, créez vos devis simplement en décrivant vos travaux à l’oral.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#F97316",
+  "icons": [
+    {
+      "src": "/assets/aistudio/IMG_3601_9c967dc6.png",
+      "sizes": "192x192 512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
