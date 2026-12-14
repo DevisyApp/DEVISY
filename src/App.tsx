@@ -53,6 +53,7 @@ import { ProfileView } from './components/ProfileView.tsx';
 import { ClientFormModal } from './components/ClientFormModal.tsx';
 import { CompanySetupModal } from './components/CompanySetupModal.tsx';
 import { SubscriptionPage } from './components/SubscriptionPage.tsx';
+import { InstallGuideModal } from './components/InstallGuideModal.tsx';
 import type {
   ArtisanProfile,
   Client,
@@ -200,6 +201,7 @@ export default function App() {
 
   const [quoteSubTab, setQuoteSubTab] = useState<'quotes' | 'invoices'>('quotes');
   const [activeTab, setActiveTab] = useState<TabId>('home');
+  const [showInstallGuideModal, setShowInstallGuideModal] = useState(false);
   const [interactiveTourStep, setInteractiveTourStep] = useState<number | null>(null);
   const TOUR_TABS = ['profile', 'home', 'quotes', 'home'];
 
@@ -1670,18 +1672,19 @@ export default function App() {
                   onToast={showToast}
                   onTriggerInstall={async () => {
                     if (deferredPrompt) {
-                      deferredPrompt.prompt();
-                      const { outcome } = await deferredPrompt.userChoice;
-                      if (outcome === 'accepted') {
-                        setDeferredPrompt(null);
+                      try {
+                        deferredPrompt.prompt();
+                        const { outcome } = await deferredPrompt.userChoice;
+                        if (outcome === 'accepted') {
+                          setDeferredPrompt(null);
+                        } else {
+                          setShowInstallGuideModal(true);
+                        }
+                      } catch {
+                        setShowInstallGuideModal(true);
                       }
                     } else {
-                      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-                      if (isIos) {
-                        showToast("Sur iPhone : Appuyez sur Partager (⎋) puis 'Sur l'écran d'accueil' (➕).", 'info');
-                      } else {
-                        showToast("Menu du navigateur > 'Ajouter à l'écran d'accueil'.", 'info');
-                      }
+                      setShowInstallGuideModal(true);
                     }
                   }}
                 />
@@ -1824,6 +1827,22 @@ export default function App() {
             currentStep={interactiveTourStep}
             onStepChange={handleTourStepChange}
             onClose={() => setInteractiveTourStep(null)}
+          />
+        )}
+
+        {showInstallGuideModal && (
+          <InstallGuideModal
+            onClose={() => setShowInstallGuideModal(false)}
+            hasDeferredPrompt={Boolean(deferredPrompt)}
+            onTriggerPrompt={async () => {
+              if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                if (outcome === 'accepted') {
+                  setDeferredPrompt(null);
+                }
+              }
+            }}
           />
         )}
       </motion.div>
