@@ -7,45 +7,33 @@ import { createServer as createViteServer } from 'vite';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import {
   applyPromoCode,
-  batchUpdateInvoiceStatus,
   batchUpdateQuoteStatus,
   confirmUserSubscription,
-  convertQuoteToInvoiceRecord,
   createClientRecord,
-  createDefaultService,
-  createInvoiceRecord,
+  createDefaultServiceRecord,
   createQuoteRecord,
   deleteClientRecord,
-  deleteDefaultService,
-  deleteInvoiceRecord,
+  deleteDefaultServiceRecord,
   deleteQuoteRecord,
   ensureUserAndBootstrap,
   findOrCreateClientFromAI,
   updateClientRecord,
-  updateDefaultService,
-  updateInvoiceRecord,
+  updateDefaultServiceRecord,
   updateQuoteRecord,
   updateSubscriptionByEmailOrUid,
   updateUserProfile,
 } from './src/db/queries.ts';
 import { generateStructuredQuoteFromSpeech } from './src/lib/gemini.ts';
-import type { InvoiceStatus, QuoteStatus } from './src/types.ts';
+import type { QuoteStatus } from './src/types.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const ALLOWED_STATUSES: QuoteStatus[] = ['Brouillon', 'Envoyé', 'Accepté'];
-const ALLOWED_INVOICE_STATUSES: InvoiceStatus[] = ['Brouillon', 'Envoyée', 'Payée', 'En retard'];
 
 function parseStatus(value: unknown): QuoteStatus {
   return typeof value === 'string' && ALLOWED_STATUSES.includes(value as QuoteStatus)
     ? (value as QuoteStatus)
-    : 'Brouillon';
-}
-
-function parseInvoiceStatus(value: unknown): InvoiceStatus {
-  return typeof value === 'string' && ALLOWED_INVOICE_STATUSES.includes(value as InvoiceStatus)
-    ? (value as InvoiceStatus)
     : 'Brouillon';
 }
 
@@ -289,7 +277,7 @@ async function startServer() {
         res.status(400).json({ error: 'La désignation est obligatoire.' });
         return;
       }
-      const created = await createDefaultService(uid, {
+      const created = await createDefaultServiceRecord(uid, {
         designation,
         unit: typeof unit === 'string' ? unit : 'u',
         unitPrice: Number(unitPrice) || 0,
@@ -313,7 +301,7 @@ async function startServer() {
         res.status(400).json({ error: 'La désignation est obligatoire.' });
         return;
       }
-      const updated = await updateDefaultService(uid, id, {
+      const updated = await updateDefaultServiceRecord(uid, id, {
         designation,
         unit: typeof unit === 'string' ? unit : 'u',
         unitPrice: Number(unitPrice) || 0,
@@ -332,7 +320,7 @@ async function startServer() {
         res.status(400).json({ error: 'Identifiant invalide.' });
         return;
       }
-      await deleteDefaultService(uid, id);
+      await deleteDefaultServiceRecord(uid, id);
       res.json({ ok: true });
     } catch (err: any) {
       res.status(500).json({ error: err?.message || 'Erreur suppression prestation.' });
@@ -536,156 +524,7 @@ async function startServer() {
     }
   });
 
-  // CRUD Factures
-  app.post('/api/invoices', requireAuth, async (req: AuthRequest, res) => {
-    try {
-      const uid = req.user!.uid;
-      const body = req.body || {};
-      const lines = Array.isArray(body.lines) ? body.lines : [];
-      const photos = Array.isArray(body.photos) ? body.photos : [];
-      const vatRate = parseVatRate(body.vatRate);
 
-      let totalHT = Number(body.totalHT) || 0;
-      if (lines.length > 0) {
-        totalHT = Number(
-          lines
-            .reduce(
-              (acc: number, l: any) => acc + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0),
-              0,
-            )
-            .toFixed(2),
-        );
-      }
-      const totalTTC =
-        lines.length > 0
-          ? Number((totalHT * (1 + vatRate / 100)).toFixed(2))
-          : Number(body.totalTTC) || Number((totalHT * (1 + vatRate / 100)).toFixed(2));
-
-      const created = await createInvoiceRecord(uid, {
-        title: String(body.title || 'Facture de travaux'),
-        clientId: body.clientId ? Number(body.clientId) : null,
-        status: parseInvoiceStatus(body.status),
-        vatRate,
-        validUntil: String(body.validUntil || getValidUntilISO()),
-        createdAt: String(body.createdAt || getTodayISO()),
-        totalHT,
-        totalTTC,
-        depositPercent:
-          body.depositPercent !== undefined && body.depositPercent !== ''
-            ? Number(body.depositPercent)
-            : 30,
-        includePhotosInPdf: Boolean(body.includePhotosInPdf),
-        lines,
-        photos,
-        clientSignature: typeof body.clientSignature === 'string' ? body.clientSignature : '',
-        clientSignedAt: typeof body.clientSignedAt === 'string' ? body.clientSignedAt : '',
-        quoteTemplate: body.quoteTemplate,
-        sourceQuoteId: body.sourceQuoteId ? Number(body.sourceQuoteId) : null,
-      });
-      res.status(201).json(created);
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Erreur création facture.' });
-    }
-  });
-
-  app.put('/api/invoices/:id', requireAuth, async (req: AuthRequest, res) => {
-    try {
-      const uid = req.user!.uid;
-      const id = parseInt(req.params.id, 10);
-      if (Number.isNaN(id)) {
-        res.status(400).json({ error: 'Identifiant invalide.' });
-        return;
-      }
-      const body = req.body || {};
-      const lines = Array.isArray(body.lines) ? body.lines : [];
-      const photos = Array.isArray(body.photos) ? body.photos : [];
-      const vatRate = parseVatRate(body.vatRate);
-
-      let totalHT = Number(body.totalHT) || 0;
-      if (lines.length > 0) {
-        totalHT = Number(
-          lines
-            .reduce(
-              (acc: number, l: any) => acc + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0),
-              0,
-            )
-            .toFixed(2),
-        );
-      }
-      const totalTTC =
-        lines.length > 0
-          ? Number((totalHT * (1 + vatRate / 100)).toFixed(2))
-          : Number(body.totalTTC) || Number((totalHT * (1 + vatRate / 100)).toFixed(2));
-
-      const updated = await updateInvoiceRecord(uid, id, {
-        title: String(body.title || 'Facture de travaux'),
-        clientId: body.clientId ? Number(body.clientId) : null,
-        status: parseInvoiceStatus(body.status),
-        vatRate,
-        validUntil: String(body.validUntil || getValidUntilISO()),
-        createdAt: body.createdAt ? String(body.createdAt) : undefined,
-        totalHT,
-        totalTTC,
-        depositPercent:
-          body.depositPercent !== undefined && body.depositPercent !== ''
-            ? Number(body.depositPercent)
-            : 30,
-        includePhotosInPdf: Boolean(body.includePhotosInPdf),
-        lines,
-        photos,
-        clientSignature: typeof body.clientSignature === 'string' ? body.clientSignature : '',
-        clientSignedAt: typeof body.clientSignedAt === 'string' ? body.clientSignedAt : '',
-        quoteTemplate: body.quoteTemplate,
-      });
-      res.json(updated);
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Erreur mise à jour facture.' });
-    }
-  });
-
-  app.delete('/api/invoices/:id', requireAuth, async (req: AuthRequest, res) => {
-    try {
-      const uid = req.user!.uid;
-      const id = parseInt(req.params.id, 10);
-      if (Number.isNaN(id)) {
-        res.status(400).json({ error: 'Identifiant invalide.' });
-        return;
-      }
-      await deleteInvoiceRecord(uid, id);
-      res.json({ ok: true });
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Erreur suppression facture.' });
-    }
-  });
-
-  app.post('/api/invoices/batch-status', requireAuth, async (req: AuthRequest, res) => {
-    try {
-      const uid = req.user!.uid;
-      const ids = Array.isArray(req.body?.ids)
-        ? req.body.ids.map((n: unknown) => Number(n)).filter((n: number) => Number.isInteger(n))
-        : [];
-      const status = parseInvoiceStatus(req.body?.status);
-      const updated = await batchUpdateInvoiceStatus(uid, ids, status);
-      res.json({ invoices: updated });
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Erreur mise à jour par lot.' });
-    }
-  });
-
-  app.post('/api/quotes/:id/convert-to-invoice', requireAuth, async (req: AuthRequest, res) => {
-    try {
-      const uid = req.user!.uid;
-      const id = parseInt(req.params.id, 10);
-      if (Number.isNaN(id)) {
-        res.status(400).json({ error: 'Identifiant devis invalide.' });
-        return;
-      }
-      const invoice = await convertQuoteToInvoiceRecord(uid, id);
-      res.status(201).json(invoice);
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Erreur lors de la conversion en facture.' });
-    }
-  });
 
   // Génération IA Gemini d'un devis structuré en JSON depuis la dictée vocale / texte
   app.post('/api/generate-quote', requireAuth, async (req: AuthRequest, res) => {
@@ -736,6 +575,7 @@ async function startServer() {
         includePhotosInPdf: false,
         lines,
         photos: [],
+        quoteTemplate: bootstrap.profile.defaultQuoteTemplate || 'classique',
       });
 
       res.status(201).json({

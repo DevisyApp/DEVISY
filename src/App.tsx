@@ -46,8 +46,6 @@ import { OnboardingWelcome } from './components/OnboardingWelcome.tsx';
 import { VoiceGeneratorModal } from './components/VoiceGeneratorModal.tsx';
 import { QuoteEditorModal } from './components/QuoteEditorModal.tsx';
 import { QuotePreviewView } from './components/QuotePreviewView.tsx';
-import { InvoicePreviewView } from './components/InvoicePreviewView.tsx';
-import { PaymentsTrackingView } from './components/PaymentsTrackingView.tsx';
 import { InteractiveTutorialTour } from './components/InteractiveTutorialTour.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
 import { ClientFormModal } from './components/ClientFormModal.tsx';
@@ -58,9 +56,6 @@ import type {
   ArtisanProfile,
   Client,
   DefaultService,
-  Invoice,
-  InvoiceStatus,
-  PaymentRecord,
   Quote,
   QuoteStatus,
 } from './types.ts';
@@ -184,22 +179,6 @@ export default function App() {
   const [defaultServices, setDefaultServices] = useState<DefaultService[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [payments, setPayments] = useState<PaymentRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem('devisy_payments');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return [];
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('devisy_payments', JSON.stringify(payments));
-    } catch {}
-  }, [payments]);
-
-  const [quoteSubTab, setQuoteSubTab] = useState<'quotes' | 'invoices'>('quotes');
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [showInstallGuideModal, setShowInstallGuideModal] = useState(false);
   const [interactiveTourStep, setInteractiveTourStep] = useState<number | null>(null);
@@ -219,11 +198,6 @@ export default function App() {
   const [quotesSearch, setQuotesSearch] = useState('');
   const [quotesStatusFilter, setQuotesStatusFilter] = useState<'all' | QuoteStatus>('all');
   const [quotesClientFilter, setQuotesClientFilter] = useState<string>('all');
-
-  const [invoicesSearch, setInvoicesSearch] = useState('');
-  const [invoicesStatusFilter, setInvoicesStatusFilter] = useState<'all' | InvoiceStatus>('all');
-  const [invoicesClientFilter, setInvoicesClientFilter] = useState<string>('all');
-  const [previewInvoiceState, setPreviewInvoiceState] = useState<{ invoiceId: number } | null>(null);
 
   const [selectMode, setSelectMode] = useState(false);
   const [selectedQuoteIds, setSelectedQuoteIds] = useState<number[]>([]);
@@ -421,15 +395,13 @@ export default function App() {
       setDefaultServices(data.defaultServices);
       setClients(data.clients);
       setQuotes(data.quotes);
-      setInvoices(data.invoices || []);
       setBootstrapLoaded(true);
 
       const hasExistingAccountData =
         Boolean(data.profile.profileConfigured) ||
         Boolean(data.profile.companyName?.trim()) ||
         data.clients.length > 0 ||
-        data.quotes.length > 0 ||
-        data.invoices.length > 0;
+        data.quotes.length > 0;
       if (hasExistingAccountData) {
         localStorage.setItem('devisy_onboarding_tour_seen', 'true');
       }
@@ -470,12 +442,10 @@ export default function App() {
       });
       setClients([]);
       setQuotes([]);
-      setInvoices([]);
       setDefaultServices([]);
       setSelectedQuoteIds([]);
       setSelectMode(false);
       setPreviewQuoteState(null);
-      setPreviewInvoiceState(null);
     }
   }, [authUser?.id]);
 
@@ -578,40 +548,12 @@ export default function App() {
     return quotes.find((q) => q.id === previewQuoteState.quoteId) || null;
   }, [previewQuoteState, quotes]);
 
-  const previewInvoice = useMemo(() => {
-    if (!previewInvoiceState) return null;
-    return invoices.find((i) => i.id === previewInvoiceState.invoiceId) || null;
-  }, [previewInvoiceState, invoices]);
-
   const openQuotePreview = (quoteId: number, justGeneratedByAI = false) => {
     setPreviewQuoteState({ quoteId, justGeneratedByAI });
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  const openInvoicePreview = (invoiceId: number) => {
-    setPreviewInvoiceState({ invoiceId });
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  };
 
-  const filteredAllInvoices = useMemo(() => {
-    const qLower = invoicesSearch.trim().toLowerCase();
-    return [...(invoices || [])].filter(Boolean)
-      .filter((inv) => {
-        if (!inv) return false;
-        if (invoicesStatusFilter !== 'all' && inv?.status !== invoicesStatusFilter) return false;
-        if (invoicesClientFilter !== 'all' && String(inv?.clientId || '') !== invoicesClientFilter) {
-          return false;
-        }
-        if (!qLower) return true;
-        const cl = inv?.clientId ? clientMap.get(inv.clientId) : null;
-        return (
-          (inv?.title || '').toLowerCase().includes(qLower) ||
-          (inv?.number || '').toLowerCase().includes(qLower) ||
-          (cl?.name || '').toLowerCase().includes(qLower)
-        );
-      })
-      .sort((a, b) => parseQuoteNumberSeq(b?.number) - parseQuoteNumberSeq(a?.number));
-  }, [invoices, invoicesSearch, invoicesStatusFilter, invoicesClientFilter, clientMap]);
 
   const stats = useMemo(() => {
     let pendingTotal = 0;
@@ -868,7 +810,7 @@ export default function App() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.3 }}
-        className="max-w-md mx-auto min-h-screen bg-[#F8FAFC] text-slate-900 relative flex flex-col shadow-sm sm:border-x sm:border-slate-200 pb-28"
+        className="max-w-md sm:max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto min-h-screen bg-[#F8FAFC] text-slate-900 relative flex flex-col shadow-sm sm:border-x sm:border-slate-200 pb-28"
       >
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-2rem)] max-w-sm pointer-events-none flex flex-col gap-2">
           <AnimatePresence>
@@ -899,27 +841,7 @@ export default function App() {
           </AnimatePresence>
         </div>
 
-        {previewInvoice ? (
-          <InvoicePreviewView
-            invoice={previewInvoice}
-            profile={profile}
-            client={previewInvoice.clientId ? clientMap.get(previewInvoice.clientId) || null : null}
-            clients={clients}
-            defaultServices={defaultServices}
-            payments={payments}
-            onPaymentCreated={(p) => setPayments((prev) => [p, ...prev])}
-            onPaymentDeleted={(id) => setPayments((prev) => prev.filter((p) => p.id !== id))}
-            onBack={() => setPreviewInvoiceState(null)}
-            onInvoiceUpdated={(updated) => {
-              setInvoices((prev) => prev.map((inv) => (inv.id === updated.id ? updated : inv)));
-            }}
-            onInvoiceDeleted={(id) => {
-              setInvoices((prev) => prev.filter((inv) => inv.id !== id));
-              setPreviewInvoiceState(null);
-            }}
-            onToast={showToast}
-          />
-        ) : previewQuote ? (
+        {previewQuote ? (
           <QuotePreviewView
             quote={previewQuote}
             profile={profile}
@@ -936,17 +858,75 @@ export default function App() {
             onQuoteUpdated={(updated) => {
               setQuotes((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
             }}
-            onInvoiceCreated={(newInvoice) => {
-              setInvoices((prev) => [newInvoice, ...prev]);
-              setPreviewQuoteState(null);
-              setPreviewInvoiceState({ invoiceId: newInvoice.id });
-              showToast(`Facture ${newInvoice.number} créée !`);
-            }}
             onToast={showToast}
           />
         ) : (
           <>
-            <main className="flex-1 px-4 pt-5 pb-32 overflow-x-hidden">
+            {/* Barre de navigation supérieure (Desktop Header) */}
+            <header className="hidden md:flex items-center justify-between px-8 py-4 bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
+              <div
+                className="flex items-center gap-3 cursor-pointer group"
+                onClick={() => {
+                  setActiveTab('home');
+                  window.scrollTo({ top: 0, behavior: 'instant' });
+                }}
+              >
+                <img
+                  src="/assets/aistudio/IMG_3601_9c967dc6.png"
+                  alt="Devisy"
+                  className="w-8 h-8 object-contain rounded-xl shadow-xs"
+                />
+                <span className="text-base font-black tracking-widest text-[#0B1F3A] uppercase group-hover:text-orange-500 transition-colors">
+                  DEVISY
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {[
+                  { id: 'home', label: 'Accueil', Icon: Home },
+                  { id: 'quotes', label: 'Devis', Icon: FileText },
+                  { id: 'clients', label: 'Clients', Icon: Users },
+                  { id: 'profile', label: 'Mon Profil', Icon: UserIcon },
+                ].map(({ id, label, Icon }) => {
+                  const active = activeTab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(id as any);
+                        if (id !== 'quotes') {
+                          setSelectMode(false);
+                          setSelectedQuoteIds([]);
+                        }
+                        window.scrollTo({ top: 0, behavior: 'instant' });
+                      }}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-orange-500 text-white shadow-sm'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setEditorState({ mode: 'create', quote: null })}
+                  className="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-xs font-bold text-white shadow-sm flex items-center gap-1.5 cursor-pointer transition-all"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <span>Nouveau devis</span>
+                </button>
+              </div>
+            </header>
+
+            <main className="flex-1 px-4 sm:px-8 pt-5 pb-32 md:pb-12 overflow-x-hidden">
               {dataLoading ? (
                 <div className="py-24 flex flex-col items-center justify-center text-slate-400">
                   <Loader2 className="w-8 h-8 animate-spin text-[#2563EB] mb-3" />
@@ -976,8 +956,8 @@ export default function App() {
               ) : activeTab === 'home' ? (
                 /* ==================== ÉCRAN ACCUEIL (EXACT CAPTURE IMG_3621) ==================== */
                 <div className="space-y-6 px-4 pt-4 pb-24 bg-[#F8FAFC] min-h-screen text-[#0F172A]">
-                  {/* 1. Tout en haut (centré) : le logo Devisy + le texte 'DEVISY' en gras + H1 explicatif */}
-                  <div className="text-center space-y-0.5 pb-1">
+                  {/* 1. Tout en haut (centré) : le logo Devisy + le texte 'DEVISY' en gras + H1 explicatif (visible mobile/tablette uniquement) */}
+                  <div className="text-center space-y-0.5 pb-1 md:hidden">
                     <div className="flex items-center justify-center gap-2.5">
                       <img
                         src="/assets/aistudio/IMG_3601_9c967dc6.png"
@@ -993,73 +973,76 @@ export default function App() {
                     </h1>
                   </div>
 
-                  {/* 2. Carte 'Espace Pro' : carte blanche arrondie avec le logo à gauche, le badge orange clair 'Espace Pro', le nom de l'entreprise en gras, le SIRET en dessous, et le bouton pilule 'Tutoriel' avec l'icône '?' orange à droite. */}
-                  <div className="bg-white border border-slate-200/85 rounded-[28px] p-5 shadow-xs flex items-center justify-between">
-                    <div
-                      className="flex items-center gap-3.5 min-w-0 cursor-pointer group"
-                      onClick={() => setActiveTab('profile')}
-                      role="button"
-                      tabIndex={0}
-                    >
-                      <div className="w-12 h-12 rounded-2xl bg-orange-500/10 p-1 flex items-center justify-center shrink-0 overflow-hidden border border-orange-500/20">
-                        {profile.logoDataUrl ? (
-                          <img src={profile.logoDataUrl} alt="Logo" className="w-full h-full object-contain" />
-                        ) : (
-                          <span className="text-orange-600 font-extrabold text-sm">
-                            {(profile.companyName || 'ZP').slice(0, 2).toUpperCase()}
-                          </span>
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="inline-flex items-center px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[10px] font-bold tracking-wide">
-                          Espace Pro
+                                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                      <section className="space-y-2.5">
+                        <h2 className="text-sm font-bold text-slate-900 tracking-tight">Mon Entreprise</h2>
+                        <div className="bg-white border border-slate-200/85 rounded-[28px] p-5 shadow-xs flex items-center justify-between">
+                          <div
+                            className="flex items-center gap-3.5 min-w-0 cursor-pointer group"
+                            onClick={() => setActiveTab('profile')}
+                            role="button"
+                            tabIndex={0}
+                          >
+                            <div className="w-12 h-12 rounded-2xl bg-orange-500/10 p-1 flex items-center justify-center shrink-0 overflow-hidden border border-orange-500/20">
+                              {profile.logoDataUrl ? (
+                                <img src={profile.logoDataUrl} alt="Logo" className="w-full h-full object-contain" />
+                              ) : (
+                                <span className="text-orange-600 font-extrabold text-sm">
+                                  {(profile.companyName || 'ZP').slice(0, 2).toUpperCase()}
+                                </span>
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="inline-flex items-center px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[10px] font-bold tracking-wide">
+                                Espace Pro
+                              </div>
+                              <h1 className="text-base sm:text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors truncate leading-tight mt-0.5">
+                                {profile.companyName || 'Zagaroli Plomberie'}
+                              </h1>
+                              <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                                SIRET : {profile.siret || '842 519 304 00018'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setInteractiveTourStep(0)}
+                            className="px-3.5 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 border border-slate-200/70 shadow-2xs"
+                          >
+                            <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center text-[11px] font-black">?</span>
+                            <span>Tutoriel</span>
+                          </button>
                         </div>
-                        <h1 className="text-base sm:text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors truncate leading-tight mt-0.5">
-                          {profile.companyName || 'Zagaroli Plomberie'}
-                        </h1>
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                          SIRET : {profile.siret || '842 519 304 00018'}
-                        </p>
-                      </div>
+                      </section>
+
+                      <section className="space-y-2.5">
+                        <h2 className="text-sm font-bold text-slate-900 tracking-tight">Assistant Voix</h2>
+                        <motion.div
+                          whileHover={{ scale: 1.01 }}
+                          whileTap={{ scale: 0.99 }}
+                          onClick={() => setShowVoiceModal(true)}
+                          className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#1E293B] text-white p-6 shadow-xl cursor-pointer border border-slate-800/80 group"
+                        >
+                          <div className="absolute right-[-20px] bottom-[-20px] w-36 h-36 bg-orange-500/15 rounded-full blur-2xl pointer-events-none" />
+                          <div className="flex items-center gap-5 relative z-10">
+                            <div className="w-16 h-16 rounded-full bg-[#F97316] flex items-center justify-center shadow-lg shadow-orange-500/30 shrink-0 group-hover:scale-105 transition-transform">
+                              <Mic className="w-7 h-7 text-white stroke-[2.5]" />
+                            </div>
+                            <div className="space-y-1 min-w-0">
+                              <h3 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
+                                <span>Nouveau devis</span>
+                              </h3>
+                              <div className="w-8 h-1 bg-orange-500 rounded-full my-1" />
+                              <p className="text-xs font-semibold text-slate-300">Dictée vocale intelligente</p>
+                              <p className="text-[11px] text-slate-400 italic truncate pt-0.5">
+                                &ldquo;Remplacement de chauffe-eau chez M. ...&rdquo;
+                              </p>
+                            </div>
+                          </div>
+                        </motion.div>
+                      </section>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setInteractiveTourStep(0)}
-                      className="px-3.5 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 border border-slate-200/70 shadow-2xs"
-                    >
-                      <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center text-[11px] font-black">?</span>
-                      <span>Tutoriel</span>
-                    </button>
-                  </div>
-
-                  {/* 3. Section 'Assistant Voix' : titre 'Assistant Voix', puis une carte sombre (dégradé bleu nuit/noir) avec un gros bouton micro orange rond à gauche, et à droite 'Nouveau devis' en blanc, un petit trait orange, 'Dictée vocale intelligente' et l'exemple en italique. */}
-                  <section className="space-y-2.5">
-                    <h2 className="text-sm font-bold text-slate-900 tracking-tight">Assistant Voix</h2>
-                    <motion.div
-                      whileHover={{ scale: 1.01 }}
-                      whileTap={{ scale: 0.99 }}
-                      onClick={() => setShowVoiceModal(true)}
-                      className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#1E293B] text-white p-6 shadow-xl cursor-pointer border border-slate-800/80 group"
-                    >
-                      <div className="absolute right-[-20px] bottom-[-20px] w-36 h-36 bg-orange-500/15 rounded-full blur-2xl pointer-events-none" />
-                      <div className="flex items-center gap-5 relative z-10">
-                        <div className="w-16 h-16 rounded-full bg-[#F97316] flex items-center justify-center shadow-lg shadow-orange-500/30 shrink-0 group-hover:scale-105 transition-transform">
-                          <Mic className="w-7 h-7 text-white stroke-[2.5]" />
-                        </div>
-                        <div className="space-y-1 min-w-0">
-                          <h3 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
-                            <span>Nouveau devis</span>
-                          </h3>
-                          <div className="w-8 h-1 bg-orange-500 rounded-full my-1" />
-                          <p className="text-xs font-semibold text-slate-300">Dictée vocale intelligente</p>
-                          <p className="text-[11px] text-slate-400 italic truncate pt-0.5">
-                            &ldquo;Remplacement de chauffe-eau chez M. ...&rdquo;
-                          </p>
-                        </div>
-                      </div>
-                    </motion.div>
-                  </section>
 
                   {/* 4. Section 'Statistiques & Activité' : titre, puis 2 cartes blanches côte à côte ('En attente' avec point orange + montant + icône flèche orange ; 'Acceptés ce mois' avec point vert + montant + icône flèche verte). */}
                   <section className="space-y-2.5">
@@ -1179,7 +1162,7 @@ export default function App() {
                     <h2 className="text-sm font-bold text-slate-900 tracking-tight">
                       Création &amp; Onboarding ({quotes.length})
                     </h2>
-                    <div className="bg-white border border-slate-200/85 rounded-[28px] p-5 shadow-xs space-y-4">
+                    <div className="bg-white border border-slate-200/85 rounded-[28px] p-5 shadow-xs space-y-4 w-full">
                       <div className="flex items-center gap-3.5">
                         <div className="w-12 h-12 rounded-2xl bg-orange-50 border border-orange-200 flex items-center justify-center shrink-0">
                           <Mic className="w-6 h-6 text-orange-600" />
@@ -1205,7 +1188,6 @@ export default function App() {
                   <header className="flex items-center justify-between gap-2 mb-2">
                     <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight">Devis</h1>
                     <div className="flex items-center gap-2 shrink-0">
-                      {quoteSubTab === 'quotes' && (
                         <button
                           type="button"
                           onClick={() => {
@@ -1221,7 +1203,6 @@ export default function App() {
                           <CheckSquare className="w-3.5 h-3.5" />
                           <span>{selectMode ? 'Annuler' : 'Sélectionner'}</span>
                         </button>
-                      )}
                       <button
                         type="button"
                         onClick={() => setEditorState({ mode: 'create', quote: null })}
@@ -1233,297 +1214,7 @@ export default function App() {
                     </div>
                   </header>
 
-                  <div className="flex items-center bg-slate-200/70 p-1 rounded-2xl mb-4">
-                    <button
-                      type="button"
-                      onClick={() => setQuoteSubTab('quotes')}
-                      className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        quoteSubTab === 'quotes'
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      Devis ({quotes.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setQuoteSubTab('invoices')}
-                      className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        quoteSubTab === 'invoices'
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      Factures ({invoices.length})
-                    </button>
-                  </div>
 
-                  {quoteSubTab === 'quotes' ? (
-                    <>
-                      <div className="relative mb-3.5">
-                        <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type="search"
-                          value={quotesSearch}
-                          onChange={(e) => setQuotesSearch(e.target.value)}
-                          placeholder="Rechercher un devis..."
-                          className="w-full h-11 pl-11 pr-4 rounded-full bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 shadow-sm"
-                        />
-                      </div>
-
-                      <div className="flex items-center gap-2.5 mb-5">
-                        <div className="relative flex-1 min-w-0">
-                          <select
-                            value={quotesStatusFilter}
-                            onChange={(e) =>
-                              setQuotesStatusFilter(e.target.value as 'all' | QuoteStatus)
-                            }
-                            className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-white border border-slate-200 text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900 cursor-pointer truncate shadow-sm"
-                          >
-                            <option value="all">Tous les statuts</option>
-                            <option value="Brouillon">Brouillon</option>
-                            <option value="Envoyé">Envoyé</option>
-                            <option value="Accepté">Accepté</option>
-                          </select>
-                          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        </div>
-
-                        <div className="relative flex-1 min-w-0">
-                          <select
-                            value={quotesClientFilter}
-                            onChange={(e) => setQuotesClientFilter(e.target.value)}
-                            className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-white border border-slate-200 text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900 cursor-pointer truncate shadow-sm"
-                          >
-                            <option value="all">Tous les clients</option>
-                            {clients.map((c) => (
-                              <option key={c.id} value={String(c.id)}>
-                                {c.name}
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        </div>
-                      </div>
-
-                      {selectMode && (
-                        <div className="mb-4 bg-white border border-orange-500/50 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-bold text-slate-900">
-                              {selectedQuoteIds.length} devis sélectionné
-                              {selectedQuoteIds.length > 1 ? 's' : ''}
-                            </span>
-                            <div className="flex items-center gap-3">
-                              <span className="font-bold text-orange-600 tabular-nums">
-                                {formatMoney(selectedQuotesTotalTTC, true)}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (selectedQuoteIds.length === filteredAllQuotes.length) {
-                                    setSelectedQuoteIds([]);
-                                  } else {
-                                    setSelectedQuoteIds(filteredAllQuotes.map((q) => q.id));
-                                  }
-                                }}
-                                className="text-orange-600 font-semibold hover:underline cursor-pointer"
-                              >
-                                {selectedQuoteIds.length === filteredAllQuotes.length
-                                  ? 'Tout décocher'
-                                  : 'Tout cocher'}
-                              </button>
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-2 gap-2">
-                            <button
-                              type="button"
-                              disabled={selectedQuoteIds.length === 0 || batchBusy}
-                              onClick={handleBatchSend}
-                              className="h-10 rounded-xl bg-[#0F294A] hover:bg-[#1a3862] disabled:opacity-40 text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer"
-                            >
-                              {batchBusy ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Send className="w-3.5 h-3.5" />
-                              )}
-                              <span>Marquer Envoyés</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={selectedQuoteIds.length === 0}
-                              onClick={handleBatchExportPdf}
-                              className="h-10 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 disabled:opacity-40 text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
-                            >
-                              <Download className="w-3.5 h-3.5" />
-                              <span>Exporter PDF</span>
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      <section className="space-y-3" aria-label="Liste complète des devis">
-                        {filteredAllQuotes.length === 0 ? (
-                          <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
-                            <p className="text-sm font-semibold text-slate-900">Aucun devis correspondant</p>
-                            <p className="text-xs text-slate-500 mt-1">
-                              Modifiez vos filtres ou créez un nouveau devis.
-                            </p>
-                          </div>
-                        ) : (
-                          filteredAllQuotes.map((q) => {
-                            const cl = q.clientId ? clientMap.get(q.clientId) : null;
-                            const metaLine = cl ? `${cl.name} • ${q.number}` : q.number;
-                            const checked = selectedQuoteIds.includes(q.id);
-                            return (
-                              <article
-                                key={q.id}
-                                role="button"
-                                tabIndex={0}
-                                onClick={() => {
-                                  if (selectMode) {
-                                    toggleQuoteSelection(q.id);
-                                  } else {
-                                    openQuotePreview(q.id);
-                                  }
-                                }}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    if (selectMode) toggleQuoteSelection(q.id);
-                                    else openQuotePreview(q.id);
-                                  }
-                                }}
-                                className={`rounded-2xl p-4 transition-all cursor-pointer border flex items-start gap-3 shadow-sm ${
-                                  selectMode && checked
-                                    ? 'bg-orange-50/60 border-orange-500'
-                                    : 'bg-white hover:bg-slate-50 border-slate-200'
-                                }`}
-                              >
-                                {selectMode && (
-                                  <div
-                                    className={`w-5 h-5 mt-0.5 rounded-md flex items-center justify-center shrink-0 border ${
-                                      checked
-                                        ? 'bg-orange-500 border-orange-500 text-white'
-                                        : 'border-slate-300 bg-white text-transparent'
-                                    }`}
-                                  >
-                                    {checked ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <Square className="w-3.5 h-3.5" />}
-                                  </div>
-                                )}
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-start justify-between gap-3">
-                                    <h3 className="text-[15.5px] font-bold text-slate-900 leading-snug truncate">
-                                      {q.title || 'Nouveau devis'}
-                                    </h3>
-                                    <StatusBadge status={q.status} />
-                                  </div>
-                                  <p className="text-[13px] text-slate-500 mt-1.5 truncate">{metaLine}</p>
-                                  <p className="text-[16px] font-extrabold text-slate-900 mt-2.5 tabular-nums">
-                                    {formatMoney(q.totalTTC, true)}
-                                  </p>
-                                </div>
-                              </article>
-                            );
-                          })
-                        )}
-                      </section>
-                    </>
-                  ) : (
-                    <>
-                      <div className="relative mb-3.5">
-                        <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type="search"
-                          value={invoicesSearch}
-                          onChange={(e) => setInvoicesSearch(e.target.value)}
-                          placeholder="Rechercher une facture..."
-                          className="w-full h-11 pl-11 pr-4 rounded-full bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 shadow-sm"
-                        />
-                      </div>
-
-                      <div className="flex items-center gap-2.5 mb-5">
-                        <div className="relative flex-1 min-w-0">
-                          <select
-                            value={invoicesStatusFilter}
-                            onChange={(e) =>
-                              setInvoicesStatusFilter(e.target.value as 'all' | InvoiceStatus)
-                            }
-                            className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-white border border-slate-200 text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900 cursor-pointer truncate shadow-sm"
-                          >
-                            <option value="all">Tous les statuts</option>
-                            <option value="Brouillon">Brouillon</option>
-                            <option value="Envoyée">Envoyée</option>
-                            <option value="Payée">Payée</option>
-                            <option value="En retard">En retard</option>
-                          </select>
-                          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        </div>
-
-                        <div className="relative flex-1 min-w-0">
-                          <select
-                            value={invoicesClientFilter}
-                            onChange={(e) => setInvoicesClientFilter(e.target.value)}
-                            className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-white border border-slate-200 text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900 cursor-pointer truncate shadow-sm"
-                          >
-                            <option value="all">Tous les clients</option>
-                            {clients.map((c) => (
-                              <option key={c.id} value={String(c.id)}>
-                                {c.name}
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        </div>
-                      </div>
-
-                      <section className="space-y-3" aria-label="Liste complète des factures">
-                        {filteredAllInvoices.length === 0 ? (
-                          <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
-                            <p className="text-sm font-semibold text-slate-900">Aucune facture trouvée</p>
-                            <p className="text-xs text-slate-500 mt-1">
-                              Convertissez un devis accepté en facture pour commencer.
-                            </p>
-                          </div>
-                        ) : (
-                          filteredAllInvoices.map((inv) => {
-                            const cl = inv.clientId ? clientMap.get(inv.clientId) : null;
-                            const metaLine = cl ? `${cl.name} • ${inv.number}` : inv.number;
-                            const stStyle = getInvoiceStatusStyle(inv.status);
-                            return (
-                              <article
-                                key={inv.id}
-                                role="button"
-                                tabIndex={0}
-                                onClick={() => openInvoicePreview(inv.id)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    openInvoicePreview(inv.id);
-                                  }
-                                }}
-                                className="bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl p-4 transition-all cursor-pointer shadow-sm"
-                              >
-                                <div className="flex items-start justify-between gap-3">
-                                  <h3 className="text-[15.5px] font-bold text-slate-900 leading-snug truncate">
-                                    {inv.title || 'Facture'}
-                                  </h3>
-                                  <span
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${stStyle.pill}`}
-                                  >
-                                    <span className={`w-1.5 h-1.5 rounded-full ${stStyle.dot}`} />
-                                    {inv.status}
-                                  </span>
-                                </div>
-                                <p className="text-[13px] text-slate-500 mt-1.5 truncate">{metaLine}</p>
-                                <p className="text-[16px] font-extrabold text-slate-900 mt-2.5 tabular-nums">
-                                  {formatMoney(inv.totalTTC, true)}
-                                </p>
-                              </article>
-                            );
-                          })
-                        )}
-                      </section>
-                    </>
-                  )}
                 </div>
               ) : activeTab === 'clients' ? (
                 <div className="space-y-4 px-4 pt-4">
@@ -1691,10 +1382,10 @@ export default function App() {
               )}
             </main>
 
-            {/* Barre de navigation inférieure (Bottom Navigation Bar) */}
+            {/* Barre de navigation inférieure (Bottom Navigation Bar - Mobile uniquement) */}
             <nav
               aria-label="Navigation principale"
-              className="fixed bottom-3 left-3 right-3 max-w-[calc(28rem-1.5rem)] mx-auto bg-white rounded-2xl shadow-lg border border-slate-100 z-30 px-3 py-2 flex items-center justify-around pointer-events-auto"
+              className="fixed bottom-3 left-3 right-3 max-w-[calc(28rem-1.5rem)] mx-auto bg-white rounded-2xl shadow-lg border border-slate-100 z-30 px-3 py-2 flex items-center justify-around pointer-events-auto md:hidden"
             >
               {[
                 { id: 'home', label: 'Accueil', Icon: Home },

@@ -28,7 +28,6 @@ export const users = pgTable('users', {
   profileConfigured: boolean('profile_configured').notNull().default(false),
   theme: text('theme').notNull().default('dark'),
   nextQuoteSeq: integer('next_quote_seq').notNull().default(1),
-  nextInvoiceSeq: integer('next_invoice_seq').notNull().default(1),
   seeded: boolean('seeded').notNull().default(true),
   subscriptionStatus: text('subscription_status').notNull().default('free'),
   trialEndsAt: timestamp('trial_ends_at'),
@@ -89,30 +88,4 @@ export const quotes = pgTable('quotes', {
   clientSignature: text('client_signature').notNull().default(''),
   clientSignedAt: text('client_signed_at').notNull().default(''),
   quoteTemplate: text('quote_template').$type<QuoteTemplate>().notNull().default('classique'),
-});
-
-export const invoices = pgTable('invoices', {
-  id: serial('id').primaryKey(),
-  userUid: text('user_uid')
-    .notNull()
-    .references(() => users.uid, { onDelete: 'cascade' }),
-  number: text('number').notNull(),
-  title: text('title').notNull(),
-  clientId: integer('client_id').references(() => clients.id, { onDelete: 'set null' }),
-  status: text('status').notNull().default('Brouillon'),
-  vatRate: doublePrecision('vat_rate').notNull().default(10),
-  validUntil: text('valid_until').notNull(),
-  createdAt: text('created_at').notNull(),
-  totalHT: doublePrecision('total_ht').notNull().default(0),
-  totalTTC: doublePrecision('total_ttc').notNull().default(0),
-  depositPercent: doublePrecision('deposit_percent').notNull().default(30),
-  discountPercent: doublePrecision('discount_percent').notNull().default(0),
-  isSubcontracting: boolean('is_subcontracting').notNull().default(false),
-  includePhotosInPdf: boolean('include_photos_in_pdf').notNull().default(false),
-  lines: jsonb('lines').$type<QuoteLine[]>().notNull().default([]),
-  photos: jsonb('photos').$type<QuotePhoto[]>().notNull().default([]),
-  clientSignature: text('client_signature').notNull().default(''),
-  clientSignedAt: text('client_signed_at').notNull().default(''),
-  quoteTemplate: text('quote_template').$type<QuoteTemplate>().notNull().default('classique'),
-  sourceQuoteId: integer('source_quote_id').references(() => quotes.id, { onDelete: 'set null' }),
 });

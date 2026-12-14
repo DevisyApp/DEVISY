@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import type { ArtisanProfile, Client, Invoice, PaymentRecord, Quote, QuoteTemplate } from '../types.ts';
+import type { ArtisanProfile, Client, Quote, QuoteTemplate } from '../types.ts';
 
 function formatMoneySpaced(amount: number): string {
   const num = Number(amount) || 0;
@@ -111,8 +111,7 @@ const TEMPLATE_PALETTES: Record<QuoteTemplate, Palette> = {
 };
 
 function buildDocumentPdf(
-  docType: 'quote' | 'invoice',
-  docItem: Quote | Invoice,
+  docItem: Quote,
   profile: ArtisanProfile,
   client: Client | null,
 ): { doc: jsPDF; filename: string } {
@@ -260,12 +259,12 @@ function buildDocumentPdf(
     leftY += wrapped.length * 4.3;
   });
 
-  // --- Colonne Droite : Devis / Facture N°, Dates + Encadré Client ---
+  // --- Colonne Droite : Devis N°, Dates + Encadré Client ---
   let rightY = y + 4.8;
   doc.setTextColor(...palette.primary);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15.5);
-  const titleDoc = docType === 'invoice' ? `Facture N° ${docItem.number}` : `Devis N° ${docItem.number}`;
+  const titleDoc = `Devis N° ${docItem.number}`;
   doc.text(titleDoc, rightX, rightY, { align: 'right' });
 
   rightY += 5.4;
@@ -275,24 +274,8 @@ function buildDocumentPdf(
   doc.text(`Date : ${formatDateFr(docItem.createdAt)}`, rightX, rightY, { align: 'right' });
 
   rightY += 4.3;
-  const dateLabel =
-    docType === 'invoice'
-      ? `Échéance : ${formatDateFr(docItem.validUntil)}`
-      : `Valable jusqu'au : ${formatDateFr(docItem.validUntil)}`;
+  const dateLabel = `Valable jusqu'au : ${formatDateFr(docItem.validUntil)}`;
   doc.text(dateLabel, rightX, rightY, { align: 'right' });
-
-  if (docType === 'invoice' && docItem.status === 'Payée') {
-    rightY += 5;
-    doc.setFillColor(220, 252, 231);
-    doc.setDrawColor(22, 163, 74);
-    doc.setLineWidth(0.3);
-    doc.roundedRect(rightX - 32, rightY - 3, 32, 6, 1.5, 1.5, 'FD');
-    doc.setTextColor(22, 101, 52);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.text('ACQUITTÉE', rightX - 16, rightY + 1.2, { align: 'center' });
-    rightY += 3;
-  }
 
   rightY += 4.5;
   doc.setFontSize(8.5);
@@ -466,7 +449,7 @@ function buildDocumentPdf(
 
   const hasDiscount = discountPct > 0;
   const hasAutoliq = Boolean(docItem.isSubcontracting);
-  const totalsBoxH = (depositPct > 0 && docType === 'quote' ? 14 : 0) + (hasDiscount ? 13 : 0) + (hasAutoliq ? 12 : 0) + 28;
+  const totalsBoxH = (depositPct > 0 ? 14 : 0) + (hasDiscount ? 13 : 0) + (hasAutoliq ? 12 : 0) + 28;
   const totalsBoxW = 78;
   const totalsBoxX = rightX - totalsBoxW;
 
@@ -481,11 +464,9 @@ function buildDocumentPdf(
   doc.setFontSize(8);
   doc.setTextColor(...mutedInk);
   const baseCondText =
-    docType === 'invoice'
-      ? `Facture payable à réception. Échéance au ${formatDateFr(docItem.validUntil)}.`
-      : depositPct > 0
-      ? `Devis valable jusqu'au ${formatDateFr(docItem.validUntil)}. Acompte de ${depositPct}% (${formatMoneyEuro(depositAmount)}) à la signature. Solde payable à réception de facture.`
-      : `Devis valable jusqu'au ${formatDateFr(docItem.validUntil)}. Paiement à réception de facture.`;
+    depositPct > 0
+      ? `Devis valable jusqu'au ${formatDateFr(docItem.validUntil)}. Acompte de ${depositPct}% (${formatMoneyEuro(depositAmount)}) à la signature. Solde payable à réception.`
+      : `Devis valable jusqu'au ${formatDateFr(docItem.validUntil)}. Paiement à réception.`;
   const condText =
     Number(docItem.vatRate) === 0 && !hasAutoliq
       ? `${baseCondText} TVA non applicable, art. 293 B du CGI.`
@@ -549,7 +530,7 @@ function buildDocumentPdf(
   doc.text('Total TTC', totalsBoxX + 4, ty + 6.3);
   doc.text(formatMoneyEuro(totalTTC), rightX - 4, ty + 6.3, { align: 'right' });
 
-  if (depositPct > 0 && docType === 'quote') {
+  if (depositPct > 0) {
     ty += 13.5;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
@@ -708,7 +689,7 @@ function buildDocumentPdf(
   }
 
   const safeNum = (docItem.number || 'artisan').replace(/[^a-zA-Z0-9_-]/g, '_');
-  const filename = `${docType === 'invoice' ? 'Facture' : 'Devis'}_${safeNum}.pdf`;
+  const filename = `Devis_${safeNum}.pdf`;
 
   return { doc, filename };
 }
@@ -718,7 +699,7 @@ export function exportQuoteToPdf(
   profile: ArtisanProfile,
   client: Client | null,
 ): string {
-  const { doc, filename } = buildDocumentPdf('quote', quote, profile, client);
+  const { doc, filename } = buildDocumentPdf(quote, profile, client);
   doc.save(filename);
   return filename;
 }
@@ -728,201 +709,9 @@ export function createQuotePdfBlob(
   profile: ArtisanProfile,
   client: Client | null,
 ): { blob: Blob; filename: string } {
-  const { doc, filename } = buildDocumentPdf('quote', quote, profile, client);
+  const { doc, filename } = buildDocumentPdf(quote, profile, client);
   const blob = doc.output('blob');
   return { blob, filename };
-}
-
-export function exportInvoiceToPdf(
-  invoice: Invoice,
-  profile: ArtisanProfile,
-  client: Client | null,
-): string {
-  const { doc, filename } = buildDocumentPdf('invoice', invoice, profile, client);
-  doc.save(filename);
-  return filename;
-}
-
-export function createInvoicePdfBlob(
-  invoice: Invoice,
-  profile: ArtisanProfile,
-  client: Client | null,
-): { blob: Blob; filename: string } {
-  const { doc, filename } = buildDocumentPdf('invoice', invoice, profile, client);
-  const blob = doc.output('blob');
-  return { blob, filename };
-}
-
-export function exportPaymentReceiptToPdf(
-  invoice: Invoice,
-  payments: PaymentRecord[],
-  profile: ArtisanProfile,
-  client: Client | null,
-): string {
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4',
-    compress: true,
-  });
-
-  const pageW = 210;
-  const pageH = 297;
-  const marginX = 14;
-  const rightX = pageW - marginX;
-  const contentW = pageW - marginX * 2;
-
-  const darkInk: [number, number, number] = [15, 23, 42];
-  const mutedInk: [number, number, number] = [71, 85, 105];
-  const softFill: [number, number, number] = [248, 250, 252];
-  const navyColor: [number, number, number] = [15, 41, 74];
-
-  let y = 14;
-
-  if (profile.logoDataUrl && profile.logoDataUrl.startsWith('data:image/')) {
-    try {
-      const fmt = detectImageFormat(profile.logoDataUrl);
-      const props = doc.getImageProperties(profile.logoDataUrl);
-      const size = 100;
-      const ratio = props.width > 0 && props.height > 0 ? props.width / props.height : 1;
-      let w = size;
-      let h = size / ratio;
-      if (h > 120) { h = 120; w = h * ratio; }
-      doc.saveGraphicsState();
-      try {
-        const GState = (doc as any).GState;
-        if (GState) doc.setGState(new GState({ opacity: 0.06 }));
-      } catch (e) {}
-      doc.addImage(profile.logoDataUrl, fmt, (pageW - w) / 2, (pageH - h) / 2, w, h, undefined, 'FAST');
-      doc.restoreGraphicsState();
-    } catch (err) {}
-  }
-
-  // Header
-  doc.setTextColor(...darkInk);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14);
-  doc.text(profile.companyName || 'Entreprise', marginX, y);
-  
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
-  doc.setTextColor(...navyColor);
-  doc.text(`REÇU DE PAIEMENT`, rightX, y, { align: 'right' });
-  
-  y += 6;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(...mutedInk);
-  if (profile.address) { doc.text(profile.address, marginX, y); }
-  doc.text(`Réf Facture : ${invoice.number}`, rightX, y, { align: 'right' });
-
-  y += 4.5;
-  if (profile.siret) { doc.text(`SIRET : ${profile.siret}`, marginX, y); }
-  doc.text(`Date du reçu : ${formatDateFr(new Date().toISOString().split('T')[0])}`, rightX, y, { align: 'right' });
-
-  y += 10;
-  // Client Box
-  doc.setFillColor(...softFill);
-  doc.setDrawColor(203, 213, 225);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(marginX, y, contentW, 22, 2, 2, 'FD');
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(...navyColor);
-  doc.text('CLIENT PAYEUR', marginX + 4, y + 5);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(...darkInk);
-  doc.text(client?.name || 'Client', marginX + 4, y + 10.5);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(...mutedInk);
-  if (client?.address) { doc.text(client.address, marginX + 4, y + 15.5); }
-
-  y += 28;
-
-  // Payments Table Header
-  doc.setFillColor(...navyColor);
-  doc.rect(marginX, y, contentW, 8, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.text('Date', marginX + 4, y + 5.5);
-  doc.text('Mode de règlement', marginX + 45, y + 5.5);
-  doc.text('Référence', marginX + 100, y + 5.5);
-  doc.text('Montant réglé', rightX - 4, y + 5.5, { align: 'right' });
-
-  y += 8;
-
-  let totalPaid = 0;
-  payments.forEach((p, idx) => {
-    totalPaid += Number(p.amount) || 0;
-    if (idx % 2 === 1) {
-      doc.setFillColor(...softFill);
-      doc.rect(marginX, y, contentW, 8, 'F');
-    }
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.2);
-    doc.line(marginX, y + 8, rightX, y + 8);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(...darkInk);
-    doc.text(formatDateFr(p.date), marginX + 4, y + 5.5);
-    doc.text(p.method, marginX + 45, y + 5.5);
-    doc.text(p.reference || '-', marginX + 100, y + 5.5);
-    doc.setFont('helvetica', 'bold');
-    doc.text(formatMoneyEuro(p.amount), rightX - 4, y + 5.5, { align: 'right' });
-
-    y += 8;
-  });
-
-  y += 6;
-  const invoiceTotalTTC = Number(invoice.totalTTC) || 0;
-  const remaining = Math.max(0, invoiceTotalTTC - totalPaid);
-
-  // Totals box
-  const boxW = 80;
-  const boxX = rightX - boxW;
-  doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(203, 213, 225);
-  doc.roundedRect(boxX, y, boxW, 26, 2, 2, 'FD');
-
-  let ty = y + 6;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(...mutedInk);
-  doc.text('Total facture TTC', boxX + 4, ty);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...darkInk);
-  doc.text(formatMoneyEuro(invoiceTotalTTC), rightX - 4, ty, { align: 'right' });
-
-  ty += 6;
-  doc.text('Total déjà réglé', boxX + 4, ty);
-  doc.setTextColor(22, 163, 74);
-  doc.text(formatMoneyEuro(totalPaid), rightX - 4, ty, { align: 'right' });
-
-  ty += 6;
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...darkInk);
-  doc.text('Reste à payer', boxX + 4, ty);
-  doc.setTextColor(remaining === 0 ? 22 : 217, remaining === 0 ? 163 : 119, remaining === 0 ? 74 : 6);
-  doc.text(formatMoneyEuro(remaining), rightX - 4, ty, { align: 'right' });
-
-  y += 32;
-
-  doc.setFont('helvetica', 'italic');
-  doc.setFontSize(8.5);
-  doc.setTextColor(...mutedInk);
-  doc.text(`Le présent reçu atteste du règlement des sommes susmentionnées pour la facture ${invoice.number}.`, marginX, y);
-
-  const safeNum = (invoice.number || 'recu').replace(/[^a-zA-Z0-9_-]/g, '_');
-  const filename = `Recu_Paiement_${safeNum}.pdf`;
-  doc.save(filename);
-  return filename;
 }
 
 export { formatMoneySpaced };

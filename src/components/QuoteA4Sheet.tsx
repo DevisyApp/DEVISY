@@ -1,11 +1,10 @@
 import { formatMoneySpaced } from '../lib/format.ts';
-import type { ArtisanProfile, Client, Invoice, Quote, QuoteTemplate } from '../types.ts';
+import type { ArtisanProfile, Client, Quote, QuoteTemplate } from '../types.ts';
 
 interface QuoteA4SheetProps {
-  quote: Quote | Invoice;
+  quote: Quote;
   profile: ArtisanProfile;
   client: Client | null;
-  docType?: 'quote' | 'invoice';
   onSelectTemplate?: (template: QuoteTemplate) => void;
 }
 
@@ -138,14 +137,13 @@ const TEMPLATE_CONFIGS: Record<
   },
 };
 
-export function QuoteA4Sheet({ quote, profile, client, docType = 'quote' }: QuoteA4SheetProps) {
+export function QuoteA4Sheet({ quote, profile, client }: QuoteA4SheetProps) {
   const activeTemplate: QuoteTemplate = quote.quoteTemplate || profile.defaultQuoteTemplate || 'classique';
   const cfg = TEMPLATE_CONFIGS[activeTemplate] || TEMPLATE_CONFIGS.classique;
-  const isInvoice = docType === 'invoice';
 
   const sumHT =
     quote.lines && quote.lines.length > 0
-      ? quote.lines.reduce((acc, l) => acc + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0)
+      ? quote.lines.reduce((acc: number, l: any) => acc + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0)
       : (Number(quote.totalHT) || 0) / (1 - (Number(quote.discountPercent) || 0) / 100);
 
   const discountPct = Number(quote.discountPercent) || 0;
@@ -233,18 +231,12 @@ export function QuoteA4Sheet({ quote, profile, client, docType = 'quote' }: Quot
             <p
               className={`text-[13px] sm:text-[14px] font-extrabold ${cfg.primaryText} tracking-tight text-right leading-tight`}
             >
-              {isInvoice ? `Facture N° ${quote.number}` : `Devis N° ${quote.number}`}
+              Devis N° {quote.number}
             </p>
             <div className="text-[9.5px] text-[#475569] text-right leading-snug mt-0.5 tabular-nums">
               <p>Date : {formatDateNumeric(quote.createdAt)}</p>
-              <p>{isInvoice ? `Échéance : ${formatDateNumeric(quote.validUntil)}` : `Valable jusqu'au : ${formatDateNumeric(quote.validUntil)}`}</p>
+              <p>Valable jusqu&apos;au : {formatDateNumeric(quote.validUntil)}</p>
             </div>
-
-            {isInvoice && quote.status === 'Payée' && (
-              <div className="mt-1.5 px-2 py-0.5 rounded bg-emerald-100 border border-emerald-300 text-emerald-800 text-[9px] font-bold tracking-wide">
-                ACQUITTÉE
-              </div>
-            )}
 
             <div className={`w-full mt-2 ${cfg.accentBg} border ${cfg.borderCol} rounded-md p-2 text-left`}>
               <p className={`text-[8px] font-bold tracking-wide ${cfg.primaryText}`}>CLIENT</p>
@@ -289,7 +281,7 @@ export function QuoteA4Sheet({ quote, profile, client, docType = 'quote' }: Quot
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0] text-[9px] sm:text-[9.5px]">
-              {rows.map((line, idx) => {
+              {rows.map((line: any, idx: number) => {
                 const qty = Number(line.qty) || 0;
                 const pu = Number(line.unitPrice) || 0;
                 const lineTotal = qty * pu;
@@ -452,7 +444,7 @@ export function QuoteA4Sheet({ quote, profile, client, docType = 'quote' }: Quot
               Photos du chantier ({quote.photos.length})
             </p>
             <div className="grid grid-cols-2 gap-2">
-              {quote.photos.map((ph, idx) => (
+              {quote.photos.map((ph: any, idx: number) => (
                 <div
                   key={idx}
                   className={`rounded border ${cfg.borderCol} overflow-hidden aspect-[4/3] bg-slate-50`}

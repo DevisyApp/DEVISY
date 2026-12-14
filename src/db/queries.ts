@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from './index.ts';
-import { clients, defaultServices, invoices, promoCodes, quotes, users } from './schema.ts';
+import { clients, defaultServices, promoCodes, quotes, users } from './schema.ts';
 import {
   fetchSupabaseUserSubscription,
   syncSupabaseUserSubscription,
@@ -10,8 +10,6 @@ import type {
   BootstrapPayload,
   Client,
   DefaultService,
-  Invoice,
-  InvoiceStatus,
   Quote,
   QuoteLine,
   QuotePhoto,
@@ -107,45 +105,6 @@ function toQuote(row: typeof quotes.$inferSelect): Quote {
   };
 }
 
-function toInvoice(row: typeof invoices.$inferSelect): Invoice {
-  const validStatus: InvoiceStatus =
-    row.status === 'Payée' || row.status === 'En retard' || row.status === 'Envoyée' || row.status === 'Brouillon'
-      ? (row.status as InvoiceStatus)
-      : 'Brouillon';
-  const validTemplate: QuoteTemplate =
-    row.quoteTemplate === 'moderne' ||
-    row.quoteTemplate === 'artisanal' ||
-    row.quoteTemplate === 'industriel' ||
-    row.quoteTemplate === 'compact' ||
-    row.quoteTemplate === 'premium' ||
-    row.quoteTemplate === 'classique'
-      ? row.quoteTemplate
-      : 'classique';
-
-  return {
-    id: row.id,
-    number: row.number,
-    title: row.title,
-    clientId: row.clientId ?? null,
-    status: validStatus,
-    vatRate: Number(row.vatRate),
-    validUntil: row.validUntil,
-    createdAt: row.createdAt,
-    totalHT: Number(row.totalHT),
-    totalTTC: Number(row.totalTTC),
-    depositPercent: Number(row.depositPercent),
-    discountPercent: Number(row.discountPercent) || 0,
-    isSubcontracting: Boolean(row.isSubcontracting),
-    includePhotosInPdf: Boolean(row.includePhotosInPdf),
-    lines: Array.isArray(row.lines) ? row.lines : [],
-    photos: Array.isArray(row.photos) ? row.photos : [],
-    clientSignature: row.clientSignature || '',
-    clientSignedAt: row.clientSignedAt || '',
-    quoteTemplate: validTemplate,
-    sourceQuoteId: row.sourceQuoteId ?? null,
-  };
-}
-
 export async function ensureUserAndBootstrap(
   uid: string,
   email: string,
@@ -164,7 +123,6 @@ export async function ensureUserAndBootstrap(
         phone: '',
         contactEmail: '',
         nextQuoteSeq: 1,
-        nextInvoiceSeq: 1,
         seeded: true,
         profileConfigured: false,
         subscriptionStatus: 'free',
@@ -191,7 +149,6 @@ export async function ensureUserAndBootstrap(
           phone: '',
           contactEmail: '',
           nextQuoteSeq: 1,
-          nextInvoiceSeq: 1,
           seeded: true,
           profileConfigured: false,
           subscriptionStatus: 'free',
@@ -202,48 +159,22 @@ export async function ensureUserAndBootstrap(
     }
 
     if (!userRow) {
-      throw new Error(`Utilisateur ${uid} introuvable dans la base de données.`);
+      throw new Error("Impossible d'initialiser le profil utilisateur.");
     }
 
-    // Nettoyage automatique si un ancien compte de test contient encore les valeurs démo par défaut
-    if (
-      !userRow.profileConfigured &&
-      userRow.companyName.trim().toLowerCase() === 'zagaroli plomberie'
-    ) {
-      const cleaned = await db
-        .update(users)
-        .set({
-          companyName: '',
-          initials: '',
-          siret: '',
-          address: '',
-          phone: '',
-          contactEmail: '',
-          nextQuoteSeq: 1,
-          nextInvoiceSeq: 1,
-          seeded: true,
-          profileConfigured: false,
-        })
-        .where(eq(users.uid, uid))
-        .returning();
-      if (cleaned[0]) {
-        userRow = cleaned[0];
-      }
+    let supaSub = null;
+    try {
+      supaSub = await fetchSupabaseUserSubscription(uid);
+    } catch (e) {
+      console.warn('Non-blocking Supabase subscription fetch warning in bootstrap:', e);
     }
 
-    // If SUPABASE_SERVICE_ROLE_KEY is configured, check Supabase users table for active/trialing status
-    const supaSub = await fetchSupabaseUserSubscription(uid);
-    if (supaSub?.subscription_status) {
+    if (supaSub) {
       const supaStatus = supaSub.subscription_status;
       const supaTrialDate = supaSub.trial_ends_at ? new Date(supaSub.trial_ends_at) : null;
-      const supaHasAccess =
-        supaStatus === 'active' ||
-        (supaStatus === 'trialing' && supaTrialDate !== null && supaTrialDate.getTime() > Date.now());
-
       if (
-        supaHasAccess &&
-        (userRow.subscriptionStatus !== supaStatus ||
-          (userRow.trialEndsAt?.toISOString() || null) !== (supaTrialDate?.toISOString() || null))
+        supaStatus &&
+        (userRow.subscriptionStatus !== supaStatus || userRow.trialEndsAt?.getTime() !== supaTrialDate?.getTime())
       ) {
         const synced = await db
           .update(users)
@@ -270,11 +201,10 @@ export async function ensureUserAndBootstrap(
       }
     }
 
-    const [serviceRows, clientRows, quoteRows, invoiceRows] = await Promise.all([
+    const [serviceRows, clientRows, quoteRows] = await Promise.all([
       db.select().from(defaultServices).where(eq(defaultServices.userUid, uid)).orderBy(defaultServices.id),
       db.select().from(clients).where(eq(clients.userUid, uid)).orderBy(desc(clients.id)),
       db.select().from(quotes).where(eq(quotes.userUid, uid)).orderBy(desc(quotes.id)),
-      db.select().from(invoices).where(eq(invoices.userUid, uid)).orderBy(desc(invoices.id)),
     ]);
 
     return {
@@ -282,7 +212,6 @@ export async function ensureUserAndBootstrap(
       defaultServices: serviceRows.map(toService),
       clients: clientRows.map(toClient),
       quotes: quoteRows.map(toQuote),
-      invoices: invoiceRows.map(toInvoice),
     };
   } catch (error) {
     console.error('Database bootstrap failed:', error);
@@ -320,39 +249,38 @@ export async function updateUserProfile(
         : 30,
       signatureDataUrl: sanitizeImageDataUrl(payload.signatureDataUrl),
       logoDataUrl: sanitizeImageDataUrl(payload.logoDataUrl),
-      profileConfigured: Boolean(payload.profileConfigured || trimmedCompany.length > 0),
+      profileConfigured: true,
       theme: payload.theme === 'light' ? 'light' : 'dark',
+      ...(authEmail ? { email: authEmail } : {}),
     };
 
-    const updated = await db
-      .insert(users)
-      .values({
-        uid,
-        email: authEmail || profileFields.contactEmail || '',
-        ...profileFields,
-        nextQuoteSeq: 1,
-        nextInvoiceSeq: 1,
-        seeded: true,
-        subscriptionStatus: 'active',
-        trialEndsAt: null,
-      })
-      .onConflictDoUpdate({
-        target: users.uid,
-        set: profileFields,
-      })
+    let updated = await db
+      .update(users)
+      .set(profileFields)
+      .where(eq(users.uid, uid))
       .returning();
 
     if (!updated[0]) {
-      throw new Error('Profil introuvable.');
+      await db.insert(users).values({
+        uid,
+        email: authEmail || payload.email.trim() || '',
+        ...profileFields,
+      });
+      updated = await db.select().from(users).where(eq(users.uid, uid));
     }
+
+    if (!updated[0]) {
+      throw new Error("Profil introuvable.");
+    }
+
     return toProfile(updated[0]);
   } catch (error) {
     console.error('Failed to update profile:', error);
-    throw new Error('Erreur lors de la mise à jour du profil.', { cause: error });
+    throw new Error('Impossible de mettre à jour le profil.', { cause: error });
   }
 }
 
-export async function createDefaultService(
+export async function createDefaultServiceRecord(
   uid: string,
   input: { designation: string; unit: string; unitPrice: number },
 ): Promise<DefaultService> {
@@ -361,19 +289,19 @@ export async function createDefaultService(
       .insert(defaultServices)
       .values({
         userUid: uid,
-        designation: input.designation.trim(),
+        designation: input.designation.trim() || 'Prestation',
         unit: input.unit.trim() || 'u',
-        unitPrice: Math.max(0, Number(input.unitPrice) || 0),
+        unitPrice: Number.isFinite(Number(input.unitPrice)) ? Math.max(0, Number(input.unitPrice)) : 0,
       })
       .returning();
     return toService(inserted[0]);
   } catch (error) {
     console.error('Failed to create default service:', error);
-    throw new Error("Impossible d'ajouter la prestation.", { cause: error });
+    throw new Error('Impossible de créer la prestation type.', { cause: error });
   }
 }
 
-export async function updateDefaultService(
+export async function updateDefaultServiceRecord(
   uid: string,
   id: number,
   input: { designation: string; unit: string; unitPrice: number },
@@ -382,9 +310,9 @@ export async function updateDefaultService(
     const updated = await db
       .update(defaultServices)
       .set({
-        designation: input.designation.trim(),
+        designation: input.designation.trim() || 'Prestation',
         unit: input.unit.trim() || 'u',
-        unitPrice: Math.max(0, Number(input.unitPrice) || 0),
+        unitPrice: Number.isFinite(Number(input.unitPrice)) ? Math.max(0, Number(input.unitPrice)) : 0,
       })
       .where(and(eq(defaultServices.id, id), eq(defaultServices.userUid, uid)))
       .returning();
@@ -395,18 +323,18 @@ export async function updateDefaultService(
     return toService(updated[0]);
   } catch (error) {
     console.error('Failed to update default service:', error);
-    throw new Error('Impossible de modifier la prestation.', { cause: error });
+    throw new Error('Impossible de mettre à jour la prestation type.', { cause: error });
   }
 }
 
-export async function deleteDefaultService(uid: string, id: number): Promise<void> {
+export async function deleteDefaultServiceRecord(uid: string, id: number): Promise<void> {
   try {
     await db
       .delete(defaultServices)
       .where(and(eq(defaultServices.id, id), eq(defaultServices.userUid, uid)));
   } catch (error) {
     console.error('Failed to delete default service:', error);
-    throw new Error('Impossible de supprimer la prestation.', { cause: error });
+    throw new Error('Impossible de supprimer la prestation type.', { cause: error });
   }
 }
 
@@ -419,16 +347,16 @@ export async function createClientRecord(
       .insert(clients)
       .values({
         userUid: uid,
-        name: input.name.trim(),
-        phone: (input.phone || '').trim(),
-        email: (input.email || '').trim(),
-        address: (input.address || '').trim(),
+        name: input.name.trim() || 'Client',
+        phone: input.phone.trim(),
+        email: input.email.trim(),
+        address: input.address.trim(),
       })
       .returning();
     return toClient(inserted[0]);
   } catch (error) {
     console.error('Failed to create client:', error);
-    throw new Error("Impossible d'enregistrer le client.", { cause: error });
+    throw new Error('Impossible de créer le client.', { cause: error });
   }
 }
 
@@ -441,10 +369,10 @@ export async function updateClientRecord(
     const updated = await db
       .update(clients)
       .set({
-        name: input.name.trim(),
-        phone: (input.phone || '').trim(),
-        email: (input.email || '').trim(),
-        address: (input.address || '').trim(),
+        name: input.name.trim() || 'Client',
+        phone: input.phone.trim(),
+        email: input.email.trim(),
+        address: input.address.trim(),
       })
       .where(and(eq(clients.id, id), eq(clients.userUid, uid)))
       .returning();
@@ -455,7 +383,7 @@ export async function updateClientRecord(
     return toClient(updated[0]);
   } catch (error) {
     console.error('Failed to update client:', error);
-    throw new Error('Impossible de modifier le client.', { cause: error });
+    throw new Error('Impossible de mettre à jour le client.', { cause: error });
   }
 }
 
@@ -478,7 +406,7 @@ export async function allocateQuoteNumber(uid: string): Promise<string> {
     .set({ nextQuoteSeq: seq + 1 })
     .where(eq(users.uid, uid));
   const year = new Date().getFullYear();
-  return `DEV-${year}-${String(seq).padStart(2, '0')}`;
+  return `DEV-${year}-${String(seq).padStart(3, '0')}`;
 }
 
 export async function createQuoteRecord(
@@ -489,7 +417,7 @@ export async function createQuoteRecord(
     status: QuoteStatus;
     vatRate: number;
     validUntil: string;
-    createdAt: string;
+    createdAt?: string;
     totalHT: number;
     totalTTC: number;
     depositPercent: number;
@@ -527,12 +455,12 @@ export async function createQuoteRecord(
       .values({
         userUid: uid,
         number: quoteNumber,
-        title: input.title.trim() || 'Nouveau devis',
+        title: input.title.trim() || 'Devis de travaux',
         clientId: validClientId,
         status: input.status,
         vatRate: Number.isFinite(Number(input.vatRate)) ? Math.max(0, Number(input.vatRate)) : 10,
         validUntil: input.validUntil,
-        createdAt: input.createdAt,
+        createdAt: input.createdAt || new Date().toISOString().split('T')[0],
         totalHT: Number(input.totalHT) || 0,
         totalTTC: Number(input.totalTTC) || 0,
         depositPercent: Math.min(100, Math.max(0, Number(input.depositPercent) || 0)),
@@ -597,7 +525,7 @@ export async function updateQuoteRecord(
     const updated = await db
       .update(quotes)
       .set({
-        title: input.title.trim() || 'Nouveau devis',
+        title: input.title.trim() || 'Devis de travaux',
         clientId: validClientId,
         status: input.status,
         vatRate: Number.isFinite(Number(input.vatRate)) ? Math.max(0, Number(input.vatRate)) : 10,
@@ -660,43 +588,20 @@ export async function batchUpdateQuoteStatus(
 
 export async function findOrCreateClientFromAI(
   uid: string,
-  extracted: { nom: string; adresse: string; telephone: string; email: string },
+  extracted: { nom?: string; telephone?: string; email?: string; adresse?: string },
 ): Promise<{ client: Client | null; created: boolean }> {
-  const cleanName = (extracted.nom || '').trim();
-  if (!cleanName) {
-    return { client: null, created: false };
-  }
-
   try {
-    const existingRows = await db
-      .select()
-      .from(clients)
-      .where(eq(clients.userUid, uid));
+    const cleanName = (extracted.nom || '').trim();
+    if (!cleanName) {
+      return { client: null, created: false };
+    }
 
-    const lowerTarget = cleanName.toLowerCase();
-    const match = existingRows.find((c) => {
-      const cn = c.name.toLowerCase();
-      if (cn === lowerTarget || cn.includes(lowerTarget) || lowerTarget.includes(cn)) {
-        return true;
-      }
-      const tokens = lowerTarget
-        .split(/\s+/)
-        .filter((t) => t.length >= 4 && t !== 'monsieur' && t !== 'madame');
-      return tokens.length > 0 && tokens.every((t) => cn.includes(t));
-    });
+    const existingClients = await db.select().from(clients).where(eq(clients.userUid, uid));
+    const match = existingClients.find(
+      (c) => c.name.toLowerCase() === cleanName.toLowerCase()
+    );
 
     if (match) {
-      const newAddress = extracted.adresse.trim() || match.address;
-      const newPhone = extracted.telephone.trim() || match.phone;
-      const newEmail = extracted.email.trim() || match.email;
-      if (newAddress !== match.address || newPhone !== match.phone || newEmail !== match.email) {
-        const updated = await db
-          .update(clients)
-          .set({ address: newAddress, phone: newPhone, email: newEmail })
-          .where(and(eq(clients.id, match.id), eq(clients.userUid, uid)))
-          .returning();
-        return { client: toClient(updated[0]), created: false };
-      }
       return { client: toClient(match), created: false };
     }
 
@@ -705,9 +610,9 @@ export async function findOrCreateClientFromAI(
       .values({
         userUid: uid,
         name: cleanName,
-        address: extracted.adresse.trim(),
-        phone: extracted.telephone.trim(),
-        email: extracted.email.trim(),
+        address: (extracted.adresse || '').trim(),
+        phone: (extracted.telephone || '').trim(),
+        email: (extracted.email || '').trim(),
       })
       .returning();
 
@@ -715,234 +620,6 @@ export async function findOrCreateClientFromAI(
   } catch (error) {
     console.error('Failed to find or create client from AI:', error);
     throw new Error("Impossible d'associer le client extrait.", { cause: error });
-  }
-}
-
-export async function allocateInvoiceNumber(uid: string): Promise<string> {
-  const userRows = await db.select().from(users).where(eq(users.uid, uid));
-  const seq = userRows[0]?.nextInvoiceSeq ?? 1;
-  await db
-    .update(users)
-    .set({ nextInvoiceSeq: seq + 1 })
-    .where(eq(users.uid, uid));
-  const year = new Date().getFullYear();
-  return `FAC-${year}-${String(seq).padStart(3, '0')}`;
-}
-
-export async function createInvoiceRecord(
-  uid: string,
-  input: {
-    title: string;
-    clientId: number | null;
-    status: InvoiceStatus;
-    vatRate: number;
-    validUntil: string;
-    createdAt: string;
-    totalHT: number;
-    totalTTC: number;
-    depositPercent: number;
-    discountPercent?: number;
-    isSubcontracting?: boolean;
-    includePhotosInPdf: boolean;
-    lines: QuoteLine[];
-    photos: QuotePhoto[];
-    clientSignature?: string;
-    clientSignedAt?: string;
-    quoteTemplate?: QuoteTemplate;
-    sourceQuoteId?: number | null;
-  },
-): Promise<Invoice> {
-  try {
-    let validClientId: number | null = null;
-    if (input.clientId !== null) {
-      const checkClient = await db
-        .select({ id: clients.id })
-        .from(clients)
-        .where(and(eq(clients.id, input.clientId), eq(clients.userUid, uid)));
-      if (checkClient[0]) {
-        validClientId = checkClient[0].id;
-      }
-    }
-
-    const invNumber = await allocateInvoiceNumber(uid);
-    const safeClientSig =
-      typeof input.clientSignature === 'string' &&
-      input.clientSignature.startsWith('data:image/')
-        ? input.clientSignature
-        : '';
-
-    const inserted = await db
-      .insert(invoices)
-      .values({
-        userUid: uid,
-        number: invNumber,
-        title: input.title.trim() || 'Facture de travaux',
-        clientId: validClientId,
-        status: input.status,
-        vatRate: Number.isFinite(Number(input.vatRate)) ? Math.max(0, Number(input.vatRate)) : 10,
-        validUntil: input.validUntil,
-        createdAt: input.createdAt,
-        totalHT: Number(input.totalHT) || 0,
-        totalTTC: Number(input.totalTTC) || 0,
-        depositPercent: Math.min(100, Math.max(0, Number(input.depositPercent) || 0)),
-        discountPercent: Number.isFinite(Number(input.discountPercent)) ? Math.min(100, Math.max(0, Number(input.discountPercent))) : 0,
-        isSubcontracting: Boolean(input.isSubcontracting),
-        includePhotosInPdf: Boolean(input.includePhotosInPdf),
-        lines: Array.isArray(input.lines) ? input.lines : [],
-        photos: Array.isArray(input.photos) ? input.photos : [],
-        clientSignature: safeClientSig,
-        clientSignedAt: safeClientSig ? (input.clientSignedAt || '').trim() : '',
-        quoteTemplate: input.quoteTemplate || 'classique',
-        sourceQuoteId: input.sourceQuoteId ?? null,
-      })
-      .returning();
-    return toInvoice(inserted[0]);
-  } catch (error) {
-    console.error('Failed to create invoice:', error);
-    throw new Error('Impossible de créer la facture.', { cause: error });
-  }
-}
-
-export async function updateInvoiceRecord(
-  uid: string,
-  id: number,
-  input: {
-    title: string;
-    clientId: number | null;
-    status: InvoiceStatus;
-    vatRate: number;
-    validUntil: string;
-    createdAt?: string;
-    totalHT: number;
-    totalTTC: number;
-    depositPercent: number;
-    discountPercent?: number;
-    isSubcontracting?: boolean;
-    includePhotosInPdf: boolean;
-    lines: QuoteLine[];
-    photos: QuotePhoto[];
-    clientSignature?: string;
-    clientSignedAt?: string;
-    quoteTemplate?: QuoteTemplate;
-  },
-): Promise<Invoice> {
-  try {
-    let validClientId: number | null = null;
-    if (input.clientId !== null) {
-      const checkClient = await db
-        .select({ id: clients.id })
-        .from(clients)
-        .where(and(eq(clients.id, input.clientId), eq(clients.userUid, uid)));
-      if (checkClient[0]) {
-        validClientId = checkClient[0].id;
-      }
-    }
-
-    const safeClientSig =
-      typeof input.clientSignature === 'string' &&
-      input.clientSignature.startsWith('data:image/')
-        ? input.clientSignature
-        : '';
-
-    const updated = await db
-      .update(invoices)
-      .set({
-        title: input.title.trim() || 'Facture de travaux',
-        clientId: validClientId,
-        status: input.status,
-        vatRate: Number.isFinite(Number(input.vatRate)) ? Math.max(0, Number(input.vatRate)) : 10,
-        validUntil: input.validUntil,
-        ...(input.createdAt ? { createdAt: input.createdAt } : {}),
-        totalHT: Number(input.totalHT) || 0,
-        totalTTC: Number(input.totalTTC) || 0,
-        depositPercent: Math.min(100, Math.max(0, Number(input.depositPercent) || 0)),
-        discountPercent: Number.isFinite(Number(input.discountPercent)) ? Math.min(100, Math.max(0, Number(input.discountPercent))) : 0,
-        isSubcontracting: Boolean(input.isSubcontracting),
-        includePhotosInPdf: Boolean(input.includePhotosInPdf),
-        lines: Array.isArray(input.lines) ? input.lines : [],
-        photos: Array.isArray(input.photos) ? input.photos : [],
-        clientSignature: safeClientSig,
-        clientSignedAt: safeClientSig ? (input.clientSignedAt || '').trim() : '',
-        ...(input.quoteTemplate ? { quoteTemplate: input.quoteTemplate } : {}),
-      })
-      .where(and(eq(invoices.id, id), eq(invoices.userUid, uid)))
-      .returning();
-
-    if (!updated[0]) {
-      throw new Error('Facture introuvable.');
-    }
-    return toInvoice(updated[0]);
-  } catch (error) {
-    console.error('Failed to update invoice:', error);
-    throw new Error('Impossible de mettre à jour la facture.', { cause: error });
-  }
-}
-
-export async function deleteInvoiceRecord(uid: string, id: number): Promise<void> {
-  try {
-    await db
-      .delete(invoices)
-      .where(and(eq(invoices.id, id), eq(invoices.userUid, uid)));
-  } catch (error) {
-    console.error('Failed to delete invoice:', error);
-    throw new Error('Impossible de supprimer la facture.', { cause: error });
-  }
-}
-
-export async function batchUpdateInvoiceStatus(
-  uid: string,
-  ids: number[],
-  status: InvoiceStatus,
-): Promise<Invoice[]> {
-  try {
-    if (ids.length === 0) return [];
-    const updated = await db
-      .update(invoices)
-      .set({ status })
-      .where(and(eq(invoices.userUid, uid), inArray(invoices.id, ids)))
-      .returning();
-    return updated.map(toInvoice);
-  } catch (error) {
-    console.error('Failed to batch update invoices:', error);
-    throw new Error('Impossible de mettre à jour la sélection de factures.', { cause: error });
-  }
-}
-
-export async function convertQuoteToInvoiceRecord(uid: string, quoteId: number): Promise<Invoice> {
-  try {
-    const qRows = await db
-      .select()
-      .from(quotes)
-      .where(and(eq(quotes.id, quoteId), eq(quotes.userUid, uid)));
-    const q = qRows[0];
-    if (!q) {
-      throw new Error('Devis source introuvable.');
-    }
-
-    const created = await createInvoiceRecord(uid, {
-      title: q.title,
-      clientId: q.clientId,
-      status: 'Envoyée',
-      vatRate: Number(q.vatRate),
-      validUntil: q.validUntil,
-      createdAt: q.createdAt,
-      totalHT: Number(q.totalHT),
-      totalTTC: Number(q.totalTTC),
-      depositPercent: Number(q.depositPercent),
-      discountPercent: Number(q.discountPercent) || 0,
-      isSubcontracting: Boolean(q.isSubcontracting),
-      includePhotosInPdf: Boolean(q.includePhotosInPdf),
-      lines: Array.isArray(q.lines) ? q.lines : [],
-      photos: Array.isArray(q.photos) ? q.photos : [],
-      clientSignature: q.clientSignature || '',
-      clientSignedAt: q.clientSignedAt || '',
-      quoteTemplate: q.quoteTemplate || 'classique',
-      sourceQuoteId: q.id,
-    });
-    return created;
-  } catch (error) {
-    console.error('Failed to convert quote to invoice:', error);
-    throw new Error('Impossible de convertir le devis en facture.', { cause: error });
   }
 }
 
@@ -962,7 +639,6 @@ export async function confirmUserSubscription(
       phone: '',
       contactEmail: email || '',
       nextQuoteSeq: 1,
-      nextInvoiceSeq: 1,
       seeded: true,
       subscriptionStatus: 'active',
       trialEndsAt: null,
@@ -1032,7 +708,6 @@ export async function applyPromoCode(
       return { success: false, message: 'Veuillez entrer un code promo.' };
     }
 
-    // Ensure user row exists before updating subscription status
     await db
       .insert(users)
       .values({
@@ -1045,7 +720,6 @@ export async function applyPromoCode(
         phone: '',
         contactEmail: email || '',
         nextQuoteSeq: 1,
-        nextInvoiceSeq: 1,
         seeded: true,
         subscriptionStatus: 'free',
         trialEndsAt: null,

@@ -19,7 +19,7 @@ import { api } from '../lib/api.ts';
 import { formatDateFr, formatMoneySpaced } from '../lib/format.ts';
 import { createQuotePdfBlob, exportQuoteToPdf } from '../lib/pdf.ts';
 import { QuoteA4Sheet } from './QuoteA4Sheet.tsx';
-import type { ArtisanProfile, Client, Invoice, Quote, QuoteTemplate } from '../types.ts';
+import type { ArtisanProfile, Client, Quote, QuoteTemplate } from '../types.ts';
 
 interface QuotePreviewViewProps {
   quote: Quote;
@@ -29,7 +29,6 @@ interface QuotePreviewViewProps {
   onBack: () => void;
   onEdit: () => void;
   onQuoteUpdated: (updated: Quote) => void;
-  onInvoiceCreated: (invoice: Invoice) => void;
   onToast: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
 
@@ -113,7 +112,6 @@ export function QuotePreviewView({
   onBack,
   onEdit,
   onQuoteUpdated,
-  onInvoiceCreated,
   onToast,
 }: QuotePreviewViewProps) {
   const isLight = true;
@@ -239,21 +237,7 @@ export function QuotePreviewView({
     }
   };
 
-  const [converting, setConverting] = useState(false);
 
-  const handleConvertToInvoice = async () => {
-    if (converting) return;
-    setConverting(true);
-    try {
-      const newInvoice = await api.convertQuoteToInvoice(quote.id);
-      onInvoiceCreated(newInvoice);
-      onToast(`Facture ${newInvoice.number} créée avec succès !`);
-    } catch (err: any) {
-      onToast(err?.message || 'Erreur lors de la conversion en facture.', 'error');
-    } finally {
-      setConverting(false);
-    }
-  };
 
   const handleDownloadPdf = () => {
     try {
@@ -364,16 +348,7 @@ export function QuotePreviewView({
           <span>Retour</span>
         </button>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={converting}
-            onClick={handleConvertToInvoice}
-            className="px-3.5 py-1.5 rounded-full bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold shadow-sm transition-all inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            {converting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
-            <span>Transformer en facture</span>
-          </button>
+
           <button
             type="button"
             onClick={onEdit}
@@ -382,7 +357,6 @@ export function QuotePreviewView({
             <Pencil className="w-3.5 h-3.5" />
             <span>Modifier</span>
           </button>
-        </div>
       </header>
 
       {/* Corps scrollable */}

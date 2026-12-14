@@ -59,21 +59,6 @@ export interface Client {
 
 export type QuoteStatus = 'Brouillon' | 'Envoyé' | 'Accepté';
 
-export type InvoiceStatus = 'Brouillon' | 'Envoyée' | 'Payée' | 'En retard';
-
-export type PaymentMethod = 'Espèces' | 'Carte bancaire' | 'Chèque' | 'Virement';
-
-export interface PaymentRecord {
-  id: number;
-  invoiceId: number;
-  invoiceNumber: string;
-  clientName: string;
-  amount: number;
-  method: PaymentMethod;
-  date: string; // YYYY-MM-DD
-  reference?: string;
-}
-
 export interface Quote {
   id: number;
   number: string;
@@ -96,34 +81,9 @@ export interface Quote {
   quoteTemplate: QuoteTemplate;
 }
 
-export interface Invoice {
-  id: number;
-  number: string;
-  title: string;
-  clientId: number | null;
-  status: InvoiceStatus;
-  vatRate: number;
-  validUntil: string;
-  createdAt: string;
-  totalHT: number;
-  totalTTC: number;
-  depositPercent: number;
-  discountPercent: number;
-  isSubcontracting?: boolean;
-  includePhotosInPdf: boolean;
-  lines: QuoteLine[];
-  photos: QuotePhoto[];
-  clientSignature: string;
-  clientSignedAt: string;
-  quoteTemplate: QuoteTemplate;
-  sourceQuoteId?: number | null;
-}
-
 export interface BootstrapPayload {
   profile: ArtisanProfile;
   defaultServices: DefaultService[];
   clients: Client[];
   quotes: Quote[];
-  invoices: Invoice[];
-  payments?: PaymentRecord[];
 }
