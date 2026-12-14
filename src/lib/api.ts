@@ -198,6 +198,8 @@ export const api = {
       totalHT,
       totalTTC,
       depositPercent: Number(raw.depositPercent || 30),
+      discountPercent: 0,
+      isSubcontracting: false,
       includePhotosInPdf: false,
       lines,
       photos: [],

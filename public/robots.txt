@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /profile/
+Disallow: /clients/
+Disallow: /api/
+
+Sitemap: https://devisy.online/sitemap.xml

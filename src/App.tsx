@@ -3,13 +3,14 @@ import type { User } from '@supabase/supabase-js';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
-  Building2,
+  ArrowDownRight,
+  ArrowUpRight,
   Check,
   CheckCircle2,
   CheckSquare,
   ChevronDown,
+  CreditCard,
   Download,
-  FileSearch,
   FileText,
   HelpCircle,
   Home,
@@ -22,13 +23,11 @@ import {
   Phone,
   Plus,
   Search,
-  CreditCard,
   Send,
   Sparkles,
   Square,
   User as UserIcon,
   Users,
-  X,
 } from 'lucide-react';
 import { supabase } from './lib/supabase.ts';
 import { api } from './lib/api.ts';
@@ -65,7 +64,7 @@ import type {
   QuoteStatus,
 } from './types.ts';
 
-type TabId = 'home' | 'quotes' | 'clients' | 'payments' | 'profile';
+type TabId = 'home' | 'quotes' | 'clients' | 'profile';
 type HomeFilter = 'Tous' | 'Brouillons' | 'Envoyés' | 'Acceptés';
 
 interface ToastItem {
@@ -86,8 +85,6 @@ function StatusBadge({ status }: { status: QuoteStatus }) {
   );
 }
 
-// Paiement temporairement désactivé pour les tests :
-// les nouveaux comptes accèdent directement à l'application dès l'inscription.
 const PAYMENT_GATE_ENABLED = true;
 
 function parseAuthCallbackFromUrl() {
@@ -202,7 +199,6 @@ export default function App() {
   }, [payments]);
 
   const [quoteSubTab, setQuoteSubTab] = useState<'quotes' | 'invoices'>('quotes');
-
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [interactiveTourStep, setInteractiveTourStep] = useState<number | null>(null);
   const TOUR_TABS = ['profile', 'home', 'quotes', 'home'];
@@ -214,6 +210,7 @@ export default function App() {
       setActiveTab(targetTab);
     }
   };
+
   const [homeSearch, setHomeSearch] = useState('');
   const [homeFilter, setHomeFilter] = useState<HomeFilter>('Tous');
 
@@ -226,7 +223,6 @@ export default function App() {
   const [invoicesClientFilter, setInvoicesClientFilter] = useState<string>('all');
   const [previewInvoiceState, setPreviewInvoiceState] = useState<{ invoiceId: number } | null>(null);
 
-  // Mode sélection multiple de devis pour envoi / export groupé
   const [selectMode, setSelectMode] = useState(false);
   const [selectedQuoteIds, setSelectedQuoteIds] = useState<number[]>([]);
   const [batchBusy, setBatchBusy] = useState(false);
@@ -236,6 +232,20 @@ export default function App() {
 
   const [bootstrapLoaded, setBootstrapLoaded] = useState(false);
   const [showPaymentSuccessModal, setShowPaymentSuccessModal] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [showIosInstructions, setShowIosInstructions] = useState(false);
+  const [showIosInstructionsHome, setShowIosInstructionsHome] = useState(false);
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    };
+  }, []);
   const [pendingPaymentSuccess, setPendingPaymentSuccess] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get('payment') === 'success';
@@ -302,7 +312,6 @@ export default function App() {
         return;
       }
 
-      // Ne pas terminer le chargement tant que le retour OAuth Google est en cours de traitement
       if (event === 'INITIAL_SESSION' && !oauthCallbackPending) {
         setAuthUser(null);
         setAuthLoading(false);
@@ -335,7 +344,6 @@ export default function App() {
         }
 
         if (oauthCallbackPending) {
-          // Si un code PKCE est présent dans l'URL et non encore échangé automatiquement, on l'échange explicitement
           if (initialAuthCallback.code) {
             try {
               const { data: exchanged } = await supabase.auth.exchangeCodeForSession(
@@ -345,12 +353,9 @@ export default function App() {
                 resolveAuthenticatedUser(exchanged.session.user);
                 return;
               }
-            } catch {
-              // Le code a peut-être déjà été échangé par Supabase en parallèle : on revérifie la session ci-dessous
-            }
+            } catch {}
           }
 
-          // Attendre brièvement la finalisation asynchrone de la session OAuth avant de conclure à un échec
           for (let attempt = 0; attempt < 8; attempt++) {
             if (!active || !oauthCallbackPending) return;
             await new Promise((resolve) => setTimeout(resolve, 300));
@@ -417,8 +422,6 @@ export default function App() {
       setInvoices(data.invoices || []);
       setBootstrapLoaded(true);
 
-      // Si l'artisan a déjà configuré son profil ou créé des données sur un autre appareil,
-      // on ne réaffiche pas le tutoriel d'accueil sur ce nouvel appareil.
       const hasExistingAccountData =
         Boolean(data.profile.profileConfigured) ||
         Boolean(data.profile.companyName?.trim()) ||
@@ -474,7 +477,6 @@ export default function App() {
     }
   }, [authUser?.id]);
 
-  // Synchronisation silencieuse multi-appareils au retour sur l'onglet
   useEffect(() => {
     if (!authUser?.id) return;
     const handleVisibility = () => {
@@ -542,8 +544,6 @@ export default function App() {
 
     confirmPayment();
   }, [authUser, pendingPaymentSuccess]);
-
-  const isLight = true;
 
   useEffect(() => {
     document.documentElement.classList.remove('dark');
@@ -625,35 +625,6 @@ export default function App() {
     });
     return { pendingTotal, acceptedTotal };
   }, [quotes]);
-
-  const filteredHomeQuotes = useMemo(() => {
-    const mapFilter: Record<HomeFilter, QuoteStatus | null> = {
-      Tous: null,
-      Brouillons: 'Brouillon',
-      Envoyés: 'Envoyé',
-      Acceptés: 'Accepté',
-    };
-    const target = mapFilter[homeFilter];
-    const qLower = homeSearch.trim().toLowerCase();
-
-    return [...(quotes || [])].filter(Boolean)
-      .filter((q) => {
-        if (!q) return false;
-        if (target && q?.status !== target) return false;
-        if (!qLower) return true;
-        const cl = q?.clientId ? clientMap.get(q.clientId) : null;
-        return (
-          (cl?.name || '').toLowerCase().includes(qLower) ||
-          (q?.title || '').toLowerCase().includes(qLower) ||
-          (q?.number || '').toLowerCase().includes(qLower)
-        );
-      })
-      .sort((a, b) => {
-        const diff = (b?.createdAt || '').localeCompare(a?.createdAt || '');
-        if (diff !== 0) return diff;
-        return parseQuoteNumberSeq(b?.number) - parseQuoteNumberSeq(a?.number);
-      });
-  }, [quotes, homeFilter, homeSearch, clientMap]);
 
   const filteredAllQuotes = useMemo(() => {
     const qLower = quotesSearch.trim().toLowerCase();
@@ -774,8 +745,11 @@ export default function App() {
     );
   }
 
-  // Page de remerciement post-paiement (Abonnement activé)
   if (authUser && isSubscribed && showPaymentSuccessModal) {
+    const isAlreadyInstalled =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (navigator as any).standalone === true;
+
     return (
       <div className="min-h-screen bg-slate-50 text-[#0F172A] flex items-center justify-center p-4 font-sans">
         <motion.div
@@ -789,15 +763,80 @@ export default function App() {
           <div className="space-y-2">
             <h2 className="text-xl font-black text-[#0F172A]">Abonnement activé !</h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Votre accès Devisy Pro est désormais actif. Configurez votre entreprise pour commencer à créer vos devis professionnels.
+              Votre abonnement est activé ! Installez Devisy sur votre téléphone pour y accéder plus facilement.
             </p>
           </div>
+
+          {!isAlreadyInstalled && (
+            <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 text-left space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+                    <Download className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-xs font-bold text-slate-900">Application mobile</h4>
+                    <p className="text-[11px] text-slate-500 truncate">Accès direct sur l&apos;écran d&apos;accueil</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (deferredPrompt) {
+                      deferredPrompt.prompt();
+                      const { outcome } = await deferredPrompt.userChoice;
+                      if (outcome === 'accepted') {
+                        setDeferredPrompt(null);
+                      }
+                    } else {
+                      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+                      if (isIos) {
+                        setShowIosInstructions((prev) => !prev);
+                      } else {
+                        showToast("Menu du navigateur > 'Ajouter à l'écran d'accueil'.", 'info');
+                      }
+                    }
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs transition-all shadow-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <span>Installer</span>
+                </button>
+              </div>
+
+              {showIosInstructions ? (
+                <div className="p-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 space-y-1">
+                  <p className="font-bold text-slate-900">Sur iPhone (Safari) :</p>
+                  <p>1. Appuyez sur Partager <span className="font-semibold">⎋</span>.</p>
+                  <p>2. Touchez <span className="font-semibold">&laquo; Sur l&apos;écran d&apos;accueil &raquo;</span> (<span className="font-semibold">➕</span>).</p>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
+                  <span>Installation automatique ou manuelle</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+                      if (isIos) {
+                        setShowIosInstructions(true);
+                      } else {
+                        showToast("Menu du navigateur > 'Ajouter à l'écran d'accueil'.", 'info');
+                      }
+                    }}
+                    className="text-orange-600 font-semibold hover:underline cursor-pointer"
+                  >
+                    Comment l&apos;installer ?
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => {
               setShowPaymentSuccessModal(false);
             }}
-            className="w-full h-12 rounded-2xl bg-[#F97316] hover:bg-[#ea580c] active:scale-[0.985] text-sm font-bold text-white shadow-md shadow-orange-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full h-12 rounded-2xl bg-[#0F172A] hover:bg-slate-800 active:scale-[0.985] text-sm font-bold text-white shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <span>
               {profile.companyName.trim() ? "Accéder à l'application" : 'Configurer mon entreprise'}
@@ -808,7 +847,6 @@ export default function App() {
     );
   }
 
-  // Écran obligatoire de configuration d'entreprise si le nom d'entreprise est vide
   if (authUser && isSubscribed && bootstrapLoaded && !profile.companyName.trim()) {
     return (
       <CompanySetupModal
@@ -822,25 +860,14 @@ export default function App() {
     );
   }
 
-  const companyNameStr = profile.companyName || 'Zagaroli Plomberie';
-  const companyInitials = companyNameStr
-    .split(' ')
-    .map((w) => w[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase() || 'ZP';
-
   return (
     <div className="bg-[#F8FAFC] min-h-screen text-slate-900 selection:bg-slate-200">
-      {/* Conteneur Mobile-First centré */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.3 }}
         className="max-w-md mx-auto min-h-screen bg-[#F8FAFC] text-slate-900 relative flex flex-col shadow-sm sm:border-x sm:border-slate-200 pb-28"
       >
-        {/* Toasts */}
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-2rem)] max-w-sm pointer-events-none flex flex-col gap-2">
           <AnimatePresence>
             {toasts.map((t) => (
@@ -870,7 +897,6 @@ export default function App() {
           </AnimatePresence>
         </div>
 
-        {/* Écran Aperçu & Envoi de la facture / du devis OU Navigation principale */}
         {previewInvoice ? (
           <InvoicePreviewView
             invoice={previewInvoice}
@@ -919,786 +945,787 @@ export default function App() {
         ) : (
           <>
             <main className="flex-1 px-4 pt-5 pb-32 overflow-x-hidden">
-          {dataLoading ? (
-            <div className="py-24 flex flex-col items-center justify-center text-slate-400">
-              <Loader2 className="w-8 h-8 animate-spin text-[#2563EB] mb-3" />
-              <p className="text-sm font-medium">Synchronisation de vos devis...</p>
-            </div>
-          ) : loadError ? (
-            <div className="bg-white border border-red-200 rounded-2xl p-6 text-center space-y-3 mt-8 shadow-sm">
-              <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
-              <p className="text-sm font-bold text-slate-900">{loadError}</p>
-              <div className="flex items-center justify-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => loadBootstrap(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-bold text-white cursor-pointer"
-                >
-                  Réessayer
-                </button>
-                <button
-                  type="button"
-                  onClick={() => supabase.auth.signOut()}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
-                >
-                  Se déconnecter
-                </button>
-              </div>
-            </div>
-          ) : activeTab === 'home' ? (
-            /* ==================== ÉCRAN ACCUEIL ==================== */
-            <div className="space-y-5 px-4 pt-4">
-              {/* 1. Header */}
-              <motion.header
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4 }}
-                className="pt-3 pb-2 sticky top-0 z-30 bg-white/80 backdrop-blur-md"
-              >
-                <div
-                  onClick={() => setActiveTab('profile')}
-                  className="rounded-2xl bg-white border border-slate-200/80 shadow-sm p-4 flex items-center justify-between gap-3 cursor-pointer hover:border-orange-200 transition-all group"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-12 h-12 rounded-xl border border-slate-100 bg-slate-50 p-1.5 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
-                      {profile.logoDataUrl ? (
-                        <img src={profile.logoDataUrl} alt="Logo" className="w-full h-full object-contain" />
-                      ) : (
-                        <img src="/assets/aistudio/IMG_3601_9c967dc6.png" alt="Logo" className="w-full h-full object-contain" />
-                      )}
+              {dataLoading ? (
+                <div className="py-24 flex flex-col items-center justify-center text-slate-400">
+                  <Loader2 className="w-8 h-8 animate-spin text-[#2563EB] mb-3" />
+                  <p className="text-sm font-medium">Synchronisation de vos devis...</p>
+                </div>
+              ) : loadError ? (
+                <div className="bg-white border border-red-200 rounded-2xl p-6 text-center space-y-3 mt-8 shadow-sm">
+                  <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
+                  <p className="text-sm font-bold text-slate-900">{loadError}</p>
+                  <div className="flex items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => loadBootstrap(false)}
+                      className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-bold text-white cursor-pointer"
+                    >
+                      Réessayer
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => supabase.auth.signOut()}
+                      className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+                    >
+                      Se déconnecter
+                    </button>
+                  </div>
+                </div>
+              ) : activeTab === 'home' ? (
+                /* ==================== ÉCRAN ACCUEIL (EXACT CAPTURE IMG_3621) ==================== */
+                <div className="space-y-6 px-4 pt-4 pb-24 bg-[#F8FAFC] min-h-screen text-[#0F172A]">
+                  {/* 1. Tout en haut (centré) : le logo Devisy + le texte 'DEVISY' en gras + H1 explicatif */}
+                  <div className="text-center space-y-0.5 pb-1">
+                    <div className="flex items-center justify-center gap-2.5">
+                      <img
+                        src="/assets/aistudio/IMG_3601_9c967dc6.png"
+                        alt="Devisy"
+                        className="w-7 h-7 object-contain rounded-xl shadow-xs"
+                      />
+                      <span className="text-base font-black tracking-widest text-[#0B1F3A] uppercase">
+                        DEVISY
+                      </span>
                     </div>
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="bg-orange-50 text-orange-600 text-[10px] font-bold px-2 py-0.5 rounded-full border border-orange-100/50">
+                    <h1 className="text-[11px] font-bold text-slate-500 tracking-tight">
+                      Créez vos devis à la voix pour artisans
+                    </h1>
+                  </div>
+
+                  {/* 2. Carte 'Espace Pro' : carte blanche arrondie avec le logo à gauche, le badge orange clair 'Espace Pro', le nom de l'entreprise en gras, le SIRET en dessous, et le bouton pilule 'Tutoriel' avec l'icône '?' orange à droite. */}
+                  <div className="bg-white border border-slate-200/85 rounded-[28px] p-5 shadow-xs flex items-center justify-between">
+                    <div
+                      className="flex items-center gap-3.5 min-w-0 cursor-pointer group"
+                      onClick={() => setActiveTab('profile')}
+                      role="button"
+                      tabIndex={0}
+                    >
+                      <div className="w-12 h-12 rounded-2xl bg-orange-500/10 p-1 flex items-center justify-center shrink-0 overflow-hidden border border-orange-500/20">
+                        {profile.logoDataUrl ? (
+                          <img src={profile.logoDataUrl} alt="Logo" className="w-full h-full object-contain" />
+                        ) : (
+                          <span className="text-orange-600 font-extrabold text-sm">
+                            {(profile.companyName || 'ZP').slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="inline-flex items-center px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[10px] font-bold tracking-wide">
                           Espace Pro
-                        </span>
-                      </div>
-                      <h1 className="text-base sm:text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors truncate leading-tight">
-                        {profile.companyName || 'Mon Entreprise'}
-                      </h1>
-                      <p className="text-xs text-slate-500 truncate">
-                        {profile.siret ? `SIRET : ${profile.siret}` : profile.address ? profile.address : 'Prêt à facturer'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setInteractiveTourStep(0);
-                      setActiveTab('profile');
-                    }}
-                    className="bg-slate-50 hover:bg-orange-50 text-slate-700 hover:text-orange-600 border border-slate-200 rounded-full px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 shadow-xs"
-                  >
-                    <HelpCircle className="w-3.5 h-3.5 text-orange-500" />
-                    <span>Tutoriel</span>
-                  </button>
-                </div>
-              </motion.header>
-
-              {/* 2. Assistant Voix */}
-              <section className="space-y-2">
-                <h2 className="text-sm font-bold text-slate-900 tracking-tight">Assistant Voix</h2>
-                <motion.button
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  type="button"
-                  data-tour="step-4"
-                  onClick={() => setShowVoiceModal(true)}
-                  className="w-full text-left bg-[#0F294A] rounded-2xl p-5 shadow-md relative overflow-hidden flex items-center justify-between gap-4 cursor-pointer"
-                >
-                  <div className="absolute right-0 top-0 bottom-0 w-32 bg-gradient-to-l from-orange-500/20 to-transparent pointer-events-none" />
-                  <div className="flex items-center gap-4 min-w-0 relative z-10">
-                    <div className="w-14 h-14 rounded-full bg-orange-500 flex items-center justify-center shrink-0 shadow-lg relative">
-                      <div className="absolute -inset-1 rounded-full border border-orange-400/40 animate-ping pointer-events-none" />
-                      <Mic className="w-6 h-6 text-white" />
-                    </div>
-                    <div className="min-w-0 space-y-1">
-                      <p className="text-base font-bold text-white tracking-tight">Nouveau devis</p>
-                      <div className="w-8 h-1 bg-orange-500 rounded-full" />
-                      <p className="text-xs font-medium text-white/90">Dictée vocale intelligente</p>
-                      <p className="text-[11px] text-slate-300 italic truncate">
-                        &apos;Remplacement de chauffe-eau chez M. Martin...&apos;
-                      </p>
-                    </div>
-                  </div>
-                </motion.button>
-              </section>
-
-              {/* 3. Statistiques & Activité */}
-              <section className="space-y-2">
-                <h2 className="text-sm font-bold text-slate-900 tracking-tight">Statistiques &amp; Activité</h2>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="border border-slate-200 rounded-2xl bg-white p-4 shadow-sm flex flex-col justify-between space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-600">En attente</span>
-                      <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
-                    </div>
-                    <div className="flex items-end justify-between">
-                      <div>
-                        <p className="text-xl font-bold text-slate-900 tabular-nums tracking-tight">
-                          {formatMoney(stats.pendingTotal, false)}
-                        </p>
-                      </div>
-                      <div className="w-7 h-7 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
-                        <span className="text-xs font-bold">↗</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="border border-slate-200 rounded-2xl bg-white p-4 shadow-sm flex flex-col justify-between space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-600">Acceptés ce mois</span>
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                    </div>
-                    <div className="flex items-end justify-between">
-                      <div>
-                        <p className="text-xl font-bold text-slate-900 tabular-nums tracking-tight">
-                          {formatMoney(stats.acceptedTotal, false)}
-                        </p>
-                      </div>
-                      <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                        <span className="text-xs font-bold">↘</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              {/* 4. Pipeline */}
-              <section className="space-y-2.5">
-                <h2 className="text-sm font-bold text-slate-900 tracking-tight">Pipeline</h2>
-                <div className="flex items-center gap-2">
-                  <div className="flex-1 relative">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="search"
-                      value={homeSearch}
-                      onChange={(e) => setHomeSearch(e.target.value)}
-                      placeholder="Rechercher un client ou un devis..."
-                      className="w-full h-11 pl-10 pr-4 rounded-full bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 shadow-sm"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className="w-11 h-11 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-50 shrink-0 shadow-sm cursor-pointer"
-                    title="Filtrer"
-                  >
-                    <HelpCircle className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {/* Status Pills */}
-                <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                  {(['Tous', 'Brouillons', 'Envoyés', 'Acceptés'] as HomeFilter[]).map((tab) => {
-                    const active = homeFilter === tab;
-                    const count = tab === 'Tous' ? quotes.length : tab === 'Brouillons' ? quotes.filter(q => q.status === 'Brouillon').length : tab === 'Envoyés' ? quotes.filter(q => q.status === 'Envoyé').length : quotes.filter(q => q.status === 'Accepté').length;
-                    return (
-                      <button
-                        key={tab}
-                        type="button"
-                        onClick={() => setHomeFilter(tab)}
-                        className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
-                          active
-                            ? 'bg-[#0F294A] text-white shadow-sm'
-                            : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span>{tab}</span>
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${active ? 'bg-orange-500 text-white' : 'bg-slate-100 text-slate-600'}`}>
-                          {count}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-
-              {/* 5. Création & Onboarding / Liste des devis */}
-              <section data-tutorial="quotes-list" className="space-y-2.5">
-                <h2 className="text-sm font-bold text-slate-900 tracking-tight">
-                  Création &amp; Onboarding <span className="text-xs font-normal text-slate-500">({filteredHomeQuotes.length})</span>
-                </h2>
-
-                {filteredHomeQuotes.length === 0 ? (
-                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-                    <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-2xl bg-orange-50 text-orange-500 border border-orange-200 flex items-center justify-center shrink-0">
-                        <Mic className="w-6 h-6" />
-                      </div>
-                      <div className="space-y-1 min-w-0">
-                        <h3 className="text-sm font-bold text-slate-900">Prêt pour votre premier devis ?</h3>
-                        <p className="text-xs text-slate-600 leading-relaxed">
-                          Dictez simplement votre chantier à voix haute. Notre IA s&apos;occupe de rédiger le devis pour vous.
+                        </div>
+                        <h1 className="text-base sm:text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors truncate leading-tight mt-0.5">
+                          {profile.companyName || 'Zagaroli Plomberie'}
+                        </h1>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                          SIRET : {profile.siret || '842 519 304 00018'}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setInteractiveTourStep(0)}
+                      className="px-3.5 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 border border-slate-200/70 shadow-2xs"
+                    >
+                      <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center text-[11px] font-black">?</span>
+                      <span>Tutoriel</span>
+                    </button>
+                  </div>
+
+                  {/* 3. Section 'Assistant Voix' : titre 'Assistant Voix', puis une carte sombre (dégradé bleu nuit/noir) avec un gros bouton micro orange rond à gauche, et à droite 'Nouveau devis' en blanc, un petit trait orange, 'Dictée vocale intelligente' et l'exemple en italique. */}
+                  <section className="space-y-2.5">
+                    <h2 className="text-sm font-bold text-slate-900 tracking-tight">Assistant Voix</h2>
+                    <motion.div
+                      whileHover={{ scale: 1.01 }}
+                      whileTap={{ scale: 0.99 }}
+                      onClick={() => setShowVoiceModal(true)}
+                      className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#1E293B] text-white p-6 shadow-xl cursor-pointer border border-slate-800/80 group"
+                    >
+                      <div className="absolute right-[-20px] bottom-[-20px] w-36 h-36 bg-orange-500/15 rounded-full blur-2xl pointer-events-none" />
+                      <div className="flex items-center gap-5 relative z-10">
+                        <div className="w-16 h-16 rounded-full bg-[#F97316] flex items-center justify-center shadow-lg shadow-orange-500/30 shrink-0 group-hover:scale-105 transition-transform">
+                          <Mic className="w-7 h-7 text-white stroke-[2.5]" />
+                        </div>
+                        <div className="space-y-1 min-w-0">
+                          <h3 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
+                            <span>Nouveau devis</span>
+                          </h3>
+                          <div className="w-8 h-1 bg-orange-500 rounded-full my-1" />
+                          <p className="text-xs font-semibold text-slate-300">Dictée vocale intelligente</p>
+                          <p className="text-[11px] text-slate-400 italic truncate pt-0.5">
+                            &ldquo;Remplacement de chauffe-eau chez M. ...&rdquo;
+                          </p>
+                        </div>
+                      </div>
+                    </motion.div>
+                  </section>
+
+                  {/* 4. Section 'Statistiques & Activité' : titre, puis 2 cartes blanches côte à côte ('En attente' avec point orange + montant + icône flèche orange ; 'Acceptés ce mois' avec point vert + montant + icône flèche verte). */}
+                  <section className="space-y-2.5">
+                    <h2 className="text-sm font-bold text-slate-900 tracking-tight">Statistiques &amp; Activité</h2>
+                    <div className="grid grid-cols-2 gap-3">
+                      {/* En attente */}
+                      <div className="bg-white border border-slate-200/85 rounded-[24px] p-4 shadow-xs space-y-3 relative">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-600">En attente</span>
+                          <span className="w-2.5 h-2.5 rounded-full bg-orange-500" />
+                        </div>
+                        <div className="flex items-end justify-between">
+                          <p className="text-xl font-extrabold text-slate-900 tracking-tight">
+                            {formatMoney(stats.pendingTotal, false)}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQuotesStatusFilter('Envoyé');
+                              setActiveTab('quotes');
+                            }}
+                            className="w-8 h-8 rounded-full bg-orange-50 hover:bg-orange-100 text-orange-600 flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Acceptés ce mois */}
+                      <div className="bg-white border border-slate-200/85 rounded-[24px] p-4 shadow-xs space-y-3 relative">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-600">Acceptés ce mois</span>
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                        </div>
+                        <div className="flex items-end justify-between">
+                          <p className="text-xl font-extrabold text-slate-900 tracking-tight">
+                            {formatMoney(stats.acceptedTotal, false)}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQuotesStatusFilter('Accepté');
+                              setActiveTab('quotes');
+                            }}
+                            className="w-8 h-8 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-600 flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <ArrowDownRight className="w-4 h-4 stroke-[2.5]" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* 5. Section 'Pipeline' : titre, barre de recherche arrondie 'Rechercher un client ou un devis...' avec un bouton rond '?' à droite, puis les filtres en pilules ('Tous', 'Brouillons', 'Envoyés'). */}
+                  <section className="space-y-3">
+                    <h2 className="text-sm font-bold text-slate-900 tracking-tight">Pipeline</h2>
+
+                    <div className="space-y-2.5">
+                      <div className="flex items-center gap-2">
+                        <div className="relative flex-1">
+                          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                          <input
+                            type="text"
+                            value={quotesSearch}
+                            onChange={(e) => {
+                              setQuotesSearch(e.target.value);
+                              setActiveTab('quotes');
+                            }}
+                            placeholder="Rechercher un client ou un devis..."
+                            className="w-full h-11 pl-10 pr-4 bg-white border border-slate-200/85 rounded-full text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 shadow-xs"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setInteractiveTourStep(0)}
+                          className="w-11 h-11 bg-white hover:bg-slate-50 border border-slate-200/85 rounded-full flex items-center justify-center text-slate-700 shadow-xs cursor-pointer shrink-0"
+                        >
+                          <HelpCircle className="w-4 h-4 text-slate-500" />
+                        </button>
+                      </div>
+
+                      {/* Filtres en pilules ('Tous', 'Brouillons', 'Envoyés') */}
+                      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                        {[
+                          { id: 'all', label: 'Tous', count: quotes.length },
+                          { id: 'Brouillon', label: 'Brouillons', count: quotes.filter(q => q.status === 'Brouillon').length },
+                          { id: 'Envoyé', label: 'Envoyés', count: quotes.filter(q => q.status === 'Envoyé').length },
+                        ].map((filter) => {
+                          const active = quotesStatusFilter === filter.id;
+                          return (
+                            <button
+                              key={filter.id}
+                              type="button"
+                              onClick={() => {
+                                setQuotesStatusFilter(filter.id as any);
+                                setActiveTab('quotes');
+                              }}
+                              className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 shadow-2xs ${
+                                active
+                                  ? 'bg-[#0F172A] text-white shadow-md'
+                                  : 'bg-white border border-slate-200/85 text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <span>{filter.label}</span>
+                              <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                                {filter.count}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* 6. Section 'Création & Onboarding' : carte blanche en dessous. */}
+                  <section className="space-y-3">
+                    <h2 className="text-sm font-bold text-slate-900 tracking-tight">
+                      Création &amp; Onboarding ({quotes.length})
+                    </h2>
+                    <div className="bg-white border border-slate-200/85 rounded-[28px] p-5 shadow-xs space-y-4">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-12 h-12 rounded-2xl bg-orange-50 border border-orange-200 flex items-center justify-center shrink-0">
+                          <Mic className="w-6 h-6 text-orange-600" />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-bold text-slate-900">Prêt pour votre premier devis ?</h3>
+                          <p className="text-xs text-slate-500 mt-0.5">Dictez simplement votre chantier à voix haute</p>
+                        </div>
+                      </div>
                       <button
                         type="button"
                         onClick={() => setEditorState({ mode: 'create', quote: null })}
-                        className="px-4 py-2.5 rounded-full bg-[#0F294A] hover:bg-[#1a3862] text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
+                        className="w-full h-11 rounded-2xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold transition-colors shadow-sm cursor-pointer flex items-center justify-center gap-2"
                       >
-                        Créer manuellement
+                        <span>Créer manuellement</span>
                       </button>
+                    </div>
+                  </section>
+                </div>
+              ) : activeTab === 'quotes' ? (
+                /* ==================== ÉCRAN DEVIS & FACTURES ==================== */
+                <div className="space-y-4 px-4 pt-4">
+                  <header className="flex items-center justify-between gap-2 mb-2">
+                    <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight">Devis</h1>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {quoteSubTab === 'quotes' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectMode((prev) => !prev);
+                            setSelectedQuoteIds([]);
+                          }}
+                          className={`h-10 px-3 rounded-full text-xs font-semibold border transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+                            selectMode
+                              ? 'bg-orange-500/15 border-orange-500 text-orange-600'
+                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <CheckSquare className="w-3.5 h-3.5" />
+                          <span>{selectMode ? 'Annuler' : 'Sélectionner'}</span>
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => setShowVoiceModal(true)}
-                        className="px-4 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
+                        onClick={() => setEditorState({ mode: 'create', quote: null })}
+                        className="inline-flex items-center gap-1.5 px-3.5 h-10 rounded-full bg-orange-500 hover:bg-orange-600 text-xs font-bold text-white shadow-sm whitespace-nowrap cursor-pointer"
                       >
-                        Essayer un exemple
+                        <Plus className="w-4 h-4 stroke-[2.5]" />
+                        <span>Nouveau</span>
                       </button>
                     </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {filteredHomeQuotes.map((q) => {
-                      const cl = q.clientId ? clientMap.get(q.clientId) : null;
-                      return (
-                        <article
-                          key={q.id}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => openQuotePreview(q.id)}
-                          className="bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl p-4 shadow-xs transition-all cursor-pointer flex items-center justify-between gap-3"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-slate-900 truncate">
-                              {cl ? cl.name : 'Client non assigné'}
-                            </p>
-                            <p className="text-xs text-slate-600 truncate mt-0.5">
-                              {q.title || 'Sans titre'}
-                            </p>
-                            <p className="text-[10px] text-slate-400 mt-1">
-                              {formatDateFr(q.createdAt)}
-                            </p>
-                          </div>
-                          <div className="flex flex-col items-end gap-1.5 shrink-0">
-                            <span className="text-sm font-bold text-slate-900 tabular-nums">
-                              {formatMoney(q.totalTTC, true)}
-                            </span>
-                            <span className="text-[10px] px-2 py-0.5 rounded-md font-semibold bg-slate-100 text-slate-700">
-                              {q.status}
-                            </span>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            </div>
-          ) : activeTab === 'quotes' ? (
-            /* ==================== ÉCRAN DEVIS & FACTURES ==================== */
-            <div className="space-y-4 px-4 pt-4">
-              <header className="flex items-center justify-between gap-2 mb-2">
-                <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight">Devis</h1>
-                <div className="flex items-center gap-2 shrink-0">
-                  {quoteSubTab === 'quotes' && (
+                  </header>
+
+                  <div className="flex items-center bg-slate-200/70 p-1 rounded-2xl mb-4">
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectMode((prev) => !prev);
-                        setSelectedQuoteIds([]);
-                      }}
-                      className={`h-10 px-3 rounded-full text-xs font-semibold border transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
-                        selectMode
-                          ? 'bg-orange-500/15 border-orange-500 text-orange-600'
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      onClick={() => setQuoteSubTab('quotes')}
+                      className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        quoteSubTab === 'quotes'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      <CheckSquare className="w-3.5 h-3.5" />
-                      <span>{selectMode ? 'Annuler' : 'Sélectionner'}</span>
+                      Devis ({quotes.length})
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setEditorState({ mode: 'create', quote: null })}
-                    className="inline-flex items-center gap-1.5 px-3.5 h-10 rounded-full bg-orange-500 hover:bg-orange-600 text-xs font-bold text-white shadow-sm whitespace-nowrap cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4 stroke-[2.5]" />
-                    <span>Nouveau</span>
-                  </button>
-                </div>
-              </header>
-
-
-
-              {quoteSubTab === 'quotes' ? (
-                <>
-                  {/* Recherche devis */}
-                  <div className="relative mb-3.5">
-                    <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="search"
-                      value={quotesSearch}
-                      onChange={(e) => setQuotesSearch(e.target.value)}
-                      placeholder="Rechercher un devis..."
-                      className="w-full h-11 pl-11 pr-4 rounded-full bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 shadow-sm"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setQuoteSubTab('invoices')}
+                      className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        quoteSubTab === 'invoices'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Factures ({invoices.length})
+                    </button>
                   </div>
 
-                  {/* Filtres déroulants */}
-                  <div className="flex items-center gap-2.5 mb-5">
-                    <div className="relative flex-1 min-w-0">
-                      <select
-                        value={quotesStatusFilter}
-                        onChange={(e) =>
-                          setQuotesStatusFilter(e.target.value as 'all' | QuoteStatus)
-                        }
-                        className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-white border border-slate-200 text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900 cursor-pointer truncate shadow-sm"
-                      >
-                        <option value="all">Tous les statuts</option>
-                        <option value="Brouillon">Brouillon</option>
-                        <option value="Envoyé">Envoyé</option>
-                        <option value="Accepté">Accepté</option>
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
+                  {quoteSubTab === 'quotes' ? (
+                    <>
+                      <div className="relative mb-3.5">
+                        <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="search"
+                          value={quotesSearch}
+                          onChange={(e) => setQuotesSearch(e.target.value)}
+                          placeholder="Rechercher un devis..."
+                          className="w-full h-11 pl-11 pr-4 rounded-full bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 shadow-sm"
+                        />
+                      </div>
 
-                    <div className="relative flex-1 min-w-0">
-                      <select
-                        value={quotesClientFilter}
-                        onChange={(e) => setQuotesClientFilter(e.target.value)}
-                        className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-white border border-slate-200 text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900 cursor-pointer truncate shadow-sm"
-                      >
-                        <option value="all">Tous les clients</option>
-                        {clients.map((c) => (
-                          <option key={c.id} value={String(c.id)}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
-                  </div>
-
-                  {/* Barre de sélection multiple active */}
-                  {selectMode && (
-                    <div className="mb-4 bg-white border border-orange-500/50 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-slate-900">
-                          {selectedQuoteIds.length} devis sélectionné
-                          {selectedQuoteIds.length > 1 ? 's' : ''}
-                        </span>
-                        <div className="flex items-center gap-3">
-                          <span className="font-bold text-orange-600 tabular-nums">
-                            {formatMoney(selectedQuotesTotalTTC, true)}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (selectedQuoteIds.length === filteredAllQuotes.length) {
-                                setSelectedQuoteIds([]);
-                              } else {
-                                setSelectedQuoteIds(filteredAllQuotes.map((q) => q.id));
-                              }
-                            }}
-                            className="text-orange-600 font-semibold hover:underline cursor-pointer"
+                      <div className="flex items-center gap-2.5 mb-5">
+                        <div className="relative flex-1 min-w-0">
+                          <select
+                            value={quotesStatusFilter}
+                            onChange={(e) =>
+                              setQuotesStatusFilter(e.target.value as 'all' | QuoteStatus)
+                            }
+                            className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-white border border-slate-200 text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900 cursor-pointer truncate shadow-sm"
                           >
-                            {selectedQuoteIds.length === filteredAllQuotes.length
-                              ? 'Tout décocher'
-                              : 'Tout cocher'}
-                          </button>
+                            <option value="all">Tous les statuts</option>
+                            <option value="Brouillon">Brouillon</option>
+                            <option value="Envoyé">Envoyé</option>
+                            <option value="Accepté">Accepté</option>
+                          </select>
+                          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+
+                        <div className="relative flex-1 min-w-0">
+                          <select
+                            value={quotesClientFilter}
+                            onChange={(e) => setQuotesClientFilter(e.target.value)}
+                            className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-white border border-slate-200 text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900 cursor-pointer truncate shadow-sm"
+                          >
+                            <option value="all">Tous les clients</option>
+                            {clients.map((c) => (
+                              <option key={c.id} value={String(c.id)}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          disabled={selectedQuoteIds.length === 0 || batchBusy}
-                          onClick={handleBatchSend}
-                          className="h-10 rounded-xl bg-[#0F294A] hover:bg-[#1a3862] disabled:opacity-40 text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          {batchBusy ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Send className="w-3.5 h-3.5" />
-                          )}
-                          <span>Marquer Envoyés</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={selectedQuoteIds.length === 0}
-                          onClick={handleBatchExportPdf}
-                          className="h-10 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 disabled:opacity-40 text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          <span>Exporter PDF</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
 
-                  {/* Liste complète des devis */}
-                  <section className="space-y-3" aria-label="Liste complète des devis">
-                    {filteredAllQuotes.length === 0 ? (
-                      <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
-                        <p className="text-sm font-semibold text-slate-900">Aucun devis correspondant</p>
-                        <p className="text-xs text-slate-500 mt-1">
-                          Modifiez vos filtres ou créez un nouveau devis.
-                        </p>
-                      </div>
-                    ) : (
-                      filteredAllQuotes.map((q) => {
-                        const cl = q.clientId ? clientMap.get(q.clientId) : null;
-                        const metaLine = cl ? `${cl.name} • ${q.number}` : q.number;
-                        const checked = selectedQuoteIds.includes(q.id);
-                        return (
-                          <article
-                            key={q.id}
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => {
-                              if (selectMode) {
-                                toggleQuoteSelection(q.id);
-                              } else {
-                                openQuotePreview(q.id);
-                              }
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                if (selectMode) toggleQuoteSelection(q.id);
-                                else openQuotePreview(q.id);
-                              }
-                            }}
-                            className={`rounded-2xl p-4 transition-all cursor-pointer border flex items-start gap-3 shadow-sm ${
-                              selectMode && checked
-                                ? 'bg-orange-50/60 border-orange-500'
-                                : 'bg-white hover:bg-slate-50 border-slate-200'
-                            }`}
-                          >
-                            {selectMode && (
-                              <div
-                                className={`w-5 h-5 mt-0.5 rounded-md flex items-center justify-center shrink-0 border ${
-                                  checked
-                                    ? 'bg-orange-500 border-orange-500 text-white'
-                                    : 'border-slate-300 bg-white text-transparent'
+                      {selectMode && (
+                        <div className="mb-4 bg-white border border-orange-500/50 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-bold text-slate-900">
+                              {selectedQuoteIds.length} devis sélectionné
+                              {selectedQuoteIds.length > 1 ? 's' : ''}
+                            </span>
+                            <div className="flex items-center gap-3">
+                              <span className="font-bold text-orange-600 tabular-nums">
+                                {formatMoney(selectedQuotesTotalTTC, true)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (selectedQuoteIds.length === filteredAllQuotes.length) {
+                                    setSelectedQuoteIds([]);
+                                  } else {
+                                    setSelectedQuoteIds(filteredAllQuotes.map((q) => q.id));
+                                  }
+                                }}
+                                className="text-orange-600 font-semibold hover:underline cursor-pointer"
+                              >
+                                {selectedQuoteIds.length === filteredAllQuotes.length
+                                  ? 'Tout décocher'
+                                  : 'Tout cocher'}
+                              </button>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              disabled={selectedQuoteIds.length === 0 || batchBusy}
+                              onClick={handleBatchSend}
+                              className="h-10 rounded-xl bg-[#0F294A] hover:bg-[#1a3862] disabled:opacity-40 text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              {batchBusy ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Send className="w-3.5 h-3.5" />
+                              )}
+                              <span>Marquer Envoyés</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={selectedQuoteIds.length === 0}
+                              onClick={handleBatchExportPdf}
+                              className="h-10 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 disabled:opacity-40 text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>Exporter PDF</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      <section className="space-y-3" aria-label="Liste complète des devis">
+                        {filteredAllQuotes.length === 0 ? (
+                          <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
+                            <p className="text-sm font-semibold text-slate-900">Aucun devis correspondant</p>
+                            <p className="text-xs text-slate-500 mt-1">
+                              Modifiez vos filtres ou créez un nouveau devis.
+                            </p>
+                          </div>
+                        ) : (
+                          filteredAllQuotes.map((q) => {
+                            const cl = q.clientId ? clientMap.get(q.clientId) : null;
+                            const metaLine = cl ? `${cl.name} • ${q.number}` : q.number;
+                            const checked = selectedQuoteIds.includes(q.id);
+                            return (
+                              <article
+                                key={q.id}
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => {
+                                  if (selectMode) {
+                                    toggleQuoteSelection(q.id);
+                                  } else {
+                                    openQuotePreview(q.id);
+                                  }
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    if (selectMode) toggleQuoteSelection(q.id);
+                                    else openQuotePreview(q.id);
+                                  }
+                                }}
+                                className={`rounded-2xl p-4 transition-all cursor-pointer border flex items-start gap-3 shadow-sm ${
+                                  selectMode && checked
+                                    ? 'bg-orange-50/60 border-orange-500'
+                                    : 'bg-white hover:bg-slate-50 border-slate-200'
                                 }`}
                               >
-                                {checked ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <Square className="w-3.5 h-3.5" />}
-                              </div>
-                            )}
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-start justify-between gap-3">
-                                <h3 className="text-[15.5px] font-bold text-slate-900 leading-snug truncate">
-                                  {q.title || 'Nouveau devis'}
-                                </h3>
-                                <StatusBadge status={q.status} />
-                              </div>
-                              <p className="text-[13px] text-slate-500 mt-1.5 truncate">{metaLine}</p>
-                              <p className="text-[16px] font-extrabold text-slate-900 mt-2.5 tabular-nums">
-                                {formatMoney(q.totalTTC, true)}
-                              </p>
-                            </div>
-                          </article>
-                        );
-                      })
-                    )}
-                  </section>
-                </>
-              ) : (
-                <>
-                  {/* Recherche factures */}
-                  <div className="relative mb-3.5">
+                                {selectMode && (
+                                  <div
+                                    className={`w-5 h-5 mt-0.5 rounded-md flex items-center justify-center shrink-0 border ${
+                                      checked
+                                        ? 'bg-orange-500 border-orange-500 text-white'
+                                        : 'border-slate-300 bg-white text-transparent'
+                                    }`}
+                                  >
+                                    {checked ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <Square className="w-3.5 h-3.5" />}
+                                  </div>
+                                )}
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-start justify-between gap-3">
+                                    <h3 className="text-[15.5px] font-bold text-slate-900 leading-snug truncate">
+                                      {q.title || 'Nouveau devis'}
+                                    </h3>
+                                    <StatusBadge status={q.status} />
+                                  </div>
+                                  <p className="text-[13px] text-slate-500 mt-1.5 truncate">{metaLine}</p>
+                                  <p className="text-[16px] font-extrabold text-slate-900 mt-2.5 tabular-nums">
+                                    {formatMoney(q.totalTTC, true)}
+                                  </p>
+                                </div>
+                              </article>
+                            );
+                          })
+                        )}
+                      </section>
+                    </>
+                  ) : (
+                    <>
+                      <div className="relative mb-3.5">
+                        <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="search"
+                          value={invoicesSearch}
+                          onChange={(e) => setInvoicesSearch(e.target.value)}
+                          placeholder="Rechercher une facture..."
+                          className="w-full h-11 pl-11 pr-4 rounded-full bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 shadow-sm"
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-2.5 mb-5">
+                        <div className="relative flex-1 min-w-0">
+                          <select
+                            value={invoicesStatusFilter}
+                            onChange={(e) =>
+                              setInvoicesStatusFilter(e.target.value as 'all' | InvoiceStatus)
+                            }
+                            className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-white border border-slate-200 text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900 cursor-pointer truncate shadow-sm"
+                          >
+                            <option value="all">Tous les statuts</option>
+                            <option value="Brouillon">Brouillon</option>
+                            <option value="Envoyée">Envoyée</option>
+                            <option value="Payée">Payée</option>
+                            <option value="En retard">En retard</option>
+                          </select>
+                          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+
+                        <div className="relative flex-1 min-w-0">
+                          <select
+                            value={invoicesClientFilter}
+                            onChange={(e) => setInvoicesClientFilter(e.target.value)}
+                            className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-white border border-slate-200 text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900 cursor-pointer truncate shadow-sm"
+                          >
+                            <option value="all">Tous les clients</option>
+                            {clients.map((c) => (
+                              <option key={c.id} value={String(c.id)}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                      </div>
+
+                      <section className="space-y-3" aria-label="Liste complète des factures">
+                        {filteredAllInvoices.length === 0 ? (
+                          <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
+                            <p className="text-sm font-semibold text-slate-900">Aucune facture trouvée</p>
+                            <p className="text-xs text-slate-500 mt-1">
+                              Convertissez un devis accepté en facture pour commencer.
+                            </p>
+                          </div>
+                        ) : (
+                          filteredAllInvoices.map((inv) => {
+                            const cl = inv.clientId ? clientMap.get(inv.clientId) : null;
+                            const metaLine = cl ? `${cl.name} • ${inv.number}` : inv.number;
+                            const stStyle = getInvoiceStatusStyle(inv.status);
+                            return (
+                              <article
+                                key={inv.id}
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => openInvoicePreview(inv.id)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    openInvoicePreview(inv.id);
+                                  }
+                                }}
+                                className="bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl p-4 transition-all cursor-pointer shadow-sm"
+                              >
+                                <div className="flex items-start justify-between gap-3">
+                                  <h3 className="text-[15.5px] font-bold text-slate-900 leading-snug truncate">
+                                    {inv.title || 'Facture'}
+                                  </h3>
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${stStyle.pill}`}
+                                  >
+                                    <span className={`w-1.5 h-1.5 rounded-full ${stStyle.dot}`} />
+                                    {inv.status}
+                                  </span>
+                                </div>
+                                <p className="text-[13px] text-slate-500 mt-1.5 truncate">{metaLine}</p>
+                                <p className="text-[16px] font-extrabold text-slate-900 mt-2.5 tabular-nums">
+                                  {formatMoney(inv.totalTTC, true)}
+                                </p>
+                              </article>
+                            );
+                          })
+                        )}
+                      </section>
+                    </>
+                  )}
+                </div>
+              ) : activeTab === 'clients' ? (
+                <div className="space-y-4 px-4 pt-4">
+                  <header className="flex items-center justify-between gap-3 mb-2">
+                    <div>
+                      <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight">Clients</h1>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {clients.length} client{clients.length > 1 ? 's' : ''} enregistré
+                        {clients.length > 1 ? 's' : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      data-tour="step-3"
+                      onClick={() => setClientModalState({ open: true, client: null })}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-sm font-semibold text-white shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4 stroke-[2.5]" />
+                      <span>Nouveau client</span>
+                    </button>
+                  </header>
+
+                  <div className="relative mb-5">
                     <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="search"
-                      value={invoicesSearch}
-                      onChange={(e) => setInvoicesSearch(e.target.value)}
-                      placeholder="Rechercher une facture..."
+                      value={clientsSearch}
+                      onChange={(e) => setClientsSearch(e.target.value)}
+                      placeholder="Rechercher un client, téléphone, adresse..."
                       className="w-full h-11 pl-11 pr-4 rounded-full bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 shadow-sm"
                     />
                   </div>
 
-                  {/* Filtres factures */}
-                  <div className="flex items-center gap-2.5 mb-5">
-                    <div className="relative flex-1 min-w-0">
-                      <select
-                        value={invoicesStatusFilter}
-                        onChange={(e) =>
-                          setInvoicesStatusFilter(e.target.value as 'all' | InvoiceStatus)
-                        }
-                        className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-white border border-slate-200 text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900 cursor-pointer truncate shadow-sm"
-                      >
-                        <option value="all">Tous les statuts</option>
-                        <option value="Brouillon">Brouillon</option>
-                        <option value="Envoyée">Envoyée</option>
-                        <option value="Payée">Payée</option>
-                        <option value="En retard">En retard</option>
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
-
-                    <div className="relative flex-1 min-w-0">
-                      <select
-                        value={invoicesClientFilter}
-                        onChange={(e) => setInvoicesClientFilter(e.target.value)}
-                        className="custom-select w-full h-10 pl-4 pr-9 rounded-full bg-white border border-slate-200 text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900 cursor-pointer truncate shadow-sm"
-                      >
-                        <option value="all">Tous les clients</option>
-                        {clients.map((c) => (
-                          <option key={c.id} value={String(c.id)}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
-                  </div>
-
-                  {/* Liste des factures */}
-                  <section className="space-y-3" aria-label="Liste complète des factures">
-                    {filteredAllInvoices.length === 0 ? (
+                  <section className="space-y-3" aria-label="Liste des clients">
+                    {filteredClients.length === 0 ? (
                       <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
-                        <p className="text-sm font-semibold text-slate-900">Aucune facture trouvée</p>
+                        <p className="text-sm font-semibold text-slate-900">Aucun client trouvé</p>
                         <p className="text-xs text-slate-500 mt-1">
-                          Convertissez un devis accepté en facture pour commencer.
+                          Ajoutez un client ou dictez son nom lors de la création d&apos;un devis.
                         </p>
                       </div>
                     ) : (
-                      filteredAllInvoices.map((inv) => {
-                        const cl = inv.clientId ? clientMap.get(inv.clientId) : null;
-                        const metaLine = cl ? `${cl.name} • ${inv.number}` : inv.number;
-                        const stStyle = getInvoiceStatusStyle(inv.status);
+                      filteredClients.map((c) => {
+                        const clientQuotes = quotes.filter((q) => q.clientId === c.id);
+                        const totalClient = clientQuotes.reduce(
+                          (acc, q) => acc + (Number(q.totalTTC) || 0),
+                          0,
+                        );
                         return (
                           <article
-                            key={inv.id}
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => openInvoicePreview(inv.id)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                openInvoicePreview(inv.id);
-                              }
-                            }}
-                            className="bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl p-4 transition-all cursor-pointer shadow-sm"
+                            key={c.id}
+                            className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm"
                           >
                             <div className="flex items-start justify-between gap-3">
-                              <h3 className="text-[15.5px] font-bold text-slate-900 leading-snug truncate">
-                                {inv.title || 'Facture'}
-                              </h3>
-                              <span
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${stStyle.pill}`}
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-11 h-11 rounded-full bg-orange-50 border border-orange-200 text-orange-600 flex items-center justify-center text-sm font-bold shrink-0">
+                                  {getClientInitials(c.name)}
+                                </div>
+                                <div className="min-w-0">
+                                  <h3 className="text-[15.5px] font-bold text-slate-900 truncate">
+                                    {c.name}
+                                  </h3>
+                                  <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                                    {clientQuotes.length} devis • {formatMoney(totalClient, false)}
+                                  </p>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setClientModalState({ open: true, client: c })}
+                                aria-label={`Modifier ${c.name}`}
+                                className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
                               >
-                                <span className={`w-1.5 h-1.5 rounded-full ${stStyle.dot}`} />
-                                {inv.status}
-                              </span>
+                                <Pencil className="w-4 h-4" />
+                              </button>
                             </div>
-                            <p className="text-[13px] text-slate-500 mt-1.5 truncate">{metaLine}</p>
-                            <p className="text-[16px] font-extrabold text-slate-900 mt-2.5 tabular-nums">
-                              {formatMoney(inv.totalTTC, true)}
-                            </p>
+
+                            {(c.phone || c.email || c.address) && (
+                              <div className="mt-3.5 pt-3 border-t border-slate-100 space-y-1.5 text-[13px] text-slate-600">
+                                {c.phone && (
+                                  <div className="flex items-center gap-2.5">
+                                    <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                    <a
+                                      href={`tel:${c.phone.replace(/\s+/g, '')}`}
+                                      className="hover:text-orange-500 font-medium"
+                                    >
+                                      {c.phone}
+                                    </a>
+                                  </div>
+                                )}
+                                {c.email && (
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                    <span className="truncate">{c.email}</span>
+                                  </div>
+                                )}
+                                {c.address && (
+                                  <div className="flex items-start gap-2.5">
+                                    <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                                    <span className="text-slate-500 leading-snug">{c.address}</span>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            <div className="mt-3.5 flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setQuotesClientFilter(String(c.id));
+                                  setQuotesStatusFilter('all');
+                                  setQuotesSearch('');
+                                  setActiveTab('quotes');
+                                }}
+                                className="flex-1 h-9 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 shadow-xs cursor-pointer"
+                              >
+                                Voir ses devis ({clientQuotes.length})
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditorState({
+                                    mode: 'create',
+                                    quote: null,
+                                    prefillClientId: c.id,
+                                  })
+                                }
+                                className="h-9 px-3.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-xs font-semibold text-orange-600 whitespace-nowrap cursor-pointer"
+                              >
+                                + Devis
+                              </button>
+                            </div>
                           </article>
                         );
                       })
                     )}
                   </section>
-                </>
-              )}
-            </div>
-          ) : activeTab === 'clients' ? (
-            <div className="space-y-4 px-4 pt-4">
-              <header className="flex items-center justify-between gap-3 mb-2">
-                <div>
-                  <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight">Clients</h1>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {clients.length} client{clients.length > 1 ? 's' : ''} enregistré
-                    {clients.length > 1 ? 's' : ''}
-                  </p>
                 </div>
-                <button
-                  type="button"
-                  data-tour="step-3"
-                  onClick={() => setClientModalState({ open: true, client: null })}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-sm font-semibold text-white shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Plus className="w-4 h-4 stroke-[2.5]" />
-                  <span>Nouveau client</span>
-                </button>
-              </header>
-
-              <div className="relative mb-5">
-                <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="search"
-                  value={clientsSearch}
-                  onChange={(e) => setClientsSearch(e.target.value)}
-                  placeholder="Rechercher un client, téléphone, adresse..."
-                  className="w-full h-11 pl-11 pr-4 rounded-full bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 shadow-sm"
+              ) : (
+                <ProfileView
+                  profile={profile}
+                  defaultServices={defaultServices}
+                  userEmail={authUser.email || ''}
+                  onProfileUpdated={(updated) => setProfile(updated)}
+                  onServicesUpdated={(updated) => setDefaultServices(updated)}
+                  onToast={showToast}
+                  onTriggerInstall={async () => {
+                    if (deferredPrompt) {
+                      deferredPrompt.prompt();
+                      const { outcome } = await deferredPrompt.userChoice;
+                      if (outcome === 'accepted') {
+                        setDeferredPrompt(null);
+                      }
+                    } else {
+                      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+                      if (isIos) {
+                        showToast("Sur iPhone : Appuyez sur Partager (⎋) puis 'Sur l'écran d'accueil' (➕).", 'info');
+                      } else {
+                        showToast("Menu du navigateur > 'Ajouter à l'écran d'accueil'.", 'info');
+                      }
+                    }
+                  }}
                 />
-              </div>
+              )}
+            </main>
 
-              <section className="space-y-3" aria-label="Liste des clients">
-                {filteredClients.length === 0 ? (
-                  <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
-                    <p className="text-sm font-semibold text-slate-900">Aucun client trouvé</p>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Ajoutez un client ou dictez son nom lors de la création d&apos;un devis.
-                    </p>
-                  </div>
-                ) : (
-                  filteredClients.map((c) => {
-                    const clientQuotes = quotes.filter((q) => q.clientId === c.id);
-                    const totalClient = clientQuotes.reduce(
-                      (acc, q) => acc + (Number(q.totalTTC) || 0),
-                      0,
-                    );
-                    return (
-                      <article
-                        key={c.id}
-                        className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-11 h-11 rounded-full bg-orange-50 border border-orange-200 text-orange-600 flex items-center justify-center text-sm font-bold shrink-0">
-                              {getClientInitials(c.name)}
-                            </div>
-                            <div className="min-w-0">
-                              <h3 className="text-[15.5px] font-bold text-slate-900 truncate">
-                                {c.name}
-                              </h3>
-                              <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-                                {clientQuotes.length} devis • {formatMoney(totalClient, false)}
-                              </p>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setClientModalState({ open: true, client: c })}
-                            aria-label={`Modifier ${c.name}`}
-                            className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                        </div>
-
-                        {(c.phone || c.email || c.address) && (
-                          <div className="mt-3.5 pt-3 border-t border-slate-100 space-y-1.5 text-[13px] text-slate-600">
-                            {c.phone && (
-                              <div className="flex items-center gap-2.5">
-                                <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                <a
-                                  href={`tel:${c.phone.replace(/\s+/g, '')}`}
-                                  className="hover:text-orange-500 font-medium"
-                                >
-                                  {c.phone}
-                                </a>
-                              </div>
-                            )}
-                            {c.email && (
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                <span className="truncate">{c.email}</span>
-                              </div>
-                            )}
-                            {c.address && (
-                              <div className="flex items-start gap-2.5">
-                                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                                <span className="text-slate-500 leading-snug">{c.address}</span>
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        <div className="mt-3.5 flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setQuotesClientFilter(String(c.id));
-                              setQuotesStatusFilter('all');
-                              setQuotesSearch('');
-                              setActiveTab('quotes');
-                            }}
-                            className="flex-1 h-9 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 shadow-xs cursor-pointer"
-                          >
-                            Voir ses devis ({clientQuotes.length})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setEditorState({
-                                mode: 'create',
-                                quote: null,
-                                prefillClientId: c.id,
-                              })
-                            }
-                            className="h-9 px-3.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-xs font-semibold text-orange-600 whitespace-nowrap cursor-pointer"
-                          >
-                            + Devis
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })
-                )}
-              </section>
-            </div>
-          ) : activeTab === 'payments' ? (
-            <PaymentsTrackingView
-              invoices={invoices}
-              clients={clients}
-              payments={payments}
-              profile={profile}
-              onPaymentCreated={(p) => setPayments((prev) => [p, ...prev])}
-              onPaymentDeleted={(id) => setPayments((prev) => prev.filter((p) => p.id !== id))}
-              onToast={showToast}
-            />
-          ) : (
-            <ProfileView
-                profile={profile}
-                defaultServices={defaultServices}
-                userEmail={authUser.email || ''}
-                onProfileUpdated={(updated) => setProfile(updated)}
-                onServicesUpdated={(updated) => setDefaultServices(updated)}
-                onToast={showToast}
-              />
-          )}
-        </main>
-
-        {/* Barre de navigation inférieure (Bottom Navigation Bar) */}
-        <nav
-          aria-label="Navigation principale"
-          className="fixed bottom-3 left-3 right-3 max-w-[calc(28rem-1.5rem)] mx-auto bg-white rounded-2xl shadow-lg border border-slate-100 z-30 px-3 py-2 flex items-center justify-around pointer-events-auto"
-        >
-          {[
-            { id: 'home', label: 'Accueil', Icon: Home },
-            { id: 'quotes', label: 'Devis', Icon: FileText },
-            { id: 'clients', label: 'Clients', Icon: Users },
-            { id: 'payments', label: 'Paiements', Icon: CreditCard },
-            { id: 'profile', label: 'Mon Profil', Icon: UserIcon },
-          ].map(({ id, label, Icon }) => {
-            const active = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  setActiveTab(id as any);
-                  if (id !== 'quotes') {
-                    setSelectMode(false);
-                    setSelectedQuoteIds([]);
-                  }
-                  window.scrollTo({ top: 0, behavior: 'instant' });
-                }}
-                className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-colors cursor-pointer ${
-                  active ? 'text-orange-500 font-bold' : 'text-slate-500 hover:text-slate-900 font-medium'
-                }`}
-              >
-                {active && <span className="w-1.5 h-1.5 rounded-full bg-orange-500 mb-0.5 shrink-0" />}
-                <Icon className={`w-5 h-5 ${active ? 'stroke-[2.5]' : 'stroke-[1.7]'}`} />
-                <span className="text-[11px] mt-0.5 tracking-tight">{label}</span>
-              </button>
-            );
-          })}
-        </nav>
+            {/* Barre de navigation inférieure (Bottom Navigation Bar) */}
+            <nav
+              aria-label="Navigation principale"
+              className="fixed bottom-3 left-3 right-3 max-w-[calc(28rem-1.5rem)] mx-auto bg-white rounded-2xl shadow-lg border border-slate-100 z-30 px-3 py-2 flex items-center justify-around pointer-events-auto"
+            >
+              {[
+                { id: 'home', label: 'Accueil', Icon: Home },
+                { id: 'quotes', label: 'Devis', Icon: FileText },
+                { id: 'clients', label: 'Clients', Icon: Users },
+                { id: 'profile', label: 'Mon Profil', Icon: UserIcon },
+              ].map(({ id, label, Icon }) => {
+                const active = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(id as any);
+                      if (id !== 'quotes') {
+                        setSelectMode(false);
+                        setSelectedQuoteIds([]);
+                      }
+                      window.scrollTo({ top: 0, behavior: 'instant' });
+                    }}
+                    className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-colors cursor-pointer ${
+                      active ? 'text-orange-500 font-bold' : 'text-slate-500 hover:text-slate-900 font-medium'
+                    }`}
+                  >
+                    {active && <span className="w-1.5 h-1.5 rounded-full bg-orange-500 mb-0.5 shrink-0" />}
+                    <Icon className={`w-5 h-5 ${active ? 'stroke-[2.5]' : 'stroke-[1.7]'}`} />
+                    <span className="text-[11px] mt-0.5 tracking-tight">{label}</span>
+                  </button>
+                );
+              })}
+            </nav>
           </>
         )}
 
-        {/* Modale Dictée Vocale + IA Gemini */}
         {showVoiceModal && (
           <VoiceGeneratorModal
             onClose={() => setShowVoiceModal(false)}
@@ -1727,13 +1754,11 @@ export default function App() {
                   ? `Devis ${createdQuote.number} et client créés par l'IA.`
                   : `Devis ${createdQuote.number} structuré par l'IA.`,
               );
-              // Ouvre immédiatement l'écran d'aperçu A4 & d'envoi du devis généré
               openQuotePreview(createdQuote.id, true);
             }}
           />
         )}
 
-        {/* Modale Aperçu & Éditeur de devis */}
         {editorState && (
           <QuoteEditorModal
             mode={editorState.mode}
@@ -1771,7 +1796,6 @@ export default function App() {
           />
         )}
 
-        {/* Modale Client */}
         {clientModalState.open && (
           <ClientFormModal
             client={clientModalState.client}
@@ -1794,7 +1818,6 @@ export default function App() {
             onToast={showToast}
           />
         )}
-
 
         {interactiveTourStep !== null && (
           <InteractiveTutorialTour

@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import {
   Briefcase,
   ChevronDown,
+  Download,
   Eye,
   FileText,
   Image as ImageIcon,
@@ -32,6 +33,7 @@ interface ProfileViewProps {
   onProfileUpdated: (profile: ArtisanProfile) => void;
   onServicesUpdated: (services: DefaultService[]) => void;
   onToast: (message: string, type?: 'success' | 'error' | 'info') => void;
+  onTriggerInstall?: () => void;
 }
 
 const PDF_TEMPLATES: { id: QuoteTemplate; name: string; desc: string; badge: string }[] = [
@@ -70,6 +72,7 @@ export function ProfileView({
   onProfileUpdated,
   onServicesUpdated,
   onToast,
+  onTriggerInstall,
 }: ProfileViewProps) {
   const [subTab, setSubTab] = useState<'company' | 'logo' | 'rates' | 'templates'>('company');
   const [form, setForm] = useState<ArtisanProfile>(profile);
@@ -266,6 +269,39 @@ export function ProfileView({
           </p>
         </div>
       </div>
+
+      {/* Carte d'installation de l'application mobile (visible uniquement si non installé) */}
+      {!(window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true) && (
+        <div className="bg-gradient-to-r from-orange-500/10 to-amber-500/10 border border-orange-200/80 rounded-2xl p-4 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <Download className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h4 className="text-xs font-bold text-slate-950">Application mobile Devisy</h4>
+              <p className="text-[11px] text-slate-600 truncate">Installez l&apos;app sur votre téléphone pour un accès direct.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (onTriggerInstall) {
+                onTriggerInstall();
+              } else {
+                const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+                if (isIos) {
+                  onToast("Sur iPhone : Appuyez sur Partager (⎋) puis 'Sur l'écran d'accueil' (➕).", 'info');
+                } else {
+                  onToast("Menu du navigateur > 'Ajouter à l'écran d'accueil'.", 'info');
+                }
+              }
+            }}
+            className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs transition-all shadow-xs shrink-0 cursor-pointer"
+          >
+            Installer
+          </button>
+        </div>
+      )}
 
       {/* Sous-onglets Entreprise / Mon Logo / Tarifs / Modèles PDF */}
       <div className={`flex items-center gap-1.5 p-1.5 rounded-2xl ${subTabContainerCls} border overflow-x-auto no-scrollbar`}>
@@ -932,6 +968,8 @@ export function ProfileView({
                     totalHT: 780,
                     totalTTC: 936,
                     depositPercent: 30,
+                    discountPercent: 0,
+                    isSubcontracting: false,
                     includePhotosInPdf: false,
                     lines: [
                       { designation: 'Audit et analyse initiale des besoins', qty: 1, unit: 'forfait', unitPrice: 380 },

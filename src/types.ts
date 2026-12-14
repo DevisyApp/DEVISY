@@ -86,6 +86,8 @@ export interface Quote {
   totalHT: number;
   totalTTC: number;
   depositPercent: number;
+  discountPercent: number;
+  isSubcontracting?: boolean;
   includePhotosInPdf: boolean;
   lines: QuoteLine[];
   photos: QuotePhoto[];
@@ -106,6 +108,8 @@ export interface Invoice {
   totalHT: number;
   totalTTC: number;
   depositPercent: number;
+  discountPercent: number;
+  isSubcontracting?: boolean;
   includePhotosInPdf: boolean;
   lines: QuoteLine[];
   photos: QuotePhoto[];

@@ -96,6 +96,8 @@ function toQuote(row: typeof quotes.$inferSelect): Quote {
     totalHT: Number(row.totalHT),
     totalTTC: Number(row.totalTTC),
     depositPercent: Number(row.depositPercent),
+    discountPercent: Number(row.discountPercent) || 0,
+    isSubcontracting: Boolean(row.isSubcontracting),
     includePhotosInPdf: Boolean(row.includePhotosInPdf),
     lines: Array.isArray(row.lines) ? row.lines : [],
     photos: Array.isArray(row.photos) ? row.photos : [],
@@ -132,6 +134,8 @@ function toInvoice(row: typeof invoices.$inferSelect): Invoice {
     totalHT: Number(row.totalHT),
     totalTTC: Number(row.totalTTC),
     depositPercent: Number(row.depositPercent),
+    discountPercent: Number(row.discountPercent) || 0,
+    isSubcontracting: Boolean(row.isSubcontracting),
     includePhotosInPdf: Boolean(row.includePhotosInPdf),
     lines: Array.isArray(row.lines) ? row.lines : [],
     photos: Array.isArray(row.photos) ? row.photos : [],
@@ -489,6 +493,8 @@ export async function createQuoteRecord(
     totalHT: number;
     totalTTC: number;
     depositPercent: number;
+    discountPercent?: number;
+    isSubcontracting?: boolean;
     includePhotosInPdf: boolean;
     lines: QuoteLine[];
     photos: QuotePhoto[];
@@ -530,6 +536,8 @@ export async function createQuoteRecord(
         totalHT: Number(input.totalHT) || 0,
         totalTTC: Number(input.totalTTC) || 0,
         depositPercent: Math.min(100, Math.max(0, Number(input.depositPercent) || 0)),
+        discountPercent: Number.isFinite(Number(input.discountPercent)) ? Math.min(100, Math.max(0, Number(input.discountPercent))) : 0,
+        isSubcontracting: Boolean(input.isSubcontracting),
         includePhotosInPdf: Boolean(input.includePhotosInPdf),
         lines: Array.isArray(input.lines) ? input.lines : [],
         photos: Array.isArray(input.photos) ? input.photos : [],
@@ -558,6 +566,8 @@ export async function updateQuoteRecord(
     totalHT: number;
     totalTTC: number;
     depositPercent: number;
+    discountPercent?: number;
+    isSubcontracting?: boolean;
     includePhotosInPdf: boolean;
     lines: QuoteLine[];
     photos: QuotePhoto[];
@@ -596,6 +606,8 @@ export async function updateQuoteRecord(
         totalHT: Number(input.totalHT) || 0,
         totalTTC: Number(input.totalTTC) || 0,
         depositPercent: Math.min(100, Math.max(0, Number(input.depositPercent) || 0)),
+        discountPercent: Number.isFinite(Number(input.discountPercent)) ? Math.min(100, Math.max(0, Number(input.discountPercent))) : 0,
+        isSubcontracting: Boolean(input.isSubcontracting),
         includePhotosInPdf: Boolean(input.includePhotosInPdf),
         lines: Array.isArray(input.lines) ? input.lines : [],
         photos: Array.isArray(input.photos) ? input.photos : [],
@@ -729,6 +741,8 @@ export async function createInvoiceRecord(
     totalHT: number;
     totalTTC: number;
     depositPercent: number;
+    discountPercent?: number;
+    isSubcontracting?: boolean;
     includePhotosInPdf: boolean;
     lines: QuoteLine[];
     photos: QuotePhoto[];
@@ -771,6 +785,8 @@ export async function createInvoiceRecord(
         totalHT: Number(input.totalHT) || 0,
         totalTTC: Number(input.totalTTC) || 0,
         depositPercent: Math.min(100, Math.max(0, Number(input.depositPercent) || 0)),
+        discountPercent: Number.isFinite(Number(input.discountPercent)) ? Math.min(100, Math.max(0, Number(input.discountPercent))) : 0,
+        isSubcontracting: Boolean(input.isSubcontracting),
         includePhotosInPdf: Boolean(input.includePhotosInPdf),
         lines: Array.isArray(input.lines) ? input.lines : [],
         photos: Array.isArray(input.photos) ? input.photos : [],
@@ -800,6 +816,8 @@ export async function updateInvoiceRecord(
     totalHT: number;
     totalTTC: number;
     depositPercent: number;
+    discountPercent?: number;
+    isSubcontracting?: boolean;
     includePhotosInPdf: boolean;
     lines: QuoteLine[];
     photos: QuotePhoto[];
@@ -838,6 +856,8 @@ export async function updateInvoiceRecord(
         totalHT: Number(input.totalHT) || 0,
         totalTTC: Number(input.totalTTC) || 0,
         depositPercent: Math.min(100, Math.max(0, Number(input.depositPercent) || 0)),
+        discountPercent: Number.isFinite(Number(input.discountPercent)) ? Math.min(100, Math.max(0, Number(input.discountPercent))) : 0,
+        isSubcontracting: Boolean(input.isSubcontracting),
         includePhotosInPdf: Boolean(input.includePhotosInPdf),
         lines: Array.isArray(input.lines) ? input.lines : [],
         photos: Array.isArray(input.photos) ? input.photos : [],
@@ -909,6 +929,8 @@ export async function convertQuoteToInvoiceRecord(uid: string, quoteId: number):
       totalHT: Number(q.totalHT),
       totalTTC: Number(q.totalTTC),
       depositPercent: Number(q.depositPercent),
+      discountPercent: Number(q.discountPercent) || 0,
+      isSubcontracting: Boolean(q.isSubcontracting),
       includePhotosInPdf: Boolean(q.includePhotosInPdf),
       lines: Array.isArray(q.lines) ? q.lines : [],
       photos: Array.isArray(q.photos) ? q.photos : [],

@@ -143,9 +143,16 @@ export function QuoteA4Sheet({ quote, profile, client, docType = 'quote' }: Quot
   const cfg = TEMPLATE_CONFIGS[activeTemplate] || TEMPLATE_CONFIGS.classique;
   const isInvoice = docType === 'invoice';
 
-  const totalHT = Number(quote.totalHT) || 0;
-  const totalTTC = Number(quote.totalTTC) || 0;
-  const vatAmount = Math.max(0, totalTTC - totalHT);
+  const sumHT =
+    quote.lines && quote.lines.length > 0
+      ? quote.lines.reduce((acc, l) => acc + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0)
+      : (Number(quote.totalHT) || 0) / (1 - (Number(quote.discountPercent) || 0) / 100);
+
+  const discountPct = Number(quote.discountPercent) || 0;
+  const discountAmount = sumHT * (discountPct / 100);
+  const netHT = discountPct > 0 ? sumHT - discountAmount : (Number(quote.totalHT) || sumHT);
+  const totalTTC = Number(quote.totalTTC) || (quote.isSubcontracting ? netHT : netHT * (1 + (Number(quote.vatRate) || 0) / 100));
+  const vatAmount = quote.isSubcontracting ? 0 : Math.max(0, totalTTC - netHT);
   const depositPct = Number(quote.depositPercent) || 0;
   const depositAmount = (totalTTC * depositPct) / 100;
   const remainingAmount = Math.max(0, totalTTC - depositAmount);
@@ -158,7 +165,7 @@ export function QuoteA4Sheet({ quote, profile, client, docType = 'quote' }: Quot
             designation: quote.title || 'Prestation de chantier',
             qty: 1,
             unit: 'forfait',
-            unitPrice: totalHT,
+            unitPrice: netHT,
           },
         ];
 
@@ -329,17 +336,39 @@ export function QuoteA4Sheet({ quote, profile, client, docType = 'quote' }: Quot
           <div className={`col-span-6 min-w-0 border ${cfg.borderCol} rounded-md overflow-hidden bg-white`}>
             <div className="px-2.5 py-1.5 space-y-1 text-[9.5px]">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#475569]">Total HT</span>
+                <span className="text-[#475569]">Sous-total HT</span>
                 <span className="font-bold text-[#0F172A] tabular-nums whitespace-nowrap">
-                  {formatMoneySpaced(totalHT)}
+                  {formatMoneySpaced(sumHT)}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[#475569]">TVA ({quote.vatRate}%)</span>
-                <span className="font-bold text-[#0F172A] tabular-nums whitespace-nowrap">
-                  {formatMoneySpaced(vatAmount)}
-                </span>
-              </div>
+              {discountPct > 0 && (
+                <>
+                  <div className="flex items-center justify-between gap-2 text-orange-600 font-medium">
+                    <span>Remise ({discountPct}%)</span>
+                    <span className="tabular-nums whitespace-nowrap">
+                      -{formatMoneySpaced(discountAmount)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#475569]">Total HT après remise</span>
+                    <span className="font-bold text-[#0F172A] tabular-nums whitespace-nowrap">
+                      {formatMoneySpaced(netHT)}
+                    </span>
+                  </div>
+                </>
+              )}
+              {quote.isSubcontracting ? (
+                <div className="text-[7.5px] text-amber-800 italic py-1 leading-snug border-t border-b border-amber-200 bg-amber-50 px-1 my-0.5">
+                  Autoliquidation de la TVA – Article 283-2 nonies du CGI (TVA due par le preneur)
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#475569]">TVA ({quote.vatRate}%)</span>
+                  <span className="font-bold text-[#0F172A] tabular-nums whitespace-nowrap">
+                    {formatMoneySpaced(vatAmount)}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className={`${cfg.primaryBg} text-white px-2.5 py-2 flex items-center justify-between gap-2`}>

@@ -150,6 +150,12 @@ export function QuoteEditorModal({
       ? String(quote.depositPercent)
       : String(profile.defaultDeposit || 30),
   );
+  const [discountPercent, setDiscountPercent] = useState<string>(
+    isEdit ? String(quote.discountPercent ?? 0) : '0',
+  );
+  const [isSubcontracting, setIsSubcontracting] = useState<boolean>(
+    isEdit ? Boolean(quote.isSubcontracting) : false,
+  );
   const [photos, setPhotos] = useState<QuotePhoto[]>(
     isEdit ? quote.photos : [],
   );
@@ -179,18 +185,23 @@ export function QuoteEditorModal({
         (acc, l) => acc + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0),
         0,
       );
-      const sumTTC = sumHT * (1 + vatRate / 100);
       setTotalHT(sumHT.toFixed(2));
-      setTotalTTC(sumTTC.toFixed(2));
     }
-  }, [lines, vatRate]);
+  }, [lines]);
 
-  const numericHT = parseFloat(totalHT) || 0;
-  const numericTTC = parseFloat(totalTTC) || 0;
-  const numericVat = Math.max(0, numericTTC - numericHT);
+  const sumHT = lines.length > 0
+    ? lines.reduce((acc, l) => acc + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0)
+    : parseFloat(totalHT) || 0;
+  const numericDiscountPct = Math.min(100, Math.max(0, parseFloat(discountPercent) || 0));
+  const discountAmount = sumHT * (numericDiscountPct / 100);
+  const newSubtotalHT = Math.max(0, sumHT - discountAmount);
+  const effectiveVatRate = isSubcontracting ? 0 : vatRate;
+  const vatAmount = newSubtotalHT * (effectiveVatRate / 100);
+  const finalTTC = newSubtotalHT + vatAmount;
+
   const numericDepositPct = Math.min(100, Math.max(0, parseFloat(depositPercent) || 0));
-  const depositAmount = (numericTTC * numericDepositPct) / 100;
-  const remainingAmount = Math.max(0, numericTTC - depositAmount);
+  const depositAmount = (finalTTC * numericDepositPct) / 100;
+  const remainingAmount = Math.max(0, finalTTC - depositAmount);
 
   const selectedClient =
     clients.find((c) => String(c.id) === clientId) || null;
@@ -265,29 +276,28 @@ export function QuoteEditorModal({
     const cleanLines = lines.filter(
       (l) => l.designation.trim() !== '' || Number(l.unitPrice) > 0,
     );
-    const finalHT =
+    const baseSum =
       cleanLines.length > 0
-        ? Number(
-            cleanLines
-              .reduce((acc, l) => acc + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0)
-              .toFixed(2),
-          )
-        : Number((parseFloat(totalHT) || 0).toFixed(2));
-    const finalTTC =
-      cleanLines.length > 0
-        ? Number((finalHT * (1 + vatRate / 100)).toFixed(2))
-        : Number((parseFloat(totalTTC) || finalHT * (1 + vatRate / 100)).toFixed(2));
+        ? cleanLines.reduce((acc, l) => acc + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0)
+        : (parseFloat(totalHT) || 0);
+    const finalDiscountPct = Math.min(100, Math.max(0, parseFloat(discountPercent) || 0));
+    const finalDiscountAmt = baseSum * (finalDiscountPct / 100);
+    const finalHT = Math.max(0, baseSum - finalDiscountAmt);
+    const finalVatRate = isSubcontracting ? 0 : vatRate;
+    const finalTTC = Number((finalHT * (1 + finalVatRate / 100)).toFixed(2));
 
     return {
       title: title.trim() || 'Nouveau devis',
       clientId: clientId ? Number(clientId) : null,
       status,
-      vatRate,
+      vatRate: finalVatRate,
       validUntil: validUntil || getDefaultValidUntilISO(),
       createdAt: createdAt || getTodayISO(),
-      totalHT: finalHT,
+      totalHT: Number(finalHT.toFixed(2)),
       totalTTC: finalTTC,
       depositPercent: numericDepositPct,
+      discountPercent: finalDiscountPct,
+      isSubcontracting,
       includePhotosInPdf,
       lines: cleanLines,
       photos,
@@ -569,18 +579,57 @@ export function QuoteEditorModal({
               </div>
 
               {/* Taux TVA global */}
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-700">Taux de TVA applicable</span>
-                <select
-                  value={String(vatRate)}
-                  onChange={(e) => handleVatChange(parseFloat(e.target.value))}
-                  className="custom-select h-9 px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-slate-900 cursor-pointer"
-                >
-                  <option value="0">TVA 0% (Franchise)</option>
-                  <option value="5.5">TVA 5.5%</option>
-                  <option value="10">TVA 10%</option>
-                  <option value="20">TVA 20%</option>
-                </select>
+              <div className="space-y-3">
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700">Taux de TVA applicable</span>
+                  <select
+                    disabled={isSubcontracting}
+                    value={String(vatRate)}
+                    onChange={(e) => handleVatChange(parseFloat(e.target.value))}
+                    className="custom-select h-9 px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-slate-900 cursor-pointer disabled:opacity-50"
+                  >
+                    <option value="0">TVA 0% (Franchise)</option>
+                    <option value="5.5">TVA 5.5%</option>
+                    <option value="10">TVA 10%</option>
+                    <option value="20">TVA 20%</option>
+                  </select>
+                </div>
+
+                {/* Option Remise (%) */}
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700">Remise globale (%)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="any"
+                    value={discountPercent}
+                    onChange={(e) => setDiscountPercent(e.target.value)}
+                    className="w-24 h-9 px-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-900 text-center tabular-nums focus:outline-none focus:border-slate-900"
+                  />
+                </div>
+
+                {/* Option Sous-traitance (Autoliquidation de la TVA) */}
+                <label className="flex items-center gap-2.5 cursor-pointer select-none bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
+                  <input
+                    type="checkbox"
+                    checked={isSubcontracting}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setIsSubcontracting(checked);
+                      if (checked) {
+                        setVatRate(0);
+                      } else {
+                        setVatRate(Number.isFinite(Number(profile.defaultVat)) ? Number(profile.defaultVat) : 10);
+                      }
+                    }}
+                    className="w-4 h-4 rounded border-slate-300 text-orange-500 accent-orange-500 cursor-pointer"
+                  />
+                  <div>
+                    <span className="text-xs font-bold text-slate-900 block">Sous-traitance (Autoliquidation de la TVA)</span>
+                    <span className="text-[11px] text-slate-500 block">TVA à 0% et mention légale obligatoire</span>
+                  </div>
+                </label>
               </div>
 
               {/* Boutons rapides Main-d'œuvre & Déplacement */}
@@ -747,16 +796,34 @@ export function QuoteEditorModal({
                 </div>
                 <div className="pt-2 border-t border-slate-200 space-y-1.5 text-xs">
                   <div className="flex justify-between text-slate-600">
-                    <span>Total HT</span>
-                    <span className="font-semibold text-slate-900 tabular-nums">{formatMoneySpaced(numericHT)}</span>
+                    <span>Sous-total HT</span>
+                    <span className="font-semibold text-slate-900 tabular-nums">{formatMoneySpaced(sumHT)}</span>
                   </div>
-                  <div className="flex justify-between text-slate-600">
-                    <span>TVA ({vatRate}%)</span>
-                    <span className="font-semibold text-slate-900 tabular-nums">{formatMoneySpaced(numericVat)}</span>
-                  </div>
+                  {numericDiscountPct > 0 && (
+                    <>
+                      <div className="flex justify-between text-orange-600 font-medium">
+                        <span>Remise ({numericDiscountPct}%)</span>
+                        <span className="tabular-nums font-bold">-{formatMoneySpaced(discountAmount)}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Total HT après remise</span>
+                        <span className="font-semibold text-slate-900 tabular-nums">{formatMoneySpaced(newSubtotalHT)}</span>
+                      </div>
+                    </>
+                  )}
+                  {isSubcontracting ? (
+                    <div className="text-[10px] text-amber-800 italic py-1 px-2 bg-amber-50 border border-amber-200 rounded-lg">
+                      Autoliquidation de la TVA – Article 283-2 nonies du CGI (TVA due par le preneur)
+                    </div>
+                  ) : (
+                    <div className="flex justify-between text-slate-600">
+                      <span>TVA ({vatRate}%)</span>
+                      <span className="font-semibold text-slate-900 tabular-nums">{formatMoneySpaced(vatAmount)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between items-baseline pt-2 border-t border-slate-200 font-bold text-slate-900 text-sm">
                     <span>Total TTC</span>
-                    <span className="text-lg tabular-nums text-orange-600">{formatMoneySpaced(numericTTC)}</span>
+                    <span className="text-lg tabular-nums text-orange-600">{formatMoneySpaced(finalTTC)}</span>
                   </div>
                   {numericDepositPct > 0 && (
                     <div className="flex justify-between text-xs text-orange-600 font-medium pt-1">

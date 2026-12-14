@@ -453,16 +453,22 @@ function buildDocumentPdf(
   y += 7;
 
   // Totaux
-  const totalHT = Number(docItem.totalHT) || 0;
-  const totalTTC = Number(docItem.totalTTC) || 0;
-  const vatAmount = Math.max(0, totalTTC - totalHT);
+  const sumHT =
+    rows.reduce((acc, l) => acc + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0);
+  const discountPct = Number(docItem.discountPercent) || 0;
+  const discountAmount = sumHT * (discountPct / 100);
+  const netHT = discountPct > 0 ? sumHT - discountAmount : (Number(docItem.totalHT) || sumHT);
+  const totalTTC = Number(docItem.totalTTC) || (docItem.isSubcontracting ? netHT : netHT * (1 + (Number(docItem.vatRate) || 0) / 100));
+  const vatAmount = docItem.isSubcontracting ? 0 : Math.max(0, totalTTC - netHT);
   const depositPct = Number(docItem.depositPercent) || 0;
   const depositAmount = (totalTTC * depositPct) / 100;
   const remainingAmount = Math.max(0, totalTTC - depositAmount);
 
+  const hasDiscount = discountPct > 0;
+  const hasAutoliq = Boolean(docItem.isSubcontracting);
+  const totalsBoxH = (depositPct > 0 && docType === 'quote' ? 14 : 0) + (hasDiscount ? 13 : 0) + (hasAutoliq ? 12 : 0) + 28;
   const totalsBoxW = 78;
   const totalsBoxX = rightX - totalsBoxW;
-  const totalsBoxH = depositPct > 0 && docType === 'quote' ? 41 : 28;
 
   ensureSpace(totalsBoxH + 10);
 
@@ -481,7 +487,7 @@ function buildDocumentPdf(
       ? `Devis valable jusqu'au ${formatDateFr(docItem.validUntil)}. Acompte de ${depositPct}% (${formatMoneyEuro(depositAmount)}) à la signature. Solde payable à réception de facture.`
       : `Devis valable jusqu'au ${formatDateFr(docItem.validUntil)}. Paiement à réception de facture.`;
   const condText =
-    Number(docItem.vatRate) === 0
+    Number(docItem.vatRate) === 0 && !hasAutoliq
       ? `${baseCondText} TVA non applicable, art. 293 B du CGI.`
       : baseCondText;
   const condLines = doc.splitTextToSize(condText, contentW - totalsBoxW - 10);
@@ -492,24 +498,49 @@ function buildDocumentPdf(
   doc.setLineWidth(0.3);
   doc.roundedRect(totalsBoxX, y, totalsBoxW, totalsBoxH, 2.5, 2.5, 'FD');
 
-  let ty = y + 6;
+  let ty = y + 5.5;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.8);
+  doc.setFontSize(8.2);
   doc.setTextColor(...mutedInk);
-  doc.text('Total HT', totalsBoxX + 4, ty);
+  doc.text('Sous-total HT', totalsBoxX + 4, ty);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(...darkInk);
-  doc.text(formatMoneyEuro(totalHT), rightX - 4, ty, { align: 'right' });
+  doc.text(formatMoneyEuro(sumHT), rightX - 4, ty, { align: 'right' });
 
-  ty += 6.5;
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(...mutedInk);
-  doc.text(`TVA (${docItem.vatRate}%)`, totalsBoxX + 4, ty);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...darkInk);
-  doc.text(formatMoneyEuro(vatAmount), rightX - 4, ty, { align: 'right' });
+  if (hasDiscount) {
+    ty += 5.5;
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(217, 119, 6);
+    doc.text(`Remise (${discountPct}%)`, totalsBoxX + 4, ty);
+    doc.text(`-${formatMoneyEuro(discountAmount)}`, rightX - 4, ty, { align: 'right' });
 
-  ty += 3.5;
+    ty += 5.5;
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...mutedInk);
+    doc.text('Total HT après remise', totalsBoxX + 4, ty);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...darkInk);
+    doc.text(formatMoneyEuro(netHT), rightX - 4, ty, { align: 'right' });
+  }
+
+  ty += 6;
+  if (hasAutoliq) {
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(6.5);
+    doc.setTextColor(146, 64, 14);
+    const autoliqLines = doc.splitTextToSize('Autoliquidation de la TVA – Article 283-2 nonies du CGI (TVA due par le preneur)', totalsBoxW - 8);
+    doc.text(autoliqLines, totalsBoxX + 4, ty);
+    ty += autoliqLines.length * 3.5 + 2;
+  } else {
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...mutedInk);
+    doc.text(`TVA (${docItem.vatRate}%)`, totalsBoxX + 4, ty);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...darkInk);
+    doc.text(formatMoneyEuro(vatAmount), rightX - 4, ty, { align: 'right' });
+    ty += 6;
+  }
+
   doc.setFillColor(...palette.primary);
   doc.rect(totalsBoxX, ty, totalsBoxW, 9.5, 'F');
   doc.setFont('helvetica', 'bold');
@@ -519,7 +550,7 @@ function buildDocumentPdf(
   doc.text(formatMoneyEuro(totalTTC), rightX - 4, ty + 6.3, { align: 'right' });
 
   if (depositPct > 0 && docType === 'quote') {
-    ty += 14.5;
+    ty += 13.5;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(...palette.primary);

@@ -1,20 +1,56 @@
 <!doctype html>
-<html lang="fr" class="dark">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Devisy — Les Devis Artisan</title>
-    <meta name="description" content="Application web mobile-first de gestion de devis, dictée vocale IA Gemini, clients et export PDF A4 pour artisans du bâtiment." />
-    <meta property="og:title" content="Devisy — Les Devis Artisan" />
-    <meta property="og:description" content="Application web mobile-first de gestion de devis, dictée vocale IA Gemini, clients et export PDF A4 pour artisans du bâtiment." />
+    
+    <!-- SEO Primary Meta Tags -->
+    <title>Devisy – Créez vos devis à la voix</title>
+    <meta name="description" content="Artisans, créez vos devis simplement en décrivant vos travaux à l’oral. Devisy transforme votre dictée vocale en devis clair, que vous pouvez vérifier et personnaliser." />
+    <link rel="canonical" href="https://devisy.online" />
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="/assets/aistudio/IMG_3601_9c967dc6.png" />
+    <link rel="apple-touch-icon" href="/assets/aistudio/IMG_3601_9c967dc6.png" />
+
+    <!-- OpenGraph / Social Sharing Meta Tags -->
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://devisy.online" />
+    <meta property="og:title" content="Devisy – Créez vos devis à la voix" />
+    <meta property="og:description" content="Artisans, créez vos devis simplement en décrivant vos travaux à l’oral. Devisy transforme votre dictée vocale en devis clair, que vous pouvez vérifier et personnaliser." />
+    <meta property="og:image" content="https://devisy.online/assets/aistudio/IMG_3601_9c967dc6.png" />
+    <meta property="og:site_name" content="Devisy" />
+
+    <!-- Twitter / X Card Meta Tags -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#0B1120" />
+    <meta name="twitter:title" content="Devisy – Créez vos devis à la voix" />
+    <meta name="twitter:description" content="Artisans, créez vos devis simplement en décrivant vos travaux à l’oral. Devisy transforme votre dictée vocale en devis clair, que vous pouvez vérifier et personnaliser." />
+    <meta name="twitter:image" content="https://devisy.online/assets/aistudio/IMG_3601_9c967dc6.png" />
+
+    <!-- Schema.org Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Devisy",
+      "url": "https://devisy.online",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "All",
+      "description": "Artisans, créez vos devis simplement en décrivant vos travaux à l’oral. Devisy transforme votre dictée vocale en devis clair, que vous pouvez vérifier et personnaliser.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+      }
+    }
+    </script>
+
+    <meta name="theme-color" content="#F97316" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   </head>
-  <body class="bg-[#060A14] text-white antialiased">
+  <body class="bg-[#F8FAFC] text-[#0F172A] antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
