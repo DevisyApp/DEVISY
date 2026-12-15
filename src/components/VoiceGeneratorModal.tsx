@@ -7,7 +7,7 @@ import type { Client, Quote } from '../types.ts';
 interface VoiceGeneratorModalProps {
   onClose: () => void;
   onManualCreate: () => void;
-  onQuoteGenerated: (result: { quote: Quote; client: Client | null; clientCreated: boolean }) => void;
+  onQuoteGenerated: (result: { draftQuote: Quote; client: Client | null; clientCreated: boolean }) => void;
 }
 
 export function VoiceGeneratorModal({

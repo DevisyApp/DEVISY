@@ -5,11 +5,11 @@ import {
   ArrowRight,
   BookOpen,
   Calendar,
+  Check,
   ChevronDown,
+  Copy,
   Download,
   Loader2,
-  Plus,
-  Save,
   Trash2,
   Upload,
   X,
@@ -17,7 +17,6 @@ import {
 import { api } from '../lib/api.ts';
 import {
   compressImageFile,
-  formatDateFr,
   formatMoney,
   formatMoneySpaced,
   getDefaultValidUntilISO,
@@ -114,6 +113,7 @@ export function QuoteEditorModal({
   // Étapes : 1 (Infos & Client), 2 (Lignes & Prix), 3 (Options & Finalisation)
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [showCatalogModal, setShowCatalogModal] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const [title, setTitle] = useState(isEdit ? quote.title : '');
   const [status, setStatus] = useState<QuoteStatus>(isEdit ? quote.status : 'Brouillon');
@@ -201,7 +201,6 @@ export function QuoteEditorModal({
 
   const numericDepositPct = Math.min(100, Math.max(0, parseFloat(depositPercent) || 0));
   const depositAmount = (finalTTC * numericDepositPct) / 100;
-  const remainingAmount = Math.max(0, finalTTC - depositAmount);
 
   const selectedClient =
     clients.find((c) => String(c.id) === clientId) || null;
@@ -381,6 +380,18 @@ export function QuoteEditorModal({
     }
   };
 
+  const handleCopyClientLink = async () => {
+    const shareUrl = `${window.location.origin}${window.location.pathname}${isEdit && quote ? `?quote=${quote.id}` : ''}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setLinkCopied(true);
+      onToast('Lien client copié pour consultation et signature à distance.', 'info');
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      onToast('Copie du lien non supportée.', 'error');
+    }
+  };
+
   const handleDelete = async () => {
     if (!isEdit || !quote || !onDeleted) return;
     if (!confirmDelete) {
@@ -410,9 +421,9 @@ export function QuoteEditorModal({
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-lg bg-white sm:border border-slate-200 rounded-t-[28px] sm:rounded-[28px] max-h-[92vh] flex flex-col overflow-hidden shadow-2xl text-slate-900"
+        className="w-full max-w-2xl bg-white sm:border border-slate-200 rounded-t-[28px] sm:rounded-[28px] max-h-[92vh] flex flex-col overflow-hidden shadow-2xl text-slate-900"
       >
-        {/* En-tête */}
+        {/* En-tête professionnel */}
         <div className="flex items-center justify-between px-6 pt-5 pb-3 border-b border-slate-100 shrink-0 bg-white">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -426,7 +437,7 @@ export function QuoteEditorModal({
               )}
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Étape {step} sur 3 — {step === 1 ? 'Infos & Client' : step === 2 ? 'Lignes & Prix' : 'Options & Finalisation'}
+              Étape {step} sur 3 — {step === 1 ? 'Infos & Client' : step === 2 ? 'Lignes & Tarifs' : 'Options, Photos & Signature'}
             </p>
           </div>
           <button
@@ -444,7 +455,7 @@ export function QuoteEditorModal({
           {[
             { num: 1, label: '1. Client & Infos' },
             { num: 2, label: '2. Lignes & Prix' },
-            { num: 3, label: '3. Options & PDF' },
+            { num: 3, label: '3. Options & Finalisation' },
           ].map((s) => {
             const isActive = step === s.num;
             const isPassed = step > s.num;
@@ -566,7 +577,7 @@ export function QuoteEditorModal({
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Prestations &amp; Tarifs</h3>
-                  <p className="text-xs text-slate-500">Ajoutez vos lignes ou piochez dans le catalogue</p>
+                  <p className="text-xs text-slate-500">Ajoutez vos lignes ou piochez dans le catalogue métiers</p>
                 </div>
                 <button
                   type="button"
@@ -837,7 +848,23 @@ export function QuoteEditorModal({
           )}
 
           {step === 3 && (
-            <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
+            <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
+              {/* Option de partage client */}
+              <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <h4 className="text-xs font-bold text-slate-900">Lien client à distance</h4>
+                  <p className="text-[11px] text-slate-600">Permet au client de consulter, accepter et signer le devis en ligne.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyClientLink}
+                  className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  {linkCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  <span>{linkCopied ? 'Copié !' : 'Copier le lien'}</span>
+                </button>
+              </div>
+
               {/* Photos */}
               <div className="space-y-2">
                 <label className="block text-xs font-bold text-slate-700">Photos du chantier</label>
@@ -925,11 +952,36 @@ export function QuoteEditorModal({
                   helperText="Facultatif (peut aussi être signé après impression)"
                 />
               </div>
+
+              {/* Bouton de suppression en mode édition */}
+              {isEdit && (
+                <div className="pt-4 border-t border-slate-200">
+                  <div className="flex items-center justify-between bg-red-50 border border-red-200 rounded-2xl p-4">
+                    <div>
+                      <p className="text-xs font-bold text-red-900">Zone de danger</p>
+                      <p className="text-[11px] text-red-600">La suppression d&apos;un devis est définitive.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleDelete}
+                      disabled={saving}
+                      className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                        confirmDelete
+                          ? 'bg-red-600 text-white shadow-md hover:bg-red-700'
+                          : 'bg-white text-red-600 border border-red-300 hover:bg-red-50'
+                      }`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>{confirmDelete ? 'Confirmer la suppression' : 'Supprimer le devis'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </motion.div>
           )}
         </form>
 
-        {/* Pied de modale / Boutons Suivant / Précédent */}
+        {/* Pied de modale / Boutons de navigation et action */}
         <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3 shrink-0">
           {step > 1 ? (
             <button

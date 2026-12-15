@@ -417,6 +417,41 @@ export function QuotePreviewView({
           <span>Faire signer sur place</span>
         </button>
 
+        {/* Lien client pour consultation et signature à distance */}
+        <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-900">Lien client (Consultation &amp; Signature)</span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">À distance</span>
+          </div>
+          <p className="text-[11px] text-slate-600">
+            Partagez ce lien à votre client pour qu&apos;il puisse consulter, accepter et signer le devis en ligne.
+          </p>
+          <div className="flex items-center gap-2 pt-1">
+            <input
+              type="text"
+              readOnly
+              value={`${window.location.origin}${window.location.pathname}?quote=${quote.id}`}
+              className="flex-1 h-9 px-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 select-all"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                const link = `${window.location.origin}${window.location.pathname}?quote=${quote.id}`;
+                try {
+                  await navigator.clipboard.writeText(link);
+                  onToast('Lien client copié avec succès.', 'info');
+                } catch {
+                  onToast('Copie du lien non supportée.', 'error');
+                }
+              }}
+              className="px-3.5 h-9 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>Copier</span>
+            </button>
+          </div>
+        </div>
+
         {/* Boutons "Télécharger en PDF" & "Imprimer" */}
         <div className="grid grid-cols-2 gap-2">
           <button

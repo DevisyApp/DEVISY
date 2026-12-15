@@ -548,7 +548,7 @@ async function startServer() {
       });
 
       const { client: resolvedClient, created: clientCreated } =
-        await findOrCreateClientFromAI(uid, aiResult.client);
+        aiResult.client?.nom ? await findOrCreateClientFromAI(uid, aiResult.client) : { client: null, created: false };
 
       const lines = aiResult.lignes.map((l) => ({
         designation: l.designation,
@@ -562,24 +562,14 @@ async function startServer() {
       );
       const totalTTC = Number((totalHT * (1 + aiResult.tva / 100)).toFixed(2));
 
-      const createdQuote = await createQuoteRecord(uid, {
+      res.json({
         title: aiResult.objet,
         clientId: resolvedClient ? resolvedClient.id : null,
-        status: 'Brouillon',
         vatRate: aiResult.tva,
-        validUntil: getValidUntilISO(),
-        createdAt: getTodayISO(),
+        depositPercent: aiResult.acomptePourcent,
+        lines,
         totalHT,
         totalTTC,
-        depositPercent: aiResult.acomptePourcent,
-        includePhotosInPdf: false,
-        lines,
-        photos: [],
-        quoteTemplate: bootstrap.profile.defaultQuoteTemplate || 'classique',
-      });
-
-      res.status(201).json({
-        quote: createdQuote,
         client: resolvedClient,
         clientCreated,
       });

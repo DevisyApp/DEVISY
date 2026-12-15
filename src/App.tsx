@@ -52,6 +52,7 @@ import { ClientFormModal } from './components/ClientFormModal.tsx';
 import { CompanySetupModal } from './components/CompanySetupModal.tsx';
 import { SubscriptionPage } from './components/SubscriptionPage.tsx';
 import { InstallGuideModal } from './components/InstallGuideModal.tsx';
+import { QuoteCreationModeModal } from './components/QuoteCreationModeModal.tsx';
 import type {
   ArtisanProfile,
   Client,
@@ -205,6 +206,7 @@ export default function App() {
 
   const [clientsSearch, setClientsSearch] = useState('');
   const [showVoiceModal, setShowVoiceModal] = useState(false);
+  const [showCreationModeModal, setShowCreationModeModal] = useState(false);
 
   const [bootstrapLoaded, setBootstrapLoaded] = useState(false);
   const [showPaymentSuccessModal, setShowPaymentSuccessModal] = useState(false);
@@ -917,7 +919,7 @@ export default function App() {
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setEditorState({ mode: 'create', quote: null })}
+                  onClick={() => setShowCreationModeModal(true)}
                   className="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-xs font-bold text-white shadow-sm flex items-center gap-1.5 cursor-pointer transition-all"
                 >
                   <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -1016,12 +1018,12 @@ export default function App() {
                         </div>
                       </section>
 
-                      <section className="space-y-2.5">
+                      <section className="space-y-2.5 md:hidden">
                         <h2 className="text-sm font-bold text-slate-900 tracking-tight">Assistant Voix</h2>
                         <motion.div
                           whileHover={{ scale: 1.01 }}
                           whileTap={{ scale: 0.99 }}
-                          onClick={() => setShowVoiceModal(true)}
+                          onClick={() => setShowCreationModeModal(true)}
                           className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#1E293B] text-white p-6 shadow-xl cursor-pointer border border-slate-800/80 group"
                         >
                           <div className="absolute right-[-20px] bottom-[-20px] w-36 h-36 bg-orange-500/15 rounded-full blur-2xl pointer-events-none" />
@@ -1158,7 +1160,7 @@ export default function App() {
                   </section>
 
                   {/* 6. Section 'Création & Onboarding' : carte blanche en dessous. */}
-                  <section className="space-y-3">
+                  <section className="space-y-3 md:hidden">
                     <h2 className="text-sm font-bold text-slate-900 tracking-tight">
                       Création &amp; Onboarding ({quotes.length})
                     </h2>
@@ -1174,38 +1176,38 @@ export default function App() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setEditorState({ mode: 'create', quote: null })}
+                        onClick={() => setShowCreationModeModal(true)}
                         className="w-full h-11 rounded-2xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold transition-colors shadow-sm cursor-pointer flex items-center justify-center gap-2"
                       >
-                        <span>Créer manuellement</span>
+                        <span>Créer un devis</span>
                       </button>
                     </div>
                   </section>
                 </div>
               ) : activeTab === 'quotes' ? (
-                /* ==================== ÉCRAN DEVIS & FACTURES ==================== */
-                <div className="space-y-4 px-4 pt-4">
+                /* ==================== ÉCRAN DEVIS ==================== */
+                <div className="space-y-4 px-4 sm:px-8 pt-4 pb-24">
                   <header className="flex items-center justify-between gap-2 mb-2">
                     <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight">Devis</h1>
                     <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectMode((prev) => !prev);
-                            setSelectedQuoteIds([]);
-                          }}
-                          className={`h-10 px-3 rounded-full text-xs font-semibold border transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
-                            selectMode
-                              ? 'bg-orange-500/15 border-orange-500 text-orange-600'
-                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          <CheckSquare className="w-3.5 h-3.5" />
-                          <span>{selectMode ? 'Annuler' : 'Sélectionner'}</span>
-                        </button>
                       <button
                         type="button"
-                        onClick={() => setEditorState({ mode: 'create', quote: null })}
+                        onClick={() => {
+                          setSelectMode((prev) => !prev);
+                          setSelectedQuoteIds([]);
+                        }}
+                        className={`h-10 px-3 rounded-full text-xs font-semibold border transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+                          selectMode
+                            ? 'bg-orange-500/15 border-orange-500 text-orange-600'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <CheckSquare className="w-3.5 h-3.5" />
+                        <span>{selectMode ? 'Annuler' : 'Sélectionner'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowCreationModeModal(true)}
                         className="inline-flex items-center gap-1.5 px-3.5 h-10 rounded-full bg-orange-500 hover:bg-orange-600 text-xs font-bold text-white shadow-sm whitespace-nowrap cursor-pointer"
                       >
                         <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -1214,7 +1216,137 @@ export default function App() {
                     </div>
                   </header>
 
+                  {/* Search & Filters */}
+                  <div className="space-y-3">
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="search"
+                        value={quotesSearch}
+                        onChange={(e) => setQuotesSearch(e.target.value)}
+                        placeholder="Rechercher par numéro, titre ou client..."
+                        className="w-full h-11 pl-10 pr-4 rounded-full bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 shadow-sm"
+                      />
+                    </div>
 
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                      {[
+                        { id: 'all', label: 'Tous' },
+                        { id: 'Brouillon', label: 'Brouillons' },
+                        { id: 'Envoyé', label: 'Envoyés' },
+                        { id: 'Accepté', label: 'Acceptés' },
+                        { id: 'Refusé', label: 'Refusés' },
+                      ].map((tab) => {
+                        const active = quotesStatusFilter === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setQuotesStatusFilter(tab.id as any)}
+                            className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                              active
+                                ? 'bg-[#0F172A] text-white shadow-sm'
+                                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Batch action bar if selectMode */}
+                  {selectMode && selectedQuoteIds.length > 0 && (
+                    <div className="bg-[#0F172A] text-white p-3.5 rounded-2xl flex items-center justify-between gap-3 shadow-lg">
+                      <span className="text-xs font-bold">
+                        {selectedQuoteIds.length} sélectionné{selectedQuoteIds.length > 1 ? 's' : ''} ({formatMoney(selectedQuotesTotalTTC, false)})
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={batchBusy}
+                          onClick={handleBatchSend}
+                          className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-xs font-bold text-white transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          Marquer envoyés
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleBatchExportPdf}
+                          className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors cursor-pointer"
+                        >
+                          Exporter PDF
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Quotes List */}
+                  <div className="space-y-3">
+                    {filteredAllQuotes.length === 0 ? (
+                      <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
+                        <FileText className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                        <p className="text-sm font-bold text-slate-900">Aucun devis trouvé</p>
+                        <p className="text-xs text-slate-500 mt-1">
+                          Créez votre premier devis en cliquant sur &laquo; Nouveau &raquo;.
+                        </p>
+                      </div>
+                    ) : (
+                      filteredAllQuotes.map((q) => {
+                        const cl = q.clientId ? clientMap.get(q.clientId) || null : null;
+                        const isSelected = selectedQuoteIds.includes(q.id);
+                        return (
+                          <div
+                            key={q.id}
+                            onClick={() => {
+                              if (selectMode) {
+                                toggleQuoteSelection(q.id);
+                              } else {
+                                openQuotePreview(q.id);
+                              }
+                            }}
+                            className={`bg-white border rounded-2xl p-4 shadow-xs transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                              isSelected ? 'border-orange-500 bg-orange-50/30 ring-2 ring-orange-500/20' : 'border-slate-200 hover:border-slate-300'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              {selectMode && (
+                                <div className="shrink-0">
+                                  {isSelected ? (
+                                    <CheckSquare className="w-5 h-5 text-orange-500" />
+                                  ) : (
+                                    <Square className="w-5 h-5 text-slate-300" />
+                                  )}
+                                </div>
+                              )}
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-extrabold text-slate-900 font-mono">
+                                    {q.number || `DEV-${q.id}`}
+                                  </span>
+                                  <StatusBadge status={q.status} />
+                                </div>
+                                <h4 className="text-sm font-bold text-slate-900 truncate">
+                                  {q.title || 'Devis sans titre'}
+                                </h4>
+                                <p className="text-xs text-slate-500 truncate">
+                                  {cl ? cl.name : 'Client non assigné'} • {formatDateFr(q.createdAt)}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <p className="text-sm font-extrabold text-slate-900">
+                                {formatMoney(q.totalTTC, false)}
+                              </p>
+                              <span className="text-[11px] text-slate-400">TTC</span>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
                 </div>
               ) : activeTab === 'clients' ? (
                 <div className="space-y-4 px-4 pt-4">
@@ -1420,6 +1552,15 @@ export default function App() {
           </>
         )}
 
+        {showCreationModeModal && (
+          <QuoteCreationModeModal
+            onClose={() => setShowCreationModeModal(false)}
+            onSelectVoice={() => setShowVoiceModal(true)}
+            onSelectDictation={() => setShowVoiceModal(true)}
+            onSelectManual={() => setEditorState({ mode: 'create', quote: null })}
+          />
+        )}
+
         {showVoiceModal && (
           <VoiceGeneratorModal
             onClose={() => setShowVoiceModal(false)}
@@ -1427,11 +1568,8 @@ export default function App() {
               setShowVoiceModal(false);
               setEditorState({ mode: 'create', quote: null });
             }}
-            onQuoteGenerated={({ quote: createdQuote, client: resolvedClient, clientCreated }) => {
-              if (!createdQuote) return;
-              if (!createdQuote.status) {
-                createdQuote.status = 'Brouillon';
-              }
+            onQuoteGenerated={({ draftQuote, client: resolvedClient, clientCreated }) => {
+              if (!draftQuote) return;
               if (resolvedClient) {
                 setClients((prev) => {
                   const exists = (prev || []).filter(Boolean).some((c) => c.id === resolvedClient.id);
@@ -1441,14 +1579,18 @@ export default function App() {
                   return [resolvedClient, ...(prev || []).filter(Boolean)];
                 });
               }
-              setQuotes((prev) => [createdQuote, ...(prev || []).filter(Boolean)]);
               setShowVoiceModal(false);
+              setEditorState({
+                mode: 'create',
+                quote: draftQuote,
+                prefillClientId: resolvedClient?.id || null,
+                justGeneratedByAI: true,
+              });
               showToast(
                 clientCreated
-                  ? `Devis ${createdQuote.number} et client créés par l'IA.`
-                  : `Devis ${createdQuote.number} structuré par l'IA.`,
+                  ? "Devis structuré par l'IA et client associé. Vérifiez et validez pour créer."
+                  : "Devis structuré par l'IA. Vérifiez et validez pour créer.",
               );
-              openQuotePreview(createdQuote.id, true);
             }}
           />
         )}
