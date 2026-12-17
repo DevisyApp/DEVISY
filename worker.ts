@@ -246,7 +246,6 @@ export default {
       // Bootstrap
       if (url.pathname === '/api/bootstrap' && request.method === 'GET') {
         try {
-          // Check/insert user record
           const userRes = await supabaseRest(env, `users?uid=eq.${encodeURIComponent(uid)}&select=*`);
           const rows = userRes.ok ? ((await userRes.json()) as any[]) : [];
           let u = rows[0];
@@ -305,7 +304,6 @@ export default {
                 trialEndsAt: null,
               };
 
-          // Fetch clients, services, quotes
           const [clientsRes, servicesRes, quotesRes] = await Promise.all([
             supabaseRest(env, `clients?user_uid=eq.${encodeURIComponent(uid)}&order=id.desc`),
             supabaseRest(env, `default_services?user_uid=eq.${encodeURIComponent(uid)}&order=id.desc`),
@@ -858,7 +856,7 @@ export default {
         }
       }
 
-      // Generate Quote AI
+      // Generate Quote AI (Structured Voice to Quote)
       if (url.pathname === '/api/generate-quote' && request.method === 'POST') {
         try {
           if (!env.GEMINI_API_KEY) {
@@ -869,19 +867,43 @@ export default {
           }
 
           const body = (await request.json()) as any;
-          const transcript = body.transcript || body.text || body.prompt || '';
+          const text = typeof body.text === 'string' ? body.text.trim() : typeof body.transcript === 'string' ? body.transcript.trim() : '';
+          if (!text || text.length < 3) {
+            return new Response(JSON.stringify({ error: 'Veuillez dicter ou saisir la description du projet.' }), {
+              status: 400,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
 
-          const prompt = `Tu es un assistant qui génère des devis en JSON à partir d'une dictée vocale.
-Dictée : "${transcript}"
+          const [userRes, clientsRes] = await Promise.all([
+            supabaseRest(env, `users?uid=eq.${encodeURIComponent(uid)}&select=*`),
+            supabaseRest(env, `clients?user_uid=eq.${encodeURIComponent(uid)}`),
+          ]);
+          const userRows = userRes.ok ? ((await userRes.json()) as any[]) : [];
+          const u = userRows[0] || {};
+          const profile = {
+            companyName: u.company_name || '',
+            defaultVat: Number(u.default_vat ?? 10),
+            hourlyRate: Number(u.hourly_rate ?? 65),
+            travelFee: Number(u.travel_fee ?? 50),
+            defaultDeposit: Number(u.default_deposit ?? 30),
+          };
+          const existingClients = clientsRes.ok ? ((await clientsRes.json()) as any[]) : [];
 
-Réponds uniquement avec un objet JSON valide respectant exactement cette structure :
+          const prompt = `Tu es un assistant expert en chiffrage et devis pour professionnels et artisans.
+Analyse la dictée vocale suivante et extrais un devis structuré en JSON :
+"${text}"
+
+Profil artisan : Taux horaire ${profile.hourlyRate}€/h, Déplacement ${profile.travelFee}€, TVA ${profile.defaultVat}%, Acompte ${profile.defaultDeposit}%.
+Renvoie un objet JSON avec :
 {
-  "clientName": "Nom du client ou entreprise si mentionné, sinon vide",
-  "clientEmail": "Email si mentionné, sinon vide",
-  "title": "Objet court du devis",
-  "items": [
-    { "description": "Description de la prestation", "quantity": 1, "unitPrice": 100, "vatRate": 10 }
-  ]
+  "client": { "nom": "", "adresse": "", "telephone": "", "email": "" },
+  "objet": "Titre court du devis (max 5 mots)",
+  "lignes": [
+    { "designation": "...", "quantite": 1, "unite": "u", "prixUnitaireHT": 100 }
+  ],
+  "tva": 10,
+  "acomptePourcent": 30
 }`;
 
           const geminiRes = await fetch(
@@ -906,12 +928,77 @@ Réponds uniquement avec un objet JSON valide respectant exactement cette struct
 
           const geminiData = (await geminiRes.json()) as any;
           const rawText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-          const parsed = JSON.parse(rawText);
+          const aiResult = JSON.parse(rawText);
 
-          return new Response(JSON.stringify(parsed), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          });
+          let resolvedClient = null;
+          let clientCreated = false;
+          const clientName = aiResult.client?.nom?.trim();
+          if (clientName) {
+            const found = existingClients.find((c: any) => c.name.toLowerCase() === clientName.toLowerCase());
+            if (found) {
+              resolvedClient = {
+                id: found.id,
+                name: found.name,
+                phone: found.phone || '',
+                email: found.email || '',
+                address: found.address || '',
+              };
+            } else {
+              const insRes = await supabaseRest(env, 'clients', {
+                method: 'POST',
+                headers: { Prefer: 'return=representation' },
+                body: JSON.stringify({
+                  user_uid: uid,
+                  name: clientName,
+                  address: aiResult.client?.adresse || '',
+                  phone: aiResult.client?.telephone || '',
+                  email: aiResult.client?.email || '',
+                }),
+              });
+              const newRows = insRes.ok ? ((await insRes.json()) as any[]) : [];
+              if (newRows[0]) {
+                const nc = newRows[0];
+                resolvedClient = {
+                  id: nc.id,
+                  name: nc.name,
+                  phone: nc.phone || '',
+                  email: nc.email || '',
+                  address: nc.address || '',
+                };
+                clientCreated = true;
+              }
+            }
+          }
+
+          const rawItems = aiResult.lignes || [];
+          const lines = rawItems.map((item: any) => ({
+            designation: item.designation || item.description || 'Prestation générale',
+            qty: Number(item.quantite || item.qty || 1),
+            unit: item.unite || item.unit || 'u',
+            unitPrice: Number(item.prixUnitaireHT || item.unitPrice || 0),
+          }));
+
+          const vatRate = Number(aiResult.tva || profile.defaultVat || 10);
+          const depositPercent = Number(aiResult.acomptePourcent || profile.defaultDeposit || 30);
+          const totalHT = Number(
+            lines.reduce((acc: number, l: any) => acc + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0).toFixed(2),
+          );
+          const totalTTC = Number((totalHT * (1 + vatRate / 100)).toFixed(2));
+
+          return new Response(
+            JSON.stringify({
+              title: aiResult.objet || 'Devis dicté par IA',
+              clientId: resolvedClient ? resolvedClient.id : null,
+              vatRate,
+              depositPercent,
+              lines,
+              totalHT,
+              totalTTC,
+              client: resolvedClient,
+              clientCreated,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
         } catch (err: any) {
           return new Response(JSON.stringify({ error: err?.message || 'Erreur génération devis' }), {
             status: 500,
