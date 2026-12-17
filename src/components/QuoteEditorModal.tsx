@@ -298,12 +298,13 @@ export function QuoteEditorModal({
     };
   };
 
-  const handleSubmit = async (e?: React.FormEvent) => {
+  const handleSubmit = async (e?: React.FormEvent, overrideStatus?: QuoteStatus) => {
     if (e) e.preventDefault();
     if (saving) return;
     setSaving(true);
     try {
-      const payload = buildPayload();
+      const basePayload = buildPayload();
+      const payload = overrideStatus ? { ...basePayload, status: overrideStatus } : basePayload;
       if (isEdit && quote) {
         const updated = await api.updateQuote(quote.id, payload);
         onSaved(updated, false);
@@ -1033,7 +1034,7 @@ export function QuoteEditorModal({
                   type="button"
                   onClick={() => {
                     setStatus('Brouillon');
-                    handleSubmit();
+                    handleSubmit(undefined, 'Brouillon');
                   }}
                   disabled={saving}
                   className="px-4 py-2.5 rounded-xl bg-white border border-[#E6E0D4] hover:bg-[#F2EDE4] text-xs font-bold text-[#0B172C] cursor-pointer transition-colors flex items-center gap-1.5"
@@ -1044,8 +1045,9 @@ export function QuoteEditorModal({
                 <button
                   type="button"
                   onClick={() => {
-                    if (status === 'Brouillon') setStatus('Envoyé');
-                    handleSubmit();
+                    const finalStatus = status === 'Brouillon' ? 'Envoyé' : status;
+                    setStatus(finalStatus);
+                    handleSubmit(undefined, finalStatus);
                   }}
                   disabled={saving}
                   className="px-6 py-2.5 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] disabled:opacity-50 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer shadow-[0_6px_16px_-4px_rgba(232,93,63,0.45)] transition-all"
