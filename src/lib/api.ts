@@ -25,7 +25,8 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 
 async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
   const headers = await getAuthHeaders();
-  const res = await fetch(url, {
+  const endpoint = new URL(url, window.location.origin).toString();
+  const res = await fetch(endpoint, {
     cache: 'no-store',
     ...options,
     headers: {
