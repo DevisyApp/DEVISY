@@ -179,7 +179,12 @@ export function VoiceGeneratorModal({
         <div className="flex flex-col items-center py-5 rounded-2xl bg-[#FAF8F5] border border-[#E6E0D4]">
           <div className="relative flex items-center justify-center">
             {listening && (
-              <div className="voice-ripple absolute w-24 h-24 rounded-full bg-[#E85D3F]/30" />
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0.8 }}
+                animate={{ scale: [1, 1.35, 1], opacity: [0.6, 0, 0.6] }}
+                transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+                className="absolute w-24 h-24 rounded-full bg-[#E85D3F]/30 pointer-events-none"
+              />
             )}
             <button
               type="button"

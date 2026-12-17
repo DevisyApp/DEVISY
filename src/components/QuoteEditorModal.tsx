@@ -300,6 +300,7 @@ export function QuoteEditorModal({
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (saving) return;
     setSaving(true);
     try {
       const payload = buildPayload();
@@ -486,7 +487,7 @@ export function QuoteEditorModal({
         {/* Corps du formulaire par étapes */}
         <form id="quote-editor-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
           {step === 1 && (
-            <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
+            <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }} className="space-y-4">
               <div>
                 <label htmlFor="qf-title" className="block text-xs font-bold text-[#0B172C] mb-1.5">
                   Objet de la prestation / du devis *
@@ -579,7 +580,7 @@ export function QuoteEditorModal({
           )}
 
           {step === 2 && (
-            <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
+            <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }} className="space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-[#0B172C]">Prestations &amp; Tarifs</h3>
@@ -854,7 +855,7 @@ export function QuoteEditorModal({
           )}
 
           {step === 3 && (
-            <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
+            <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }} className="space-y-5">
               {/* Option de partage client */}
               <div className="bg-[#FFF1ED] border border-[#FAD8CF] rounded-2xl p-4 flex items-center justify-between gap-3">
                 <div className="space-y-0.5">
