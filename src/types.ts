@@ -57,7 +57,7 @@ export interface Client {
   address: string;
 }
 
-export type QuoteStatus = 'Brouillon' | 'Envoyé' | 'Accepté';
+export type QuoteStatus = 'Brouillon' | 'Envoyé' | 'Accepté' | 'Refusé' | 'Expiré';
 
 export interface Quote {
   id: number;
@@ -72,6 +72,8 @@ export interface Quote {
   totalTTC: number;
   depositPercent: number;
   discountPercent: number;
+  paymentTerms?: string;
+  extraFee?: number;
   isSubcontracting?: boolean;
   includePhotosInPdf: boolean;
   lines: QuoteLine[];

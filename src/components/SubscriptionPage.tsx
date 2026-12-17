@@ -64,7 +64,7 @@ export function SubscriptionPage({ user, onSubscribed, onToast }: SubscriptionPa
 
   const handleStripeCheckout = () => {
     const url = STRIPE_LINKS[billingInterval];
-    const planName = billingInterval === 'annual' ? '219,00 € / an' : '21,90 € / mois';
+    const planName = billingInterval === 'annual' ? '239,00 € / an' : '24,90 € / mois';
     onToast(`Redirection vers le paiement Stripe (${planName})...`, 'info');
     setTimeout(() => {
       window.location.href = url;
@@ -143,12 +143,12 @@ export function SubscriptionPage({ user, onSubscribed, onToast }: SubscriptionPa
 
             <div className="mt-4 flex items-baseline justify-center gap-1.5">
               <span className="text-5xl font-black text-[#0B172C] tracking-tight tabular-nums">
-                {billingInterval === 'annual' ? '18,25 €' : '21,90 €'}
+                {billingInterval === 'annual' ? '19,92 €' : '24,90 €'}
               </span>
               <span className="text-xs text-[#718096] font-bold">/ mois</span>
             </div>
             <p className="text-xs text-[#4A5568] font-medium tabular-nums">
-              {billingInterval === 'annual' ? 'Facturé 219,00 € par an (soit 2 mois offerts)' : 'Sans engagement, résiliable à tout moment'}
+              {billingInterval === 'annual' ? 'Facturé 239,00 € par an (soit 2 mois offerts)' : 'Sans engagement, résiliable à tout moment'}
             </p>
           </div>
 
@@ -197,7 +197,7 @@ export function SubscriptionPage({ user, onSubscribed, onToast }: SubscriptionPa
               onClick={handleStripeCheckout}
               className="w-full h-12 rounded-2xl bg-[#E85D3F] hover:bg-[#D24B2E] active:scale-[0.985] text-sm font-bold text-white shadow-[0_10px_24px_-8px_rgba(232,93,63,0.45)] transition-all flex items-center justify-center gap-2 group cursor-pointer tabular-nums"
             >
-              <span>Passer à Devisy Pro ({billingInterval === 'annual' ? '219,00 € / an' : '21,90 € / mois'})</span>
+              <span>Passer à Devisy Pro ({billingInterval === 'annual' ? '239,00 € / an' : '24,90 € / mois'})</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </button>
 

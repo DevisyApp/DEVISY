@@ -18,10 +18,10 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../lib/api.ts';
-import { formatDateFr, formatMoneySpaced } from '../lib/format.ts';
+import { formatDateFr, formatMoneySpaced, getStatusStyle } from '../lib/format.ts';
 import { createQuotePdfBlob, exportQuoteToPdf } from '../lib/pdf.ts';
 import { QuoteA4Sheet } from './QuoteA4Sheet.tsx';
-import type { ArtisanProfile, Client, Quote, QuoteTemplate } from '../types.ts';
+import type { ArtisanProfile, Client, Quote, QuoteStatus, QuoteTemplate } from '../types.ts';
 
 interface QuotePreviewViewProps {
   quote: Quote;
@@ -30,6 +30,8 @@ interface QuotePreviewViewProps {
   justGeneratedByAI?: boolean;
   onBack: () => void;
   onEdit: () => void;
+  onDuplicate: (quote: Quote) => void;
+  onDelete: (quoteId: number) => void;
   onQuoteUpdated: (updated: Quote) => void;
   onToast: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
@@ -113,6 +115,8 @@ export function QuotePreviewView({
   client,
   onBack,
   onEdit,
+  onDuplicate,
+  onDelete,
   onQuoteUpdated,
   onToast,
 }: QuotePreviewViewProps) {
@@ -379,20 +383,90 @@ export function QuotePreviewView({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={onEdit}
-          className="px-4 py-2 rounded-xl bg-[#0B172C] hover:bg-[#142544] text-white text-xs font-bold shadow-xs transition-all inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          <Pencil className="w-3.5 h-3.5" />
-          <span>Modifier</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onDuplicate(quote)}
+            className="px-3 py-2 rounded-xl bg-white hover:bg-[#F2EDE4] border border-[#E6E0D4] text-xs font-bold text-[#0B172C] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Copy className="w-3.5 h-3.5 text-[#E85D3F]" />
+            <span className="hidden sm:inline">Dupliquer</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onDelete(quote.id)}
+            className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-bold text-rose-700 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <span className="hidden sm:inline">Supprimer</span>
+          </button>
+          <button
+            type="button"
+            onClick={onEdit}
+            className="px-4 py-2 rounded-xl bg-[#0B172C] hover:bg-[#142544] text-white text-xs font-bold shadow-xs transition-all inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+            <span>Modifier</span>
+          </button>
+        </div>
       </header>
 
       {/* Corps responsive : Actions à gauche, Aperçu A4 à droite sur desktop */}
       <div className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-5 sm:py-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Colonne Contrôles & Partage */}
         <div className="lg:col-span-5 space-y-4">
+          {/* Statut du devis */}
+          <div className="bg-white border border-[#E6E0D4] rounded-2xl p-4 shadow-[0_6px_20px_-14px_rgba(11,23,44,0.08)]">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#718096] mb-2.5">
+              Statut du devis (Suivi)
+            </p>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {(['Brouillon', 'Envoyé', 'Accepté', 'Refusé', 'Expiré'] as QuoteStatus[]).map((st) => {
+                const active = quote.status === st;
+                const style = getStatusStyle(st);
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={async () => {
+                      if (active) return;
+                      try {
+                        const updated = await api.updateQuote(quote.id, {
+                          title: quote.title,
+                          clientId: quote.clientId,
+                          status: st,
+                          vatRate: quote.vatRate,
+                          validUntil: quote.validUntil,
+                          createdAt: quote.createdAt,
+                          totalHT: quote.totalHT,
+                          totalTTC: quote.totalTTC,
+                          depositPercent: quote.depositPercent,
+                          includePhotosInPdf: quote.includePhotosInPdf,
+                          lines: quote.lines,
+                          photos: quote.photos,
+                          clientSignature: quote.clientSignature,
+                          clientSignedAt: quote.clientSignedAt,
+                          quoteTemplate: activeTemplate,
+                        });
+                        onQuoteUpdated(updated);
+                        onToast(`Statut mis à jour : ${st}`);
+                      } catch (err: any) {
+                        onToast(err?.message || 'Erreur lors de la mise à jour du statut.', 'error');
+                      }
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                      active
+                        ? 'bg-[#0B172C] text-white shadow-sm'
+                        : 'bg-[#FAF8F5] text-[#4A5568] border border-[#E6E0D4] hover:bg-[#F2EDE4]'
+                    }`}
+                  >
+                    <span className={`w-2 h-2 rounded-full ${active ? 'bg-white' : style.dot}`} />
+                    <span>{st}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Modèle de devis */}
           <div className="bg-white border border-[#E6E0D4] rounded-2xl p-4 shadow-[0_6px_20px_-14px_rgba(11,23,44,0.08)]">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#718096] mb-2.5">

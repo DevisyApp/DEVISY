@@ -68,6 +68,11 @@ export function getStatusStyle(status: QuoteStatus | string) {
         dot: 'bg-rose-600',
         pill: 'bg-rose-50 text-rose-800 border border-rose-200',
       };
+    case 'Expiré':
+      return {
+        dot: 'bg-slate-500',
+        pill: 'bg-slate-100 text-slate-800 border border-slate-200',
+      };
     default:
       return {
         dot: 'bg-amber-600',

@@ -81,6 +81,8 @@ export const quotes = pgTable('quotes', {
   totalTTC: doublePrecision('total_ttc').notNull().default(0),
   depositPercent: doublePrecision('deposit_percent').notNull().default(30),
   discountPercent: doublePrecision('discount_percent').notNull().default(0),
+  paymentTerms: text('payment_terms').notNull().default(''),
+  extraFee: doublePrecision('extra_fee').notNull().default(0),
   isSubcontracting: boolean('is_subcontracting').notNull().default(false),
   includePhotosInPdf: boolean('include_photos_in_pdf').notNull().default(false),
   lines: jsonb('lines').$type<QuoteLine[]>().notNull().default([]),
@@ -88,4 +90,16 @@ export const quotes = pgTable('quotes', {
   clientSignature: text('client_signature').notNull().default(''),
   clientSignedAt: text('client_signed_at').notNull().default(''),
   quoteTemplate: text('quote_template').$type<QuoteTemplate>().notNull().default('classique'),
+});
+
+export const cancellationFeedback = pgTable('cancellation_feedback', {
+  id: serial('id').primaryKey(),
+  userUid: text('user_uid')
+    .notNull()
+    .references(() => users.uid, { onDelete: 'cascade' }),
+  userEmail: text('user_email').notNull().default(''),
+  stripeSubscriptionId: text('stripe_subscription_id').notNull().default(''),
+  reason: text('reason').notNull(),
+  comment: text('comment').notNull().default(''),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
 });

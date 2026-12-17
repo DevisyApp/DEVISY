@@ -40,16 +40,6 @@ export async function fetchSupabaseUserSubscription(
 ): Promise<SupabaseSubscriptionRow | null> {
   if (!hasSupabaseServiceRole || !uid) return null;
   try {
-    const byId = await supabaseAdmin
-      .from('users')
-      .select('subscription_status, trial_ends_at')
-      .eq('id', uid)
-      .maybeSingle();
-
-    if (!byId.error && byId.data) {
-      return byId.data as SupabaseSubscriptionRow;
-    }
-
     const byUid = await supabaseAdmin
       .from('users')
       .select('subscription_status, trial_ends_at')
@@ -81,16 +71,6 @@ export async function syncSupabaseUserSubscription(
   };
 
   try {
-    const byId = await supabaseAdmin
-      .from('users')
-      .update(payload)
-      .eq('id', uid)
-      .select('id');
-
-    if (!byId.error && byId.data && byId.data.length > 0) {
-      return { ok: true };
-    }
-
     const byUid = await supabaseAdmin
       .from('users')
       .update(payload)
@@ -101,7 +81,7 @@ export async function syncSupabaseUserSubscription(
       return { ok: true };
     }
 
-    const errMessage = byId.error?.message || byUid.error?.message;
+    const errMessage = byUid.error?.message;
     if (errMessage) {
       console.error('Supabase users update error:', errMessage);
       return { ok: false, error: errMessage };

@@ -54,6 +54,18 @@ export const api = {
       },
     ),
 
+  cancelSubscription: (payload?: { reason?: string; otherReason?: string }) =>
+    apiFetch<{ success: boolean; message: string; profile: ArtisanProfile }>(
+      '/api/subscription/cancel',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload || {}),
+      },
+    ),
+
+  getCancellationFeedbacks: () =>
+    apiFetch<{ feedbacks: any[] }>('/api/admin/cancellations'),
+
   updateProfile: (profile: ArtisanProfile) =>
     apiFetch<ArtisanProfile>('/api/profile', {
       method: 'PUT',

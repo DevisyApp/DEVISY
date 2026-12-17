@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle,
   ArrowDownRight,
@@ -144,6 +144,7 @@ function cleanAuthUrlParams() {
 }
 
 export default function App() {
+  const shouldReduceMotion = useReducedMotion();
   const initialAuthCallback = useMemo(() => parseAuthCallbackFromUrl(), []);
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -647,6 +648,49 @@ export default function App() {
     showToast(`${targets.length} PDF A4 exporté${targets.length > 1 ? 's' : ''}.`);
   };
 
+  const handleDuplicateQuote = async (q: Quote) => {
+    try {
+      const nextSeq = quotes.length > 0 ? Math.max(...quotes.map((item) => parseQuoteNumberSeq(item.number))) + 1 : 1;
+      const newNumber = `DEV-${new Date().getFullYear()}-${String(nextSeq).padStart(3, '0')}`;
+      const payload = {
+        number: newNumber,
+        title: `${q.title} (Copie)`,
+        clientId: q.clientId,
+        status: 'Brouillon' as QuoteStatus,
+        vatRate: q.vatRate,
+        validUntil: q.validUntil,
+        totalHT: q.totalHT,
+        totalTTC: q.totalTTC,
+        depositPercent: q.depositPercent,
+        discountPercent: q.discountPercent,
+        includePhotosInPdf: q.includePhotosInPdf,
+        lines: q.lines,
+        photos: q.photos,
+        quoteTemplate: q.quoteTemplate,
+      };
+      const created = await api.createQuote(payload);
+      setQuotes((prev) => [created, ...prev]);
+      showToast('Devis dupliqué avec succès.');
+      setPreviewQuoteState({ quoteId: created.id });
+    } catch (err: any) {
+      showToast(err?.message || 'Erreur lors de la duplication du devis.', 'error');
+    }
+  };
+
+  const handleDeleteQuote = async (quoteId: number) => {
+    if (!window.confirm('Voulez-vous vraiment supprimer ce devis ? Cette action est irréversible.')) {
+      return;
+    }
+    try {
+      await api.deleteQuote(quoteId);
+      setQuotes((prev) => prev.filter((item) => item.id !== quoteId));
+      setPreviewQuoteState(null);
+      showToast('Devis supprimé avec succès.', 'info');
+    } catch (err: any) {
+      showToast(err?.message || 'Impossible de supprimer le devis.', 'error');
+    }
+  };
+
   if (showSplash) {
     return <SplashScreen onFinish={() => setShowSplash(false)} />;
   }
@@ -857,6 +901,8 @@ export default function App() {
                 justGeneratedByAI: previewQuoteState?.justGeneratedByAI,
               })
             }
+            onDuplicate={handleDuplicateQuote}
+            onDelete={handleDeleteQuote}
             onQuoteUpdated={(updated) => {
               setQuotes((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
             }}
@@ -873,13 +919,14 @@ export default function App() {
                   window.scrollTo({ top: 0, behavior: 'instant' });
                 }}
               >
-                <div className="w-10 h-10 rounded-xl bg-[#0B172C] flex items-center justify-center shadow-[0_6px_16px_-6px_rgba(11,23,44,0.4)] border border-[#1E3254] group-hover:scale-[1.03] transition-transform">
-                  <img
-                    src="/assets/aistudio/IMG_3601_9c967dc6.png"
-                    alt="Devisy"
-                    className="w-5 h-5 object-contain rounded-md"
-                  />
-                </div>
+                <motion.img
+                  src="/assets/aistudio/IMG_3601_9c967dc6.png"
+                  alt="Devisy"
+                  initial={shouldReduceMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: shouldReduceMotion ? 0 : 0.5, ease: 'easeOut' }}
+                  className="w-10 h-10 object-contain select-none"
+                />
                 <div className="flex flex-col">
                   <span className="text-[15px] font-extrabold tracking-tight text-[#0B172C] group-hover:text-[#E85D3F] transition-colors leading-none">
                     DEVISY
@@ -971,13 +1018,14 @@ export default function App() {
                   {/* En-tête mobile / tablette uniquement */}
                   <div className="text-center space-y-1.5 pb-1 md:hidden">
                     <div className="flex items-center justify-center gap-2.5">
-                      <div className="w-10 h-10 rounded-2xl bg-[#0B172C] flex items-center justify-center shadow-md border border-[#1E3254]">
-                        <img
-                          src="/assets/aistudio/IMG_3601_9c967dc6.png"
-                          alt="Devisy"
-                          className="w-5 h-5 object-contain rounded-md"
-                        />
-                      </div>
+                      <motion.img
+                        src="/assets/aistudio/IMG_3601_9c967dc6.png"
+                        alt="Devisy"
+                        initial={shouldReduceMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ duration: shouldReduceMotion ? 0 : 0.5, ease: 'easeOut' }}
+                        className="w-7 h-7 object-contain select-none"
+                      />
                       <span className="text-xl font-black tracking-wider text-[#0B172C]">
                         DEVISY
                       </span>
@@ -1191,6 +1239,8 @@ export default function App() {
                           { id: 'Brouillon', label: 'Brouillons', count: quotes.filter(q => q.status === 'Brouillon').length },
                           { id: 'Envoyé', label: 'Envoyés', count: quotes.filter(q => q.status === 'Envoyé').length },
                           { id: 'Accepté', label: 'Acceptés', count: quotes.filter(q => q.status === 'Accepté').length },
+                          { id: 'Refusé', label: 'Refusés', count: quotes.filter(q => q.status === 'Refusé').length },
+                          { id: 'Expiré', label: 'Expirés', count: quotes.filter(q => q.status === 'Expiré').length },
                         ].map((filter) => {
                           const active = quotesStatusFilter === filter.id;
                           return (
@@ -1281,6 +1331,7 @@ export default function App() {
                         { id: 'Envoyé', label: 'Envoyés' },
                         { id: 'Accepté', label: 'Acceptés' },
                         { id: 'Refusé', label: 'Refusés' },
+                        { id: 'Expiré', label: 'Expirés' },
                       ].map((tab) => {
                         const active = quotesStatusFilter === tab.id;
                         return (

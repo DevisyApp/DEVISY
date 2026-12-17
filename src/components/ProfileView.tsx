@@ -76,7 +76,35 @@ export function ProfileView({
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [logoErrorMsg, setLogoErrorMsg] = useState<string | null>(null);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelStep, setCancelStep] = useState<1 | 2>(1);
+  const [cancelReason, setCancelReason] = useState<string>('');
+  const [cancelOtherText, setCancelOtherText] = useState<string>('');
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelingSub, setCancelingSub] = useState(false);
+  const [contactName, setContactName] = useState(profile.companyName || '');
+  const [contactEmail, setContactEmail] = useState(userEmail || profile.email || '');
+  const [contactSubject, setContactSubject] = useState('');
+  const [contactMessage, setContactMessage] = useState('');
+  const [contactNotice, setContactNotice] = useState(false);
+  const [adminFeedbacks, setAdminFeedbacks] = useState<any[]>([]);
+  const [loadingFeedbacks, setLoadingFeedbacks] = useState(false);
+  const [showAdminFeedbacks, setShowAdminFeedbacks] = useState(false);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+
+  const fetchAdminFeedbacks = async () => {
+    if (userEmail.toLowerCase() !== 'ilannzaga@gmail.com') return;
+    setLoadingFeedbacks(true);
+    try {
+      const res = await api.getCancellationFeedbacks();
+      setAdminFeedbacks(res.feedbacks || []);
+      setShowAdminFeedbacks(true);
+    } catch (err: any) {
+      onToast(err?.message || 'Erreur lors du chargement des motifs de résiliation.', 'error');
+    } finally {
+      setLoadingFeedbacks(false);
+    }
+  };
 
   // Logo Generator state
   const [genInitials, setGenInitials] = useState(form.initials || 'ZP');
@@ -95,7 +123,9 @@ export function ProfileView({
   useEffect(() => {
     setForm(profile);
     if (profile.initials) setGenInitials(profile.initials);
-  }, [profile]);
+    if (!contactName && profile.companyName) setContactName(profile.companyName);
+    if (!contactEmail && (userEmail || profile.email)) setContactEmail(userEmail || profile.email);
+  }, [profile, userEmail]);
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -194,6 +224,25 @@ export function ProfileView({
     } catch (err: any) {
       onToast(err?.message || 'Erreur lors de la suppression.', 'error');
     }
+  };
+
+  const handleContactSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contactName.trim() || !contactEmail.trim() || !contactSubject.trim() || !contactMessage.trim()) {
+      onToast('Veuillez remplir tous les champs du formulaire de contact.', 'error');
+      return;
+    }
+
+    const recipient = 'contact@zagdigital.fr';
+    const subjectEncoded = encodeURIComponent(`[Support Devisy] ${contactSubject.trim()}`);
+    const bodyEncoded = encodeURIComponent(
+      `Nom : ${contactName.trim()}\nE-mail : ${contactEmail.trim()}\n\nMessage :\n${contactMessage.trim()}`
+    );
+
+    const mailtoLink = `mailto:${recipient}?subject=${subjectEncoded}&body=${bodyEncoded}`;
+    window.location.href = mailtoLink;
+    setContactNotice(true);
+    onToast("Votre application de messagerie va s'ouvrir. Appuyez sur Envoyer pour transmettre.", 'info');
   };
 
   const handleLogout = async () => {
@@ -360,8 +409,33 @@ export function ProfileView({
         <form
           onSubmit={handleSaveProfile}
           data-tutorial="company-form"
-          className="space-y-4 pb-32"
+          className="space-y-4 pb-6 sm:pb-8"
         >
+          {(form.subscriptionStatus === 'active' || form.subscriptionStatus === 'trialing') && (
+            <div className="bg-white border border-[#E6E0D4] rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 flex items-center justify-between gap-3 shadow-xs">
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                  <h4 className="text-xs sm:text-sm font-bold text-[#0B172C]">
+                    {form.subscriptionStatus === 'trialing' ? 'Essai gratuit actif' : 'Abonnement Devisy Pro Actif'}
+                  </h4>
+                </div>
+                <p className="text-[10px] sm:text-[11px] text-[#718096]">
+                  {form.subscriptionStatus === 'trialing'
+                    ? 'Votre période d’essai gratuit est en cours.'
+                    : 'Abonnement actif et renouvelé automatiquement.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCancelModal(true)}
+                className="text-[11px] sm:text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline transition-colors cursor-pointer py-1 shrink-0 whitespace-nowrap"
+              >
+                Résilier mon abonnement
+              </button>
+            </div>
+          )}
+
           {/* Desktop Version (hidden on mobile, preserves 100% original PC layout) */}
           <div className="hidden sm:block">
             <div className={`${cardCls} border rounded-[24px] p-5 sm:p-6 space-y-5`}>
@@ -1181,6 +1255,363 @@ export function ProfileView({
           </motion.div>
         </div>
       )}
+      {showCancelModal && (
+        <div className="fixed inset-0 z-[70] bg-[#0B172C]/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="w-full max-w-md bg-white rounded-[28px] border border-[#E6E0D4] p-6 shadow-2xl space-y-5 text-[#0B172C] max-h-[90vh] overflow-y-auto"
+          >
+            {cancelStep === 1 ? (
+              <div className="space-y-4">
+                <div className="space-y-1.5 text-center sm:text-left">
+                  <h3 className="text-base font-extrabold text-[#0B172C]">
+                    Avant votre départ, dites-nous pourquoi
+                  </h3>
+                  <p className="text-xs text-[#4A5568]">
+                    Quelle est la raison principale de votre résiliation ?
+                  </p>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  {[
+                    "Je n’utilise pas assez Devisy",
+                    "Le prix est trop élevé",
+                    "Il me manque une fonctionnalité",
+                    "J’ai rencontré un problème technique",
+                    "Je passe à une autre solution",
+                    "Je n’ai plus besoin de créer des devis",
+                    "Autre",
+                  ].map((reason) => (
+                    <label
+                      key={reason}
+                      className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
+                        cancelReason === reason
+                          ? 'bg-[#FFF1ED] border-[#E85D3F] font-semibold text-[#0B172C]'
+                          : 'bg-[#FAF8F5] border-[#E6E0D4] hover:bg-[#F2EDE4] text-[#4A5568]'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="cancelReason"
+                        value={reason}
+                        checked={cancelReason === reason}
+                        onChange={() => {
+                          setCancelReason(reason);
+                          setCancelError(null);
+                        }}
+                        className="mt-0.5 text-[#E85D3F] focus:ring-[#E85D3F]"
+                      />
+                      <span className="text-xs leading-snug">{reason}</span>
+                    </label>
+                  ))}
+                </div>
+
+                {cancelReason === 'Autre' && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#0B172C] mb-1">
+                      Précisez votre motif (facultatif)
+                    </label>
+                    <input
+                      type="text"
+                      value={cancelOtherText}
+                      onChange={(e) => setCancelOtherText(e.target.value)}
+                      placeholder="Expliquez-nous en quelques mots..."
+                      className="w-full h-10 px-3 rounded-xl border border-[#E6E0D4] bg-[#FAF8F5] text-xs text-[#0B172C] focus:outline-none focus:border-[#0B172C]"
+                    />
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCancelModal(false);
+                      setCancelStep(1);
+                      setCancelReason('');
+                      setCancelOtherText('');
+                      setCancelError(null);
+                    }}
+                    className="flex-1 h-11 rounded-xl bg-[#FAF8F5] hover:bg-[#F2EDE4] border border-[#E6E0D4] text-xs font-bold text-[#4A5568] cursor-pointer transition-colors"
+                  >
+                    Retour
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!cancelReason}
+                    onClick={() => {
+                      if (cancelReason) {
+                        setCancelStep(2);
+                        setCancelError(null);
+                      }
+                    }}
+                    className="flex-1 h-11 rounded-xl bg-[#0B172C] hover:bg-[#142544] disabled:opacity-50 text-xs font-bold text-white shadow-md cursor-pointer transition-all"
+                  >
+                    Continuer
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="space-y-2 text-center sm:text-left">
+                  <h3 className="text-base font-extrabold text-[#0B172C]">
+                    Confirmation finale
+                  </h3>
+                  <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E0D4] text-xs text-[#4A5568] space-y-1">
+                    <p className="font-bold text-[#0B172C]">Motif sélectionné :</p>
+                    <p className="italic">
+                      &ldquo;{cancelReason === 'Autre' && cancelOtherText ? `Autre : ${cancelOtherText}` : cancelReason}&rdquo;
+                    </p>
+                  </div>
+                  <p className="text-xs text-[#4A5568] leading-relaxed pt-1">
+                    Voulez-vous vraiment résilier votre abonnement ? Le renouvellement automatique sera arrêté. Votre accès restera actif jusqu&apos;au <strong className="text-[#0B172C]">{form.trialEndsAt ? new Date(form.trialEndsAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</strong>.
+                  </p>
+                </div>
+
+                {cancelError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                    {cancelError}
+                  </div>
+                )}
+
+                <div className="flex flex-col sm:flex-row items-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={cancelingSub}
+                    onClick={() => {
+                      setCancelStep(1);
+                      setCancelError(null);
+                    }}
+                    className="w-full sm:flex-1 h-11 rounded-xl bg-[#FAF8F5] hover:bg-[#F2EDE4] border border-[#E6E0D4] text-xs font-bold text-[#4A5568] cursor-pointer transition-colors"
+                  >
+                    Retour
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cancelingSub}
+                    onClick={() => {
+                      setShowCancelModal(false);
+                      setCancelStep(1);
+                      setCancelReason('');
+                      setCancelOtherText('');
+                      setCancelError(null);
+                    }}
+                    className="w-full sm:flex-1 h-11 rounded-xl bg-[#FAF8F5] hover:bg-[#F2EDE4] border border-[#E6E0D4] text-xs font-bold text-[#0B172C] cursor-pointer transition-colors"
+                  >
+                    Non, conserver mon abonnement
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={cancelingSub}
+                  onClick={async () => {
+                    setCancelingSub(true);
+                    setCancelError(null);
+                    try {
+                      const finalReason = cancelReason === 'Autre' && cancelOtherText ? `Autre: ${cancelOtherText}` : cancelReason;
+                      const res = await api.cancelSubscription({ reason: finalReason, otherReason: cancelOtherText });
+                      if (res.profile) {
+                        onProfileUpdated(res.profile);
+                      }
+                      onToast(res.message || 'Résiliation prise en compte.');
+                      setShowCancelModal(false);
+                      setCancelStep(1);
+                      setCancelReason('');
+                      setCancelOtherText('');
+                    } catch (err: any) {
+                      const msg = err?.message || 'Erreur lors de la résiliation de l’abonnement.';
+                      setCancelError(msg);
+                      onToast(msg, 'error');
+                    } finally {
+                      setCancelingSub(false);
+                    }
+                  }}
+                  className="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white shadow-md cursor-pointer transition-all flex items-center justify-center gap-2"
+                >
+                  {cancelingSub && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
+                  <span>Oui, résilier mon abonnement</span>
+                </button>
+              </div>
+            )}
+          </motion.div>
+        </div>
+      )}
+
+      {/* Espace admin sécurisé pour les motifs de résiliation */}
+      {userEmail.toLowerCase() === 'ilannzaga@gmail.com' && (
+        <div className={`${cardCls} border rounded-[24px] p-5 sm:p-6 space-y-4 mt-4 sm:mt-8 bg-gradient-to-r from-slate-900 to-slate-800 text-white`}>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base sm:text-lg font-extrabold text-white">
+                Espace Admin — Suivi des résiliations
+              </h3>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Consultez en toute sécurité les motifs et commentaires laissés par les clients lors de leur résiliation.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={loadingFeedbacks}
+              onClick={fetchAdminFeedbacks}
+              className="px-4 py-2.5 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] text-xs font-bold text-white shadow-md transition-all shrink-0 cursor-pointer flex items-center gap-1.5"
+            >
+              {loadingFeedbacks ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Consulter les réponses</span>}
+            </button>
+          </div>
+
+          {showAdminFeedbacks && (
+            <div className="pt-3 border-t border-slate-700 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-200">
+                  {adminFeedbacks.length} réponse(s) enregistrée(s)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAdminFeedbacks(false)}
+                  className="text-xs text-slate-400 hover:text-white underline cursor-pointer"
+                >
+                  Fermer
+                </button>
+              </div>
+
+              {adminFeedbacks.length === 0 ? (
+                <p className="text-xs text-slate-400 italic py-2">Aucun motif de résiliation enregistré pour le moment.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-700 text-slate-400">
+                        <th className="pb-2 font-semibold">Date</th>
+                        <th className="pb-2 font-semibold">Client</th>
+                        <th className="pb-2 font-semibold">Motif</th>
+                        <th className="pb-2 font-semibold">Commentaire</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-700/50">
+                      {adminFeedbacks.map((f: any) => (
+                        <tr key={f.id} className="hover:bg-slate-800/50">
+                          <td className="py-2.5 text-slate-300 tabular-nums whitespace-nowrap">
+                            {new Date(f.createdAt).toLocaleDateString('fr-FR', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </td>
+                          <td className="py-2.5 text-slate-300 font-medium truncate max-w-[140px]">
+                            {f.userEmail}
+                          </td>
+                          <td className="py-2.5 text-amber-300 font-semibold">{f.reason}</td>
+                          <td className="py-2.5 text-slate-300">{f.comment || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Formulaire de contact */}
+      <div className={`${cardCls} border rounded-[24px] p-5 sm:p-6 space-y-4 mt-4 sm:mt-8`}>
+        <div className="space-y-1">
+          <h3 className="text-base sm:text-lg font-extrabold text-[#0B172C]">
+            Besoin d’aide ? Contactez-nous
+          </h3>
+          <p className="text-xs sm:text-sm text-[#718096]">
+            Une question ou un problème ? Écrivez-nous, nous vous répondrons dès que possible.
+          </p>
+        </div>
+
+        <form onSubmit={handleContactSubmit} className="space-y-3.5 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-bold text-[#0B172C] mb-1">Nom</label>
+              <input
+                type="text"
+                required
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+                placeholder="Votre nom ou entreprise"
+                className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[#0B172C] mb-1">Adresse e-mail</label>
+              <input
+                type="email"
+                required
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+                placeholder="votre@email.com"
+                className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#0B172C] mb-1">Objet</label>
+            <input
+              type="text"
+              required
+              value={contactSubject}
+              onChange={(e) => setContactSubject(e.target.value)}
+              placeholder="Ex : Question sur mon abonnement, aide devis..."
+              className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#0B172C] mb-1">Votre message</label>
+            <textarea
+              required
+              rows={4}
+              value={contactMessage}
+              onChange={(e) => setContactMessage(e.target.value)}
+              placeholder="Décrivez votre demande en détail..."
+              className={`w-full p-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none resize-y`}
+            />
+          </div>
+
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <button
+              type="submit"
+              className="w-full sm:w-auto h-12 px-6 rounded-2xl bg-[#E85D3F] hover:bg-[#D24B2E] active:scale-[0.985] text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgba(232,93,63,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>Envoyer un message</span>
+            </button>
+            <a
+              href="mailto:contact@zagdigital.fr"
+              className="text-xs text-[#718096] hover:text-[#0B172C] underline transition-colors"
+            >
+              Écrire à contact@zagdigital.fr
+            </a>
+          </div>
+
+          {contactNotice && (
+            <div className="p-3.5 rounded-xl bg-[#FFF1ED] border border-[#FAD8CF] text-xs text-[#0B172C] space-y-1 mt-3">
+              <p className="font-bold flex items-center gap-1.5">
+                <span>Application de messagerie ouverte</span>
+              </p>
+              <p className="text-[11px] text-[#4A5568]">
+                Votre client mail a été sollicité avec votre message prérempli à <strong className="text-[#0B172C]">contact@zagdigital.fr</strong>. Appuyez sur <strong className="text-[#0B172C]">« Envoyer »</strong> dans votre application pour transmettre votre message.
+              </p>
+              <p className="pt-1">
+                <a
+                  href="mailto:contact@zagdigital.fr"
+                  className="text-xs text-[#E85D3F] font-bold hover:underline"
+                >
+                  Lien de secours : Écrire à contact@zagdigital.fr
+                </a>
+              </p>
+            </div>
+          )}
+        </form>
+      </div>
     </div>
   );
 }

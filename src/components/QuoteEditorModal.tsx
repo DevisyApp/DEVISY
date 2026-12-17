@@ -167,8 +167,19 @@ export function QuoteEditorModal({
 
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleCloseAttempt = () => {
+    if (!confirmClose) {
+      setConfirmClose(true);
+      onToast("Voulez-vous vraiment fermer ? Vos modifications non enregistrées risquent d'être perdues.", 'info');
+      setTimeout(() => setConfirmClose(false), 3500);
+      return;
+    }
+    onClose();
+  };
 
   // Recalcule automatiquement HT/TTC dès que les lignes ou la TVA changent
   useEffect(() => {
@@ -308,11 +319,11 @@ export function QuoteEditorModal({
       if (isEdit && quote) {
         const updated = await api.updateQuote(quote.id, payload);
         onSaved(updated, false);
-        onToast('Devis enregistré.');
+        onToast(overrideStatus === 'Brouillon' ? 'Brouillon enregistré.' : 'Devis enregistré.');
       } else {
         const created = await api.createQuote(payload);
         onSaved(created, createMultiple);
-        onToast(`Devis ${created.number} créé.`);
+        onToast(overrideStatus === 'Brouillon' ? 'Brouillon enregistré.' : `Devis ${created.number} créé.`);
         if (createMultiple) {
           setTitle('');
           setStatus('Brouillon');
@@ -408,7 +419,7 @@ export function QuoteEditorModal({
     <div
       className="fixed inset-0 z-50 bg-[#0B172C]/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={(e) => {
-        if (e.target === e.currentTarget && !saving) onClose();
+        if (e.target === e.currentTarget && !saving) handleCloseAttempt();
       }}
     >
       <motion.div
@@ -436,7 +447,7 @@ export function QuoteEditorModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleCloseAttempt}
             aria-label="Fermer"
             className="w-9 h-9 rounded-xl bg-[#FAF8F5] hover:bg-[#F2EDE4] border border-[#E6E0D4] text-[#0B172C] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
           >
@@ -1032,6 +1043,13 @@ export function QuoteEditorModal({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  onClick={() => setStep(1)}
+                  className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E6E0D4] hover:bg-[#F2EDE4] text-xs font-bold text-[#0B172C] cursor-pointer transition-colors"
+                >
+                  Modifier
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setStatus('Brouillon');
                     handleSubmit(undefined, 'Brouillon');
@@ -1040,7 +1058,7 @@ export function QuoteEditorModal({
                   className="px-4 py-2.5 rounded-xl bg-white border border-[#E6E0D4] hover:bg-[#F2EDE4] text-xs font-bold text-[#0B172C] cursor-pointer transition-colors flex items-center gap-1.5"
                 >
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>Enregistrer brouillon</span>
+                  <span>Enregistrer le brouillon</span>
                 </button>
                 <button
                   type="button"
@@ -1050,10 +1068,10 @@ export function QuoteEditorModal({
                     handleSubmit(undefined, finalStatus);
                   }}
                   disabled={saving}
-                  className="px-6 py-2.5 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] disabled:opacity-50 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer shadow-[0_6px_16px_-4px_rgba(232,93,63,0.45)] transition-all"
+                  className="px-5 py-2.5 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] disabled:opacity-50 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer shadow-[0_6px_16px_-4px_rgba(232,93,63,0.45)] transition-all"
                 >
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>{isEdit ? 'Mettre à jour' : 'Finaliser et créer'}</span>
+                  <span>Terminer</span>
                 </button>
               </div>
             )}

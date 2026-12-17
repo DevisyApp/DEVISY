@@ -22,6 +22,8 @@ import {
   updateQuoteRecord,
   updateSubscriptionByEmailOrUid,
   updateUserProfile,
+  recordCancellationFeedback,
+  getAllCancellationFeedbacks,
 } from './src/db/queries.ts';
 import { generateStructuredQuoteFromSpeech } from './src/lib/gemini.ts';
 import type { QuoteStatus } from './src/types.ts';
@@ -202,6 +204,64 @@ async function startServer() {
       res.status(500).json({
         error: err?.message || "Impossible de confirmer l'abonnement pour le moment.",
       });
+    }
+  });
+
+  // Résilier l'abonnement avec enregistrement obligatoire du motif
+  app.post('/api/subscription/cancel', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const uid = req.user!.uid;
+      const email = req.user!.email || '';
+      const { reason, otherReason } = req.body || {};
+
+      if (!reason || typeof reason !== 'string' || !reason.trim()) {
+        res.status(400).json({ error: 'Le motif de résiliation est obligatoire.' });
+        return;
+      }
+
+      // 1. Enregistrer le motif dans la base de données avant de confirmer la résiliation
+      await recordCancellationFeedback({
+        userUid: uid,
+        userEmail: email,
+        stripeSubscriptionId: '',
+        reason: reason.trim(),
+        comment: typeof otherReason === 'string' ? otherReason.trim() : '',
+      });
+
+      // 2. Déclencher la résiliation de l'abonnement
+      const updated = await updateSubscriptionByEmailOrUid({ uid, status: 'inactive' });
+      if (!updated) {
+        res.status(400).json({ error: 'Abonnement introuvable pour ce compte.' });
+        return;
+      }
+
+      const bootstrapData = await ensureUserAndBootstrap(uid, email);
+      res.json({
+        success: true,
+        message: 'Résiliation prise en compte. Votre accès reste actif jusqu’à la fin de la période payée.',
+        profile: bootstrapData.profile,
+      });
+    } catch (err: any) {
+      console.error('POST /api/subscription/cancel error:', err);
+      res.status(500).json({
+        error: err?.message || 'Erreur lors de l’enregistrement du motif ou de la résiliation de l’abonnement.',
+      });
+    }
+  });
+
+  // Espace d'administration sécurisé pour consulter les motifs de résiliation
+  app.get('/api/admin/cancellations', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const email = (req.user?.email || '').toLowerCase();
+      if (email !== 'ilannzaga@gmail.com') {
+        res.status(403).json({ error: 'Accès non autorisé.' });
+        return;
+      }
+      const feedbacks = await getAllCancellationFeedbacks();
+      res.json({ feedbacks });
+    } catch (err: any) {
+      console.error('GET /api/admin/cancellations error:', err);
+      res.status(500).json({ error: 'Erreur lors du chargement des motifs de résiliation.' });
     }
   });
 

@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from './index.ts';
-import { clients, defaultServices, promoCodes, quotes, users } from './schema.ts';
+import { clients, defaultServices, promoCodes, quotes, users, cancellationFeedback } from './schema.ts';
 import {
   fetchSupabaseUserSubscription,
   syncSupabaseUserSubscription,
@@ -69,7 +69,7 @@ function toClient(row: typeof clients.$inferSelect): Client {
 
 function toQuote(row: typeof quotes.$inferSelect): Quote {
   const validStatus: QuoteStatus =
-    row.status === 'Accepté' || row.status === 'Envoyé' || row.status === 'Brouillon'
+    row.status === 'Accepté' || row.status === 'Envoyé' || row.status === 'Refusé' || row.status === 'Expiré' || row.status === 'Brouillon'
       ? row.status
       : 'Brouillon';
   const validTemplate: QuoteTemplate =
@@ -101,6 +101,8 @@ function toQuote(row: typeof quotes.$inferSelect): Quote {
     photos: Array.isArray(row.photos) ? row.photos : [],
     clientSignature: row.clientSignature || '',
     clientSignedAt: row.clientSignedAt || '',
+    paymentTerms: row.paymentTerms ?? '',
+    extraFee: Number(row.extraFee) || 0,
     quoteTemplate: validTemplate,
   };
 }
@@ -422,6 +424,8 @@ export async function createQuoteRecord(
     totalTTC: number;
     depositPercent: number;
     discountPercent?: number;
+    paymentTerms?: string;
+    extraFee?: number;
     isSubcontracting?: boolean;
     includePhotosInPdf: boolean;
     lines: QuoteLine[];
@@ -730,6 +734,7 @@ export async function applyPromoCode(
     const isVipDevCode =
       cleanCode === 'DEVISY-BOSS-2026' ||
       cleanCode === 'DEVIZY-BOSS-2026' ||
+      cleanCode === 'ZAGDIGITAL27' ||
       (Boolean(devCode) && cleanCode === devCode);
 
     if (isVipDevCode) {
@@ -820,4 +825,34 @@ export async function activateUserSubscription(uid: string): Promise<void> {
     .update(users)
     .set({ subscriptionStatus: 'active', trialEndsAt: null })
     .where(eq(users.uid, uid));
+}
+
+export async function recordCancellationFeedback(input: {
+  userUid: string;
+  userEmail: string;
+  stripeSubscriptionId?: string;
+  reason: string;
+  comment?: string;
+}) {
+  try {
+    await db.insert(cancellationFeedback).values({
+      userUid: input.userUid,
+      userEmail: input.userEmail || '',
+      stripeSubscriptionId: input.stripeSubscriptionId || '',
+      reason: input.reason,
+      comment: input.comment || '',
+    });
+  } catch (err) {
+    console.error('Failed to record cancellation feedback:', err);
+    throw new Error('Impossible d’enregistrer le motif de résiliation.');
+  }
+}
+
+export async function getAllCancellationFeedbacks() {
+  try {
+    return await db.select().from(cancellationFeedback).orderBy(desc(cancellationFeedback.createdAt));
+  } catch (err) {
+    console.error('Failed to fetch cancellation feedbacks:', err);
+    return [];
+  }
 }

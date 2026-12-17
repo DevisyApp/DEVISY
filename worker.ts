@@ -90,6 +90,59 @@ async function getAuthenticatedUser(request: Request, env: Env) {
   return (await userRes.json()) as { id: string; email?: string };
 }
 
+async function supabaseRest(env: Env, path: string, options: RequestInit = {}) {
+  const url = `${env.SUPABASE_URL}/rest/v1/${path}`;
+  return fetch(url, {
+    ...options,
+    headers: {
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+  });
+}
+
+async function allocateQuoteNumber(env: Env, uid: string): Promise<string> {
+  const res = await supabaseRest(env, `users?uid=eq.${encodeURIComponent(uid)}&select=next_quote_seq`);
+  const rows = res.ok ? ((await res.json()) as any[]) : [];
+  const seq = rows[0]?.next_quote_seq ?? 1;
+
+  await supabaseRest(env, `users?uid=eq.${encodeURIComponent(uid)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ next_quote_seq: seq + 1 }),
+  });
+
+  const year = new Date().getFullYear();
+  return `DEV-${year}-${String(seq).padStart(3, '0')}`;
+}
+
+function toQuote(row: any) {
+  return {
+    id: row.id,
+    number: row.number,
+    title: row.title,
+    clientId: row.client_id ?? null,
+    status: row.status || 'Brouillon',
+    vatRate: Number(row.vat_rate) || 0,
+    validUntil: row.valid_until || '',
+    createdAt: row.created_at || '',
+    totalHT: Number(row.total_ht) || 0,
+    totalTTC: Number(row.total_ttc) || 0,
+    depositPercent: Number(row.deposit_percent) || 0,
+    discountPercent: Number(row.discount_percent) || 0,
+    paymentTerms: row.payment_terms || '',
+    extraFee: Number(row.extra_fee) || 0,
+    isSubcontracting: Boolean(row.is_subcontracting),
+    includePhotosInPdf: Boolean(row.include_photos_in_pdf),
+    lines: Array.isArray(row.lines) ? row.lines : [],
+    photos: Array.isArray(row.photos) ? row.photos : [],
+    clientSignature: row.client_signature || '',
+    clientSignedAt: row.client_signed_at || '',
+    quoteTemplate: row.quote_template || 'classique',
+  };
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -177,261 +230,648 @@ export default {
       }
     }
 
-    // 1bis. Route /api/bootstrap (vérifie l'utilisateur Supabase et renvoie ses données)
-    if (url.pathname === '/api/bootstrap' && request.method === 'GET') {
-      try {
-        if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    // AUTHENTICATED API ROUTES
+    if (url.pathname.startsWith('/api/')) {
+      const supaUser = await getAuthenticatedUser(request, env);
+      if (!supaUser) {
+        return new Response(JSON.stringify({ error: 'Non authentifié ou session invalide.' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      const uid = supaUser.id;
+      const email = supaUser.email || '';
+
+      // Bootstrap
+      if (url.pathname === '/api/bootstrap' && request.method === 'GET') {
+        try {
+          // Check/insert user record
+          const userRes = await supabaseRest(env, `users?uid=eq.${encodeURIComponent(uid)}&select=*`);
+          const rows = userRes.ok ? ((await userRes.json()) as any[]) : [];
+          let u = rows[0];
+
+          if (!u) {
+            await supabaseRest(env, 'users', {
+              method: 'POST',
+              headers: { Prefer: 'return=minimal' },
+              body: JSON.stringify({
+                uid,
+                email,
+                contact_email: email,
+                subscription_status: 'free',
+              }),
+            });
+            const freshUserRes = await supabaseRest(env, `users?uid=eq.${encodeURIComponent(uid)}&select=*`);
+            const freshRows = freshUserRes.ok ? ((await freshUserRes.json()) as any[]) : [];
+            u = freshRows[0];
+          }
+
+          const profile = u
+            ? {
+                companyName: u.company_name || '',
+                initials: u.initials || '',
+                siret: u.siret || '',
+                address: u.address || '',
+                phone: u.phone || '',
+                email: u.contact_email || email,
+                defaultVat: Number(u.default_vat ?? 10),
+                hourlyRate: Number(u.hourly_rate ?? 65),
+                travelFee: Number(u.travel_fee ?? 50),
+                defaultDeposit: Number(u.default_deposit ?? 30),
+                signatureDataUrl: u.signature_data_url || '',
+                logoDataUrl: u.logo_data_url || '',
+                profileConfigured: Boolean(u.profile_configured),
+                theme: u.theme === 'light' ? 'light' : 'dark',
+                subscriptionStatus: u.subscription_status || 'free',
+                trialEndsAt: u.trial_ends_at || null,
+              }
+            : {
+                companyName: '',
+                initials: '',
+                siret: '',
+                address: '',
+                phone: '',
+                email,
+                defaultVat: 10,
+                hourlyRate: 65,
+                travelFee: 50,
+                defaultDeposit: 30,
+                signatureDataUrl: '',
+                logoDataUrl: '',
+                profileConfigured: false,
+                theme: 'dark',
+                subscriptionStatus: 'free',
+                trialEndsAt: null,
+              };
+
+          // Fetch clients, services, quotes
+          const [clientsRes, servicesRes, quotesRes] = await Promise.all([
+            supabaseRest(env, `clients?user_uid=eq.${encodeURIComponent(uid)}&order=id.desc`),
+            supabaseRest(env, `default_services?user_uid=eq.${encodeURIComponent(uid)}&order=id.desc`),
+            supabaseRest(env, `quotes?user_uid=eq.${encodeURIComponent(uid)}&order=id.desc`),
+          ]);
+
+          const clients = clientsRes.ok ? await clientsRes.json() : [];
+          const defaultServices = servicesRes.ok ? await servicesRes.json() : [];
+          const quoteRows = quotesRes.ok ? ((await quotesRes.json()) as any[]) : [];
+          const quotes = quoteRows.map(toQuote);
+
           return new Response(
             JSON.stringify({
-              error: 'Variables manquantes dans Cloudflare',
-              envKeys: Object.keys(env),
+              profile,
+              defaultServices: (defaultServices as any[]).map((s) => ({
+                id: s.id,
+                designation: s.designation,
+                unit: s.unit || 'u',
+                unitPrice: Number(s.unit_price) || 0,
+              })),
+              clients: (clients as any[]).map((c) => ({
+                id: c.id,
+                name: c.name,
+                phone: c.phone || '',
+                email: c.email || '',
+                address: c.address || '',
+              })),
+              quotes,
             }),
-            { status: 500, headers: { 'Content-Type': 'application/json' } },
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
           );
-        }
-
-        const supaUser = await getAuthenticatedUser(request, env);
-        if (!supaUser) {
-          return new Response(JSON.stringify({ error: 'Non authentifié ou session invalide' }), {
-            status: 401,
-            headers: { 'Content-Type': 'application/json' },
-          });
-        }
-
-        const uid = supaUser.id;
-        const email = supaUser.email || '';
-
-        const dbRes = await fetch(
-          `${env.SUPABASE_URL}/rest/v1/users?uid=eq.${encodeURIComponent(uid)}&select=*`,
-          {
-            headers: {
-              apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-              Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-            },
-          },
-        );
-
-        const rows = dbRes.ok ? ((await dbRes.json()) as any[]) : [];
-        const u = rows[0];
-
-        if (!u) {
-          const insertRes = await fetch(`${env.SUPABASE_URL}/rest/v1/users`, {
-            method: 'POST',
-            headers: {
-              apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-              Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-              'Content-Type': 'application/json',
-              Prefer: 'return=minimal',
-            },
-            body: JSON.stringify({
-              uid,
-              email,
-              contact_email: email,
-              subscription_status: 'free',
-            }),
-          });
-
-          if (!insertRes.ok) {
-            const errText = await insertRes.text();
-            return new Response(
-              JSON.stringify({ error: `Erreur insertion users (${insertRes.status}): ${errText}` }),
-              { status: 500, headers: { 'Content-Type': 'application/json' } },
-            );
-          }
-        }
-
-        const profile = u
-          ? {
-              companyName: u.company_name || '',
-              initials: u.initials || '',
-              siret: u.siret || '',
-              address: u.address || '',
-              phone: u.phone || '',
-              email: u.contact_email || email,
-              defaultVat: Number(u.default_vat ?? 10),
-              hourlyRate: Number(u.hourly_rate ?? 65),
-              travelFee: Number(u.travel_fee ?? 50),
-              defaultDeposit: Number(u.default_deposit ?? 30),
-              signatureDataUrl: u.signature_data_url || '',
-              logoDataUrl: u.logo_data_url || '',
-              profileConfigured: Boolean(u.profile_configured),
-              theme: u.theme === 'light' ? 'light' : 'dark',
-              subscriptionStatus: u.subscription_status || 'free',
-              trialEndsAt: u.trial_ends_at || null,
-            }
-          : {
-              companyName: '',
-              initials: '',
-              siret: '',
-              address: '',
-              phone: '',
-              email,
-              defaultVat: 10,
-              hourlyRate: 65,
-              travelFee: 50,
-              defaultDeposit: 30,
-              signatureDataUrl: '',
-              logoDataUrl: '',
-              profileConfigured: false,
-              theme: 'dark',
-              subscriptionStatus: 'free',
-              trialEndsAt: null,
-            };
-
-        return new Response(
-          JSON.stringify({
-            profile,
-            defaultServices: [],
-            clients: [],
-            quotes: [],
-            invoices: [],
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        );
-      } catch (err: any) {
-        return new Response(
-          JSON.stringify({ error: err?.message || 'Erreur interne bootstrap' }),
-          { status: 500, headers: { 'Content-Type': 'application/json' } },
-        );
-      }
-    }
-
-    // 1ter. Route /api/profile (enregistre le profil, la signature et le logo)
-    if (url.pathname === '/api/profile' && request.method === 'PUT') {
-      try {
-        const supaUser = await getAuthenticatedUser(request, env);
-        if (!supaUser) {
-          return new Response(JSON.stringify({ error: 'Non authentifié' }), {
-            status: 401,
-            headers: { 'Content-Type': 'application/json' },
-          });
-        }
-
-        const body = (await request.json()) as any;
-        const payload = {
-          company_name: body.companyName ?? '',
-          initials: body.initials ?? '',
-          siret: body.siret ?? '',
-          address: body.address ?? '',
-          phone: body.phone ?? '',
-          contact_email: body.email ?? supaUser.email ?? '',
-          default_vat: Number(body.defaultVat ?? 10),
-          hourly_rate: Number(body.hourlyRate ?? 65),
-          travel_fee: Number(body.travelFee ?? 50),
-          default_deposit: Number(body.defaultDeposit ?? 30),
-          signature_data_url: body.signatureDataUrl ?? '',
-          logo_data_url: body.logoDataUrl ?? '',
-          profile_configured: Boolean(body.profileConfigured ?? true),
-          theme: body.theme === 'light' ? 'light' : 'dark',
-        };
-
-        const updateRes = await fetch(
-          `${env.SUPABASE_URL}/rest/v1/users?uid=eq.${encodeURIComponent(supaUser.id)}`,
-          {
-            method: 'PATCH',
-            headers: {
-              apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-              Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-              'Content-Type': 'application/json',
-              Prefer: 'return=representation',
-            },
-            body: JSON.stringify(payload),
-          },
-        );
-
-        if (!updateRes.ok) {
-          const errText = await updateRes.text();
-          return new Response(
-            JSON.stringify({ error: `Erreur mise à jour profil: ${errText}` }),
-            { status: 500, headers: { 'Content-Type': 'application/json' } },
-          );
-        }
-
-        const updatedRows = (await updateRes.json()) as any[];
-        const u = updatedRows[0] || {};
-
-        const profile = {
-          companyName: u.company_name || '',
-          initials: u.initials || '',
-          siret: u.siret || '',
-          address: u.address || '',
-          phone: u.phone || '',
-          email: u.contact_email || supaUser.email || '',
-          defaultVat: Number(u.default_vat ?? 10),
-          hourlyRate: Number(u.hourly_rate ?? 65),
-          travelFee: Number(u.travel_fee ?? 50),
-          defaultDeposit: Number(u.default_deposit ?? 30),
-          signatureDataUrl: u.signature_data_url || '',
-          logoDataUrl: u.logo_data_url || '',
-          profileConfigured: Boolean(u.profile_configured),
-          theme: u.theme === 'light' ? 'light' : 'dark',
-          subscriptionStatus: u.subscription_status || 'free',
-          trialEndsAt: u.trial_ends_at || null,
-        };
-
-        return new Response(JSON.stringify({ ok: true, profile, ...profile }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      } catch (err: any) {
-        return new Response(
-          JSON.stringify({ error: err?.message || 'Erreur interne profile' }),
-          { status: 500, headers: { 'Content-Type': 'application/json' } },
-        );
-      }
-    }
-
-    // 1quater. Route /api/subscription/confirm (active l'abonnement au retour de Stripe)
-    if (url.pathname === '/api/subscription/confirm' && request.method === 'POST') {
-      try {
-        const supaUser = await getAuthenticatedUser(request, env);
-        if (!supaUser) {
-          return new Response(JSON.stringify({ error: 'Non authentifié' }), {
-            status: 401,
-            headers: { 'Content-Type': 'application/json' },
-          });
-        }
-
-        await updateSupabaseSubscription(env, {
-          uid: supaUser.id,
-          email: supaUser.email || null,
-          status: 'active',
-        });
-
-        return new Response(JSON.stringify({ success: true, ok: true }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      } catch (err: any) {
-        return new Response(
-          JSON.stringify({ error: err?.message || 'Erreur activation abonnement' }),
-          { status: 500, headers: { 'Content-Type': 'application/json' } },
-        );
-      }
-    }
-
-    // 1quinquies. Route /api/generate-quote (génère le devis depuis la dictée vocale)
-    if (url.pathname === '/api/generate-quote' && request.method === 'POST') {
-      try {
-        const supaUser = await getAuthenticatedUser(request, env);
-        if (!supaUser) {
-          return new Response(JSON.stringify({ error: 'Non authentifié' }), {
-            status: 401,
-            headers: { 'Content-Type': 'application/json' },
-          });
-        }
-
-        if (!env.GEMINI_API_KEY) {
-          return new Response(JSON.stringify({ error: 'Clé GEMINI_API_KEY manquante sur Cloudflare' }), {
+        } catch (err: any) {
+          return new Response(JSON.stringify({ error: err?.message || 'Erreur bootstrap' }), {
             status: 500,
             headers: { 'Content-Type': 'application/json' },
           });
         }
+      }
 
-        const body = (await request.json()) as any;
-        const transcript = body.transcript || body.text || body.prompt || '';
+      // Update Profile
+      if (url.pathname === '/api/profile' && request.method === 'PUT') {
+        try {
+          const body = (await request.json()) as any;
+          const payload = {
+            company_name: body.companyName ?? '',
+            initials: body.initials ?? '',
+            siret: body.siret ?? '',
+            address: body.address ?? '',
+            phone: body.phone ?? '',
+            contact_email: body.email ?? email,
+            default_vat: Number(body.defaultVat ?? 10),
+            hourly_rate: Number(body.hourlyRate ?? 65),
+            travel_fee: Number(body.travelFee ?? 50),
+            default_deposit: Number(body.defaultDeposit ?? 30),
+            signature_data_url: body.signatureDataUrl ?? '',
+            logo_data_url: body.logoDataUrl ?? '',
+            profile_configured: Boolean(body.profileConfigured ?? true),
+            theme: body.theme === 'light' ? 'light' : 'dark',
+          };
 
-        const prompt = `Tu es un assistant qui génère des devis en JSON à partir d'une dictée vocale.
+          const updateRes = await supabaseRest(env, `users?uid=eq.${encodeURIComponent(uid)}`, {
+            method: 'PATCH',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify(payload),
+          });
+
+          if (!updateRes.ok) {
+            const errText = await updateRes.text();
+            return new Response(JSON.stringify({ error: `Erreur profil: ${errText}` }), {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+
+          const updatedRows = (await updateRes.json()) as any[];
+          const u = updatedRows[0] || {};
+          const profile = {
+            companyName: u.company_name || '',
+            initials: u.initials || '',
+            siret: u.siret || '',
+            address: u.address || '',
+            phone: u.phone || '',
+            email: u.contact_email || email,
+            defaultVat: Number(u.default_vat ?? 10),
+            hourlyRate: Number(u.hourly_rate ?? 65),
+            travelFee: Number(u.travel_fee ?? 50),
+            defaultDeposit: Number(u.default_deposit ?? 30),
+            signatureDataUrl: u.signature_data_url || '',
+            logoDataUrl: u.logo_data_url || '',
+            profileConfigured: Boolean(u.profile_configured),
+            theme: u.theme === 'light' ? 'light' : 'dark',
+            subscriptionStatus: u.subscription_status || 'free',
+            trialEndsAt: u.trial_ends_at || null,
+          };
+          return new Response(JSON.stringify(profile), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        } catch (err: any) {
+          return new Response(JSON.stringify({ error: err?.message || 'Erreur profil' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+      }
+
+      // Subscription Confirm
+      if (url.pathname === '/api/subscription/confirm' && request.method === 'POST') {
+        try {
+          await updateSupabaseSubscription(env, { uid, email, status: 'active' });
+          return new Response(JSON.stringify({ success: true, ok: true }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        } catch (err: any) {
+          return new Response(JSON.stringify({ error: err?.message || 'Erreur confirmation' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+      }
+
+      // Subscription Cancel
+      if (url.pathname === '/api/subscription/cancel' && request.method === 'POST') {
+        try {
+          const body = (await request.json()) as any;
+          const reason = body.reason;
+          if (!reason || typeof reason !== 'string' || !reason.trim()) {
+            return new Response(JSON.stringify({ error: 'Le motif de résiliation est obligatoire.' }), {
+              status: 400,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+
+          await supabaseRest(env, 'cancellation_feedback', {
+            method: 'POST',
+            headers: { Prefer: 'return=minimal' },
+            body: JSON.stringify({
+              user_uid: uid,
+              user_email: email,
+              stripe_subscription_id: '',
+              reason: reason.trim(),
+              comment: typeof body.otherReason === 'string' ? body.otherReason.trim() : '',
+            }),
+          });
+
+          await updateSupabaseSubscription(env, { uid, email, status: 'inactive' });
+          return new Response(
+            JSON.stringify({
+              success: true,
+              message: 'Résiliation prise en compte. Votre accès reste actif jusqu’à la fin de la période payée.',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        } catch (err: any) {
+          return new Response(JSON.stringify({ error: err?.message || 'Erreur résiliation' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+      }
+
+      // Admin Cancellations
+      if (url.pathname === '/api/admin/cancellations' && request.method === 'GET') {
+        if (email.toLowerCase() !== 'ilannzaga@gmail.com') {
+          return new Response(JSON.stringify({ error: 'Accès non autorisé.' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        const res = await supabaseRest(env, 'cancellation_feedback?order=id.desc');
+        const feedbacks = res.ok ? await res.json() : [];
+        return new Response(JSON.stringify({ feedbacks }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      // Clients CRUD
+      if (url.pathname === '/api/clients' && request.method === 'POST') {
+        try {
+          const body = (await request.json()) as any;
+          if (!body.name || typeof body.name !== 'string' || !body.name.trim()) {
+            return new Response(JSON.stringify({ error: 'Le nom du client est obligatoire.' }), {
+              status: 400,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+          const insRes = await supabaseRest(env, 'clients', {
+            method: 'POST',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify({
+              user_uid: uid,
+              name: body.name.trim(),
+              phone: String(body.phone || ''),
+              email: String(body.email || ''),
+              address: String(body.address || ''),
+            }),
+          });
+          const rows = insRes.ok ? ((await insRes.json()) as any[]) : [];
+          const c = rows[0];
+          return new Response(
+            JSON.stringify({
+              id: c.id,
+              name: c.name,
+              phone: c.phone || '',
+              email: c.email || '',
+              address: c.address || '',
+            }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } },
+          );
+        } catch (err: any) {
+          return new Response(JSON.stringify({ error: err?.message || 'Erreur client' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+      }
+
+      const clientMatch = url.pathname.match(/^\/api\/clients\/(\d+)$/);
+      if (clientMatch) {
+        const clientId = parseInt(clientMatch[1], 10);
+        if (request.method === 'PUT') {
+          const body = (await request.json()) as any;
+          const patchRes = await supabaseRest(
+            env,
+            `clients?id=eq.${clientId}&user_uid=eq.${encodeURIComponent(uid)}`,
+            {
+              method: 'PATCH',
+              headers: { Prefer: 'return=representation' },
+              body: JSON.stringify({
+                name: body.name.trim(),
+                phone: String(body.phone || ''),
+                email: String(body.email || ''),
+                address: String(body.address || ''),
+              }),
+            },
+          );
+          const rows = patchRes.ok ? ((await patchRes.json()) as any[]) : [];
+          if (!rows[0]) {
+            return new Response(JSON.stringify({ error: 'Client introuvable.' }), {
+              status: 404,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+          const c = rows[0];
+          return new Response(
+            JSON.stringify({
+              id: c.id,
+              name: c.name,
+              phone: c.phone || '',
+              email: c.email || '',
+              address: c.address || '',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        if (request.method === 'DELETE') {
+          await supabaseRest(
+            env,
+            `clients?id=eq.${clientId}&user_uid=eq.${encodeURIComponent(uid)}`,
+            { method: 'DELETE' },
+          );
+          return new Response(JSON.stringify({ ok: true }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+      }
+
+      // Services CRUD
+      if (url.pathname === '/api/services' && request.method === 'POST') {
+        try {
+          const body = (await request.json()) as any;
+          const insRes = await supabaseRest(env, 'default_services', {
+            method: 'POST',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify({
+              user_uid: uid,
+              designation: body.designation,
+              unit: body.unit || 'u',
+              unit_price: Number(body.unitPrice) || 0,
+            }),
+          });
+          const rows = insRes.ok ? ((await insRes.json()) as any[]) : [];
+          const s = rows[0];
+          return new Response(
+            JSON.stringify({
+              id: s.id,
+              designation: s.designation,
+              unit: s.unit || 'u',
+              unitPrice: Number(s.unit_price) || 0,
+            }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } },
+          );
+        } catch (err: any) {
+          return new Response(JSON.stringify({ error: err?.message || 'Erreur service' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+      }
+
+      const serviceMatch = url.pathname.match(/^\/api\/services\/(\d+)$/);
+      if (serviceMatch) {
+        const sId = parseInt(serviceMatch[1], 10);
+        if (request.method === 'PUT') {
+          const body = (await request.json()) as any;
+          const patchRes = await supabaseRest(
+            env,
+            `default_services?id=eq.${sId}&user_uid=eq.${encodeURIComponent(uid)}`,
+            {
+              method: 'PATCH',
+              headers: { Prefer: 'return=representation' },
+              body: JSON.stringify({
+                designation: body.designation,
+                unit: body.unit || 'u',
+                unit_price: Number(body.unitPrice) || 0,
+              }),
+            },
+          );
+          const rows = patchRes.ok ? ((await patchRes.json()) as any[]) : [];
+          if (!rows[0]) {
+            return new Response(JSON.stringify({ error: 'Prestation introuvable.' }), {
+              status: 404,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+          const s = rows[0];
+          return new Response(
+            JSON.stringify({
+              id: s.id,
+              designation: s.designation,
+              unit: s.unit || 'u',
+              unitPrice: Number(s.unit_price) || 0,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        if (request.method === 'DELETE') {
+          await supabaseRest(
+            env,
+            `default_services?id=eq.${sId}&user_uid=eq.${encodeURIComponent(uid)}`,
+            { method: 'DELETE' },
+          );
+          return new Response(JSON.stringify({ ok: true }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+      }
+
+      // Quotes CRUD
+      if (url.pathname === '/api/quotes' && request.method === 'POST') {
+        try {
+          const body = (await request.json()) as any;
+          const quoteNumber = await allocateQuoteNumber(env, uid);
+          const lines = Array.isArray(body.lines) ? body.lines : [];
+          const photos = Array.isArray(body.photos) ? body.photos : [];
+          const vatRate = Number.isFinite(Number(body.vatRate)) ? Number(body.vatRate) : 10;
+
+          let totalHT = Number(body.totalHT) || 0;
+          if (lines.length > 0) {
+            totalHT = Number(
+              lines
+                .reduce((acc: number, l: any) => acc + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0)
+                .toFixed(2),
+            );
+          }
+          const discountPct = Math.min(100, Math.max(0, Number(body.discountPercent) || 0));
+          const discountAmt = totalHT * (discountPct / 100);
+          const extraFee = Math.max(0, Number(body.extraFee) || 0);
+          const netHT = Math.max(0, totalHT - discountAmt + extraFee);
+          const effectiveVat = Boolean(body.isSubcontracting) ? 0 : vatRate;
+          const totalTTC = Number((netHT * (1 + effectiveVat / 100)).toFixed(2));
+
+          const payload = {
+            user_uid: uid,
+            number: quoteNumber,
+            title: String(body.title || 'Devis de prestation'),
+            client_id: body.clientId ? Number(body.clientId) : null,
+            status: body.status || 'Brouillon',
+            vat_rate: effectiveVat,
+            valid_until: String(body.validUntil || new Date().toISOString().split('T')[0]),
+            created_at: String(body.createdAt || new Date().toISOString().split('T')[0]),
+            total_ht: Number(netHT.toFixed(2)),
+            total_ttc: totalTTC,
+            deposit_percent: Math.min(100, Math.max(0, Number(body.depositPercent) || 30)),
+            discount_percent: discountPct,
+            payment_terms: String(body.paymentTerms || '').trim(),
+            extra_fee: extraFee,
+            is_subcontracting: Boolean(body.isSubcontracting),
+            include_photos_in_pdf: Boolean(body.includePhotosInPdf),
+            lines,
+            photos,
+            client_signature: typeof body.clientSignature === 'string' ? body.clientSignature : '',
+            client_signed_at: typeof body.clientSignedAt === 'string' ? body.clientSignedAt : '',
+            quote_template: body.quoteTemplate || 'classique',
+          };
+
+          const insRes = await supabaseRest(env, 'quotes', {
+            method: 'POST',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify(payload),
+          });
+
+          if (!insRes.ok) {
+            const errText = await insRes.text();
+            return new Response(JSON.stringify({ error: `Erreur création devis: ${errText}` }), {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+
+          const rows = (await insRes.json()) as any[];
+          return new Response(JSON.stringify(toQuote(rows[0])), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        } catch (err: any) {
+          return new Response(JSON.stringify({ error: err?.message || 'Erreur création devis' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+      }
+
+      const quoteMatch = url.pathname.match(/^\/api\/quotes\/(\d+)$/);
+      if (quoteMatch) {
+        const qId = parseInt(quoteMatch[1], 10);
+        if (request.method === 'PUT') {
+          try {
+            const body = (await request.json()) as any;
+            const lines = Array.isArray(body.lines) ? body.lines : [];
+            const photos = Array.isArray(body.photos) ? body.photos : [];
+            const vatRate = Number.isFinite(Number(body.vatRate)) ? Number(body.vatRate) : 10;
+
+            let totalHT = Number(body.totalHT) || 0;
+            if (lines.length > 0) {
+              totalHT = Number(
+                lines
+                  .reduce((acc: number, l: any) => acc + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0)
+                  .toFixed(2),
+              );
+            }
+            const discountPct = Math.min(100, Math.max(0, Number(body.discountPercent) || 0));
+            const discountAmt = totalHT * (discountPct / 100);
+            const extraFee = Math.max(0, Number(body.extraFee) || 0);
+            const netHT = Math.max(0, totalHT - discountAmt + extraFee);
+            const effectiveVat = Boolean(body.isSubcontracting) ? 0 : vatRate;
+            const totalTTC = Number((netHT * (1 + effectiveVat / 100)).toFixed(2));
+
+            const payload = {
+              title: String(body.title || 'Devis de prestation'),
+              client_id: body.clientId ? Number(body.clientId) : null,
+              status: body.status || 'Brouillon',
+              vat_rate: effectiveVat,
+              valid_until: String(body.validUntil || ''),
+              ...(body.createdAt ? { created_at: body.createdAt } : {}),
+              total_ht: Number(netHT.toFixed(2)),
+              total_ttc: totalTTC,
+              deposit_percent: Math.min(100, Math.max(0, Number(body.depositPercent) || 30)),
+              discount_percent: discountPct,
+              payment_terms: String(body.paymentTerms || '').trim(),
+              extra_fee: extraFee,
+              is_subcontracting: Boolean(body.isSubcontracting),
+              include_photos_in_pdf: Boolean(body.includePhotosInPdf),
+              lines,
+              photos,
+              client_signature: typeof body.clientSignature === 'string' ? body.clientSignature : '',
+              client_signed_at: typeof body.clientSignedAt === 'string' ? body.clientSignedAt : '',
+              ...(body.quoteTemplate ? { quote_template: body.quoteTemplate } : {}),
+            };
+
+            const patchRes = await supabaseRest(
+              env,
+              `quotes?id=eq.${qId}&user_uid=eq.${encodeURIComponent(uid)}`,
+              {
+                method: 'PATCH',
+                headers: { Prefer: 'return=representation' },
+                body: JSON.stringify(payload),
+              },
+            );
+
+            const rows = patchRes.ok ? ((await patchRes.json()) as any[]) : [];
+            if (!rows[0]) {
+              return new Response(JSON.stringify({ error: 'Devis introuvable ou non autorisé.' }), {
+                status: 404,
+                headers: { 'Content-Type': 'application/json' },
+              });
+            }
+
+            return new Response(JSON.stringify(toQuote(rows[0])), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          } catch (err: any) {
+            return new Response(JSON.stringify({ error: err?.message || 'Erreur mise à jour devis' }), {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+        }
+
+        if (request.method === 'DELETE') {
+          await supabaseRest(
+            env,
+            `quotes?id=eq.${qId}&user_uid=eq.${encodeURIComponent(uid)}`,
+            { method: 'DELETE' },
+          );
+          return new Response(JSON.stringify({ ok: true }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+      }
+
+      if (url.pathname === '/api/quotes/batch-status' && request.method === 'POST') {
+        try {
+          const body = (await request.json()) as any;
+          const ids = Array.isArray(body.ids) ? body.ids.map((id: any) => Number(id)).filter(Boolean) : [];
+          const status = body.status;
+          if (ids.length === 0 || !status) {
+            return new Response(JSON.stringify({ error: 'Paramètres invalides.' }), {
+              status: 400,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+
+          const patchRes = await supabaseRest(
+            env,
+            `quotes?id=in.(${ids.join(',')})&user_uid=eq.${encodeURIComponent(uid)}`,
+            {
+              method: 'PATCH',
+              headers: { Prefer: 'return=representation' },
+              body: JSON.stringify({ status }),
+            },
+          );
+
+          const rows = patchRes.ok ? ((await patchRes.json()) as any[]) : [];
+          return new Response(
+            JSON.stringify({ quotes: rows.map(toQuote) }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        } catch (err: any) {
+          return new Response(JSON.stringify({ error: err?.message || 'Erreur mise à jour groupée' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+      }
+
+      // Generate Quote AI
+      if (url.pathname === '/api/generate-quote' && request.method === 'POST') {
+        try {
+          if (!env.GEMINI_API_KEY) {
+            return new Response(JSON.stringify({ error: 'Clé GEMINI_API_KEY manquante sur Cloudflare' }), {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+
+          const body = (await request.json()) as any;
+          const transcript = body.transcript || body.text || body.prompt || '';
+
+          const prompt = `Tu es un assistant qui génère des devis en JSON à partir d'une dictée vocale.
 Dictée : "${transcript}"
 
 Réponds uniquement avec un objet JSON valide respectant exactement cette structure :
@@ -444,39 +884,40 @@ Réponds uniquement avec un objet JSON valide respectant exactement cette struct
   ]
 }`;
 
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${env.GEMINI_API_KEY}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: 'application/json' },
-            }),
-          },
-        );
+          const geminiRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${env.GEMINI_API_KEY}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { responseMimeType: 'application/json' },
+              }),
+            },
+          );
 
-        if (!geminiRes.ok) {
-          const errText = await geminiRes.text();
-          return new Response(JSON.stringify({ error: `Erreur Gemini: ${errText}` }), {
+          if (!geminiRes.ok) {
+            const errText = await geminiRes.text();
+            return new Response(JSON.stringify({ error: `Erreur Gemini: ${errText}` }), {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+
+          const geminiData = (await geminiRes.json()) as any;
+          const rawText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+          const parsed = JSON.parse(rawText);
+
+          return new Response(JSON.stringify(parsed), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        } catch (err: any) {
+          return new Response(JSON.stringify({ error: err?.message || 'Erreur génération devis' }), {
             status: 500,
             headers: { 'Content-Type': 'application/json' },
           });
         }
-
-        const geminiData = (await geminiRes.json()) as any;
-        const rawText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-        const parsed = JSON.parse(rawText);
-
-        return new Response(JSON.stringify(parsed), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      } catch (err: any) {
-        return new Response(
-          JSON.stringify({ error: err?.message || 'Erreur génération devis' }),
-          { status: 500, headers: { 'Content-Type': 'application/json' } },
-        );
       }
     }
 
