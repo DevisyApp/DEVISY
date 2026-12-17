@@ -176,8 +176,8 @@ export function SignaturePad({
     <div className="space-y-2.5">
       <div className="flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         {label && (
-          <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-            <PenTool className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
+          <span className="text-xs font-bold text-[#0B172C] flex items-center gap-1.5">
+            <PenTool className="w-3.5 h-3.5 text-[#E85D3F] shrink-0" />
             <span>{label}</span>
           </span>
         )}
@@ -187,9 +187,9 @@ export function SignaturePad({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="h-auto py-2 px-3 rounded-xl bg-[#1E293B] hover:bg-[#26334D] border border-[#334155] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 leading-none transition-colors cursor-pointer"
+                className="h-auto py-2 px-3 rounded-xl bg-[#0B172C] hover:bg-[#142544] border border-[#1E3254] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 leading-none transition-colors cursor-pointer"
               >
-                <Upload className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
+                <Upload className="w-3.5 h-3.5 text-[#FFA38F] shrink-0" />
                 <span>Importer</span>
               </button>
               <input
@@ -208,7 +208,7 @@ export function SignaturePad({
             type="button"
             onClick={handleClear}
             disabled={!hasStroke}
-            className="h-auto py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 disabled:opacity-45 border border-red-200 text-xs font-bold text-red-600 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 leading-none transition-colors shadow-xs cursor-pointer"
+            className="h-auto py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-45 border border-rose-200 text-xs font-bold text-rose-700 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 leading-none transition-colors shadow-2xs cursor-pointer"
           >
             <Eraser className="w-3.5 h-3.5 shrink-0" />
             <span>Effacer</span>
@@ -216,7 +216,7 @@ export function SignaturePad({
         </div>
       </div>
 
-      <div className="relative rounded-2xl overflow-hidden border-2 border-[#2E3C59] focus-within:border-[#2563EB] bg-white shadow-inner">
+      <div className="relative rounded-2xl overflow-hidden border-2 border-[#E6E0D4] focus-within:border-[#0B172C] bg-white shadow-inner transition-colors">
         <canvas
           ref={canvasRef}
           style={{ height: `${height}px` }}
@@ -228,15 +228,15 @@ export function SignaturePad({
           onPointerLeave={finishStroke}
         />
         {!hasStroke && (
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-slate-400 select-none px-4 text-center">
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-[#718096] select-none px-4 text-center">
             <span className="text-xs font-medium">{placeholder}</span>
-            <span className="mt-4 w-4/5 border-b border-dashed border-slate-300" />
+            <span className="mt-4 w-4/5 border-b border-dashed border-[#D6CFC2]" />
           </div>
         )}
       </div>
 
       {helperText && (
-        <p className="text-[11px] text-slate-400 leading-snug">{helperText}</p>
+        <p className="text-[11px] text-[#718096] leading-snug">{helperText}</p>
       )}
     </div>
   );

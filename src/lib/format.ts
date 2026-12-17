@@ -51,22 +51,27 @@ export function parseQuoteNumberSeq(numStr: string): number {
   return match ? parseInt(match[1], 10) : 0;
 }
 
-export function getStatusStyle(status: QuoteStatus) {
+export function getStatusStyle(status: QuoteStatus | string) {
   switch (status) {
     case 'Accepté':
       return {
-        dot: 'bg-emerald-400',
-        pill: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/20',
+        dot: 'bg-emerald-600',
+        pill: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
       };
     case 'Envoyé':
       return {
-        dot: 'bg-blue-400',
-        pill: 'bg-blue-500/15 text-blue-300 border border-blue-500/20',
+        dot: 'bg-[#1D4ED8]',
+        pill: 'bg-[#EFF4FF] text-[#1E3A8A] border border-[#C7D7FE]',
+      };
+    case 'Refusé':
+      return {
+        dot: 'bg-rose-600',
+        pill: 'bg-rose-50 text-rose-800 border border-rose-200',
       };
     default:
       return {
-        dot: 'bg-amber-400',
-        pill: 'bg-amber-500/15 text-amber-300 border border-amber-500/20',
+        dot: 'bg-amber-600',
+        pill: 'bg-amber-50 text-amber-800 border border-amber-200',
       };
   }
 }

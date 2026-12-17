@@ -44,7 +44,7 @@ export function VoiceGeneratorModal({
 
     if (!SpeechRec) {
       setError(
-        "Votre navigateur ne supporte pas la dictée vocale (Web Speech API). Saisissez ou collez votre chantier ci-dessous puis cliquez sur Générer le devis.",
+        "Votre navigateur ne supporte pas la dictée vocale (Web Speech API). Saisissez ou collez votre projet ci-dessous puis cliquez sur Générer le devis.",
       );
       return;
     }
@@ -88,7 +88,7 @@ export function VoiceGeneratorModal({
         } else if (event.error === 'no-speech') {
           setError('Aucune voix détectée. Appuyez sur le micro pour réessayer.');
         } else if (event.error !== 'aborted') {
-          setError(`Erreur micro (${event.error}). Vous pouvez saisir le chantier ci-dessous.`);
+          setError(`Erreur micro (${event.error}). Vous pouvez saisir votre projet ci-dessous.`);
         }
       };
 
@@ -120,7 +120,7 @@ export function VoiceGeneratorModal({
   const handleGenerate = async () => {
     const textToAnalyze = combinedText;
     if (!textToAnalyze || textToAnalyze.length < 3) {
-      setError('Dictez ou écrivez au moins une courte description du chantier avant de générer.');
+      setError('Dictez ou écrivez au moins une courte description du projet avant de générer.');
       return;
     }
 
@@ -140,7 +140,7 @@ export function VoiceGeneratorModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center"
+      className="fixed inset-0 z-50 bg-[#0B172C]/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !generating) {
           stopRecognition();
@@ -152,13 +152,13 @@ export function VoiceGeneratorModal({
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-md bg-[#161F30] sm:border border-[#26334D] rounded-t-[26px] sm:rounded-[26px] p-5 space-y-4 shadow-2xl"
+        className="w-full max-w-md bg-white sm:border border-[#E6E0D4] rounded-t-[28px] sm:rounded-[28px] p-6 space-y-5 shadow-[0_24px_60px_-15px_rgba(11,23,44,0.3)] text-[#0B172C]"
       >
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-extrabold text-white">Dicter votre projet</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              L&apos;IA Gemini extrait client, titre, lignes &amp; TVA
+            <h2 className="text-lg font-extrabold text-[#0B172C] tracking-tight">Dicter votre projet</h2>
+            <p className="text-xs text-[#718096] mt-0.5">
+              Client, objet, prestations et TVA structurés automatiquement
             </p>
           </div>
           <button
@@ -169,17 +169,17 @@ export function VoiceGeneratorModal({
               onClose();
             }}
             aria-label="Fermer"
-            className="w-9 h-9 rounded-full hover:bg-white/10 text-slate-300 flex items-center justify-center disabled:opacity-50"
+            className="w-9 h-9 rounded-xl bg-[#FAF8F5] hover:bg-[#F2EDE4] border border-[#E6E0D4] text-[#0B172C] flex items-center justify-center disabled:opacity-50 cursor-pointer transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Bouton Micro central */}
-        <div className="flex flex-col items-center py-2">
+        <div className="flex flex-col items-center py-5 rounded-2xl bg-[#FAF8F5] border border-[#E6E0D4]">
           <div className="relative flex items-center justify-center">
             {listening && (
-              <div className="voice-ripple absolute w-24 h-24 rounded-full bg-[#2563EB]/40" />
+              <div className="voice-ripple absolute w-24 h-24 rounded-full bg-[#E85D3F]/30" />
             )}
             <button
               type="button"
@@ -192,10 +192,10 @@ export function VoiceGeneratorModal({
                 }
               }}
               aria-label={listening ? 'Arrêter la dictée' : 'Démarrer la dictée'}
-              className={`relative w-20 h-20 rounded-full flex items-center justify-center transition-all shadow-lg disabled:opacity-50 ${
+              className={`relative w-20 h-20 rounded-full flex items-center justify-center transition-all shadow-lg disabled:opacity-50 cursor-pointer ${
                 listening
-                  ? 'bg-red-500 hover:bg-red-600 shadow-red-500/30'
-                  : 'bg-[#2563EB] hover:bg-[#1D4ED8] shadow-[#2563EB]/35'
+                  ? 'bg-[#E85D3F] hover:bg-[#D24B2E] shadow-[#E85D3F]/35'
+                  : 'bg-[#0B172C] hover:bg-[#142544] shadow-[#0B172C]/25'
               }`}
             >
               {listening ? (
@@ -206,27 +206,27 @@ export function VoiceGeneratorModal({
             </button>
           </div>
           <p
-            className={`text-xs font-semibold mt-3.5 ${
-              listening ? 'text-[#60A5FA]' : 'text-slate-400'
+            className={`text-xs font-bold mt-4 text-center px-4 ${
+              listening ? 'text-[#E85D3F]' : 'text-[#4A5568]'
             }`}
           >
             {generating
-              ? 'Analyse Gemini en cours...'
+              ? 'Structuration du devis en cours...'
               : listening
-              ? 'Écoute en cours... Appuyez pour arrêter'
-              : 'Appuyez sur le micro ou écrivez votre chantier'}
+              ? 'Écoute en cours — appuyez pour arrêter'
+              : 'Appuyez sur le micro ou décrivez votre projet'}
           </p>
         </div>
 
         {error && (
-          <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3 text-xs text-amber-200 leading-relaxed">
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 leading-relaxed">
             {error}
           </div>
         )}
 
         {/* Transcription / Saisie */}
         <div>
-          <label htmlFor="voice-input-area" className="block text-xs font-semibold text-slate-400 mb-1.5">
+          <label htmlFor="voice-input-area" className="block text-xs font-bold text-[#0B172C] mb-1.5">
             Description de la prestation / projet
           </label>
           <textarea
@@ -239,7 +239,7 @@ export function VoiceGeneratorModal({
               setInterim('');
             }}
             placeholder="Dictez ou saisissez le nom du client, les prestations, les tarifs et les détails..."
-            className="w-full p-3.5 rounded-2xl bg-[#0F172A] border border-[#26334D] text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB] resize-none disabled:opacity-60"
+            className="w-full p-3.5 rounded-2xl bg-[#FAF8F5] border border-[#E6E0D4] text-sm text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:ring-2 focus:ring-[#E85D3F]/20 focus:border-[#E85D3F] resize-none disabled:opacity-60"
           />
         </div>
 
@@ -252,7 +252,7 @@ export function VoiceGeneratorModal({
               stopRecognition();
               onManualCreate();
             }}
-            className="flex-1 h-11 rounded-2xl bg-[#101829] hover:bg-[#1E293B] border border-[#26334D] text-xs font-semibold text-slate-200 transition-colors disabled:opacity-50"
+            className="flex-1 h-11 rounded-xl bg-[#F2EDE4] hover:bg-[#E6E0D4] border border-[#E6E0D4] text-xs font-bold text-[#0B172C] transition-colors disabled:opacity-50 cursor-pointer"
           >
             Saisie manuelle
           </button>
@@ -260,12 +260,12 @@ export function VoiceGeneratorModal({
             type="button"
             disabled={generating || !combinedText}
             onClick={handleGenerate}
-            className="flex-[1.7] h-11 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 active:scale-[0.985] text-xs font-bold text-white shadow-md shadow-[#2563EB]/30 transition-all flex items-center justify-center gap-2"
+            className="flex-[1.7] h-11 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] disabled:opacity-50 active:scale-[0.985] text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(232,93,63,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             {generating ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Génération IA...</span>
+                <span>Génération...</span>
               </>
             ) : (
               <>

@@ -72,59 +72,61 @@ export function SubscriptionPage({ user, onSubscribed, onToast }: SubscriptionPa
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 flex flex-col justify-between items-center px-4 py-10 font-sans selection:bg-orange-100">
+    <div className="min-h-screen bg-[#FAF8F5] text-[#0B172C] flex flex-col justify-between items-center px-4 py-8 sm:py-10 font-sans selection:bg-[#FFF1ED]">
       
       {/* Top Header Logo */}
-      <div className="w-full max-w-xl mx-auto flex items-center justify-between pb-6 border-b border-slate-100">
+      <div className="w-full max-w-xl mx-auto flex items-center justify-between pb-5 border-b border-[#E6E0D4]">
         <div className="flex items-center gap-2.5">
-          <img
-            src="/assets/aistudio/IMG_3601_9c967dc6.png"
-            alt="DEVISY"
-            className="w-10 h-10 rounded-xl object-cover border border-slate-200 shadow-xs"
-          />
-          <span className="text-base font-extrabold tracking-tight text-slate-900">DEVISY</span>
+          <div className="w-10 h-10 rounded-xl bg-white border border-[#E6E0D4] p-1 flex items-center justify-center shadow-xs">
+            <img
+              src="/assets/aistudio/IMG_3601_9c967dc6.png"
+              alt="DEVISY"
+              className="w-full h-full object-contain"
+            />
+          </div>
+          <span className="text-base font-black tracking-[0.12em] text-[#0B172C]">DEVISY</span>
         </div>
-        <div className="flex items-center gap-1.5 bg-orange-50 border border-orange-200 px-3 py-1 rounded-full text-xs font-semibold text-orange-700">
-          <ShieldCheck className="w-3.5 h-3.5 text-orange-600" />
+        <div className="flex items-center gap-1.5 bg-[#FFF1ED] border border-[#FAD8CF] px-3 py-1.5 rounded-full text-xs font-bold text-[#C84326]">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#E85D3F]" />
           <span>Paiement 100% Sécurisé</span>
         </div>
       </div>
 
-      <div className="max-w-xl w-full mx-auto space-y-8 my-auto py-8">
+      <div className="max-w-xl w-full mx-auto space-y-7 my-auto py-8">
         
         {/* Header Title */}
         <div className="text-center space-y-2.5">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-orange-50 border border-orange-200 text-xs font-bold text-orange-700">
-            <Sparkles className="w-3.5 h-3.5 text-orange-500" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#FFF1ED] border border-[#FAD8CF] text-xs font-bold text-[#C84326]">
+            <Sparkles className="w-3.5 h-3.5 text-[#E85D3F]" />
             <span>Accès complet illimité</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900">
+          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-[#0B172C]">
             Choisissez votre formule Devisy Pro
           </h1>
-          <p className="text-sm text-slate-500 max-w-md mx-auto">
-            Simplifiez la création de vos devis et gagnez des heures sur vos chantiers dès aujourd&apos;hui.
+          <p className="text-sm text-[#4A5568] max-w-md mx-auto leading-relaxed">
+            Simplifiez la création de vos devis et gagnez des heures sur vos projets dès aujourd&apos;hui.
           </p>
         </div>
 
         {/* Centered Structured Offer Card */}
-        <div className="bg-white border-2 border-slate-200 rounded-3xl p-6 sm:p-8 shadow-md relative overflow-hidden">
+        <div className="bg-white border border-[#E6E0D4] rounded-[28px] p-6 sm:p-8 shadow-[0_20px_50px_-15px_rgba(11,23,44,0.12)] relative overflow-hidden">
           
-          <div className="text-center pb-6 border-b border-slate-100 space-y-4">
-            <span className="inline-block px-3 py-1 rounded-lg bg-orange-500 text-white text-xs font-bold uppercase tracking-wider shadow-xs">
+          <div className="text-center pb-6 border-b border-[#E6E0D4] space-y-4">
+            <span className="inline-block px-3.5 py-1 rounded-full bg-[#0B172C] text-white text-xs font-bold uppercase tracking-wider">
               Formule Unique Artisan
             </span>
 
             {/* Monthly / Annual Toggle */}
-            <div className="flex items-center justify-center bg-slate-100 p-1.5 rounded-2xl border border-slate-200 max-w-[280px] mx-auto">
+            <div className="flex items-center justify-center bg-[#F2EDE4] p-1.5 rounded-2xl border border-[#E6E0D4] max-w-[290px] mx-auto">
               <button
                 type="button"
                 onClick={() => setBillingInterval('annual')}
                 className={`flex-1 py-2 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                  billingInterval === 'annual' ? 'bg-orange-500 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  billingInterval === 'annual' ? 'bg-[#E85D3F] text-white shadow-xs' : 'text-[#4A5568] hover:text-[#0B172C]'
                 }`}
               >
                 <span>Annuel</span>
-                <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${billingInterval === 'annual' ? 'bg-white/25 text-white' : 'bg-slate-200 text-slate-700'}`}>
+                <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold tabular-nums ${billingInterval === 'annual' ? 'bg-white/25 text-white' : 'bg-white text-[#0B172C]'}`}>
                   -20%
                 </span>
               </button>
@@ -132,7 +134,7 @@ export function SubscriptionPage({ user, onSubscribed, onToast }: SubscriptionPa
                 type="button"
                 onClick={() => setBillingInterval('monthly')}
                 className={`flex-1 py-2 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  billingInterval === 'monthly' ? 'bg-orange-500 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  billingInterval === 'monthly' ? 'bg-[#E85D3F] text-white shadow-xs' : 'text-[#4A5568] hover:text-[#0B172C]'
                 }`}
               >
                 Mensuel
@@ -140,51 +142,51 @@ export function SubscriptionPage({ user, onSubscribed, onToast }: SubscriptionPa
             </div>
 
             <div className="mt-4 flex items-baseline justify-center gap-1.5">
-              <span className="text-5xl font-black text-slate-900 tracking-tight tabular-nums">
+              <span className="text-5xl font-black text-[#0B172C] tracking-tight tabular-nums">
                 {billingInterval === 'annual' ? '18,25 €' : '21,90 €'}
               </span>
-              <span className="text-xs text-slate-500 font-bold">/ mois</span>
+              <span className="text-xs text-[#718096] font-bold">/ mois</span>
             </div>
-            <p className="text-xs text-slate-500 font-medium">
+            <p className="text-xs text-[#4A5568] font-medium tabular-nums">
               {billingInterval === 'annual' ? 'Facturé 219,00 € par an (soit 2 mois offerts)' : 'Sans engagement, résiliable à tout moment'}
             </p>
           </div>
 
-          {/* Bullet points with orange check icons */}
+          {/* Bullet points with coral check icons */}
           <div className="py-6 space-y-3.5">
             <div className="flex items-center gap-3">
-              <div className="w-5 h-5 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 border border-orange-200">
+              <div className="w-6 h-6 rounded-full bg-[#FFF1ED] text-[#E85D3F] flex items-center justify-center shrink-0 border border-[#FAD8CF]">
                 <Check className="w-3.5 h-3.5 stroke-[3]" />
               </div>
-              <span className="text-xs font-bold text-slate-800">Dictée vocale IA illimitée sur chantier</span>
+              <span className="text-xs sm:text-sm font-semibold text-[#0B172C]">Dictée vocale IA illimitée en déplacement ou au bureau</span>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="w-5 h-5 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 border border-orange-200">
+              <div className="w-6 h-6 rounded-full bg-[#FFF1ED] text-[#E85D3F] flex items-center justify-center shrink-0 border border-[#FAD8CF]">
                 <Check className="w-3.5 h-3.5 stroke-[3]" />
               </div>
-              <span className="text-xs font-bold text-slate-800">Devis PDF professionnels sans filigrane avec votre logo</span>
+              <span className="text-xs sm:text-sm font-semibold text-[#0B172C]">Devis PDF professionnels avec votre logo</span>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="w-5 h-5 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 border border-orange-200">
+              <div className="w-6 h-6 rounded-full bg-[#FFF1ED] text-[#E85D3F] flex items-center justify-center shrink-0 border border-[#FAD8CF]">
                 <Check className="w-3.5 h-3.5 stroke-[3]" />
               </div>
-              <span className="text-xs font-bold text-slate-800">Envoi instantané par WhatsApp &amp; Email</span>
+              <span className="text-xs sm:text-sm font-semibold text-[#0B172C]">Envoi instantané par WhatsApp &amp; Email</span>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="w-5 h-5 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 border border-orange-200">
+              <div className="w-6 h-6 rounded-full bg-[#FFF1ED] text-[#E85D3F] flex items-center justify-center shrink-0 border border-[#FAD8CF]">
                 <Check className="w-3.5 h-3.5 stroke-[3]" />
               </div>
-              <span className="text-xs font-bold text-slate-800">Signature électronique sur place</span>
+              <span className="text-xs sm:text-sm font-semibold text-[#0B172C]">Signature électronique sur place et à distance</span>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="w-5 h-5 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 border border-orange-200">
+              <div className="w-6 h-6 rounded-full bg-[#FFF1ED] text-[#E85D3F] flex items-center justify-center shrink-0 border border-[#FAD8CF]">
                 <Check className="w-3.5 h-3.5 stroke-[3]" />
               </div>
-              <span className="text-xs font-bold text-slate-800">Support prioritaire artisan 7j/7</span>
+              <span className="text-xs sm:text-sm font-semibold text-[#0B172C]">Support prioritaire artisan 7j/7</span>
             </div>
           </div>
 
@@ -193,15 +195,15 @@ export function SubscriptionPage({ user, onSubscribed, onToast }: SubscriptionPa
             <button
               type="button"
               onClick={handleStripeCheckout}
-              className="w-full h-12 rounded-2xl bg-orange-500 hover:bg-orange-600 active:scale-[0.985] text-sm font-bold text-white shadow-md shadow-orange-500/25 transition-all flex items-center justify-center gap-2 group cursor-pointer"
+              className="w-full h-12 rounded-2xl bg-[#E85D3F] hover:bg-[#D24B2E] active:scale-[0.985] text-sm font-bold text-white shadow-[0_10px_24px_-8px_rgba(232,93,63,0.45)] transition-all flex items-center justify-center gap-2 group cursor-pointer tabular-nums"
             >
               <span>Passer à Devisy Pro ({billingInterval === 'annual' ? '219,00 € / an' : '21,90 € / mois'})</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </button>
 
             {/* Promo code form */}
-            <form onSubmit={handleApplyPromo} className="space-y-2 pt-2 border-t border-slate-100">
-              <label className="block text-xs font-bold text-slate-700">
+            <form onSubmit={handleApplyPromo} className="space-y-2 pt-3 border-t border-[#E6E0D4]">
+              <label className="block text-xs font-bold text-[#0B172C]">
                 Vous avez un code d&apos;essai gratuit (7 jours) ou un code promo ?
               </label>
               <div className="flex gap-2">
@@ -210,26 +212,26 @@ export function SubscriptionPage({ user, onSubscribed, onToast }: SubscriptionPa
                   value={promoCode}
                   onChange={(e) => setPromoCode(e.target.value)}
                   placeholder="Ex: DEVISY-BOSS-2026"
-                  className="flex-1 h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 placeholder:text-slate-400 uppercase tracking-widest font-mono focus:outline-none focus:border-orange-500 focus:bg-white transition-colors"
+                  className="flex-1 h-11 px-3.5 bg-[#FAF8F5] border border-[#E6E0D4] rounded-2xl text-xs text-[#0B172C] placeholder:text-[#718096] uppercase tracking-widest font-mono focus:outline-none focus:border-[#0B172C] focus:bg-white transition-colors"
                 />
                 <button
                   type="submit"
                   disabled={busy}
-                  className="px-5 h-11 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-xs font-bold text-white transition-colors cursor-pointer shrink-0 shadow-xs"
+                  className="px-5 h-11 rounded-2xl bg-[#0B172C] hover:bg-[#142544] disabled:opacity-50 text-xs font-bold text-white transition-colors cursor-pointer shrink-0"
                 >
                   {busy ? 'Vérif...' : 'Débloquer'}
                 </button>
               </div>
               {errorMsg && (
-                <p className="text-xs text-red-600 font-medium bg-red-50 border border-red-200 rounded-2xl p-3">
+                <p className="text-xs text-rose-700 font-medium bg-rose-50 border border-rose-200 rounded-2xl p-3">
                   {errorMsg}
                 </p>
               )}
             </form>
           </div>
 
-          <div className="pt-5 border-t border-slate-100 flex items-center justify-center gap-2 text-xs text-slate-500 mt-6 font-medium">
-            <LockKeyhole className="w-4 h-4 text-orange-500 shrink-0" />
+          <div className="pt-5 border-t border-[#E6E0D4] flex items-center justify-center gap-2 text-xs text-[#718096] mt-6 font-medium">
+            <LockKeyhole className="w-4 h-4 text-[#E85D3F] shrink-0" />
             <span>Paiement sécurisé par Stripe — Sans engagement, résiliable à tout moment</span>
           </div>
 
@@ -238,10 +240,10 @@ export function SubscriptionPage({ user, onSubscribed, onToast }: SubscriptionPa
       </div>
 
       {/* Footer */}
-      <div className="w-full max-w-xl mx-auto pt-6 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+      <div className="w-full max-w-xl mx-auto pt-6 border-t border-[#E6E0D4] flex items-center justify-between text-xs text-[#718096]">
         <span>© 2026 Devisy Pro</span>
         <div className="flex items-center gap-1.5 font-medium">
-          <ShieldCheck className="w-4 h-4 text-orange-500" />
+          <ShieldCheck className="w-4 h-4 text-[#E85D3F]" />
           <span>Hébergé en France / RGPD</span>
         </div>
       </div>

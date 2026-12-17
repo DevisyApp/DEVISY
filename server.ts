@@ -534,7 +534,7 @@ async function startServer() {
       const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
 
       if (!text || text.length < 3) {
-        res.status(400).json({ error: 'Veuillez dicter ou saisir la description du chantier.' });
+        res.status(400).json({ error: 'Veuillez dicter ou saisir la description du projet.' });
         return;
       }
 

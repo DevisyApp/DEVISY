@@ -1,7 +1,7 @@
 {
   "name": "Devisy – Créez vos devis à la voix",
   "short_name": "Devisy",
-  "description": "Artisans, créez vos devis simplement en décrivant vos travaux à l’oral.",
+  "description": "Artisans et indépendants, créez vos devis simplement en décrivant vos projets à l’oral.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F8FAFC",

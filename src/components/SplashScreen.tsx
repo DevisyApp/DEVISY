@@ -62,7 +62,7 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
       initial={{ opacity: 1, y: 0 }}
       animate={{ opacity: exiting ? 0 : 1, y: exiting ? -25 : 0 }}
       transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-      className="fixed inset-0 z-[100] bg-white text-slate-900 flex flex-col items-center justify-center px-6 overflow-hidden select-none"
+      className="fixed inset-0 z-[100] bg-[#FAF8F5] text-[#0B172C] flex flex-col items-center justify-center px-6 overflow-hidden select-none"
     >
       <div className="relative flex flex-col items-center z-10 max-w-sm text-center">
         
@@ -73,7 +73,7 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
             initial={{ scale: 0.8, opacity: 0 }}
             animate={{ scale: [0.8, 1.8, 2.2], opacity: [0.4, 0.15, 0] }}
             transition={{ duration: 0.9, ease: 'easeOut' }}
-            className="absolute inset-0 rounded-full bg-orange-500/25 blur-xl pointer-events-none"
+            className="absolute inset-0 rounded-full bg-[#E85D3F]/25 blur-xl pointer-events-none"
           />
 
           {/* Logo with spring bounce & rotation */}
@@ -88,15 +88,15 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
               damping: 22,
               mass: 0.8,
             }}
-            className="w-full h-full object-contain rounded-3xl select-none pointer-events-none relative z-10 shadow-lg shadow-slate-900/10"
+            className="w-full h-full object-contain rounded-3xl select-none pointer-events-none relative z-10 shadow-[0_14px_30px_-10px_rgba(11,23,44,0.18)]"
           />
         </div>
 
-        {/* Title with typewriter effect (#0B1F3A) */}
-        <h1 className="text-2xl sm:text-[28px] font-black text-[#0B1F3A] tracking-[0.25em] uppercase min-h-[36px]">
+        {/* Title with typewriter effect */}
+        <h1 className="text-2xl sm:text-[28px] font-black text-[#0B172C] tracking-[0.25em] uppercase min-h-[36px]">
           {TITLE_TEXT.slice(0, titleCount)}
           {titleCount < TITLE_TEXT.length && (
-            <span className="inline-block w-2 h-6 bg-[#0B1F3A] ml-1 animate-pulse align-middle" />
+            <span className="inline-block w-2 h-6 bg-[#0B172C] ml-1 animate-pulse align-middle" />
           )}
         </h1>
 
@@ -104,16 +104,16 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
         <div className="mt-2 min-h-[40px] flex items-center justify-center">
           {showSubtitle && (
             <p className="text-xs sm:text-sm font-medium tracking-normal leading-relaxed">
-              <span className="text-slate-500">
+              <span className="text-[#4A5568]">
                 {SUBTITLE_TEXT.slice(0, Math.min(subtitleCount, 18))}
               </span>
               {subtitleCount > 18 && (
-                <span className="text-[#FF6B00] font-bold">
+                <span className="text-[#E85D3F] font-bold">
                   {SUBTITLE_TEXT.slice(18, subtitleCount)}
                 </span>
               )}
               {subtitleCount < SUBTITLE_TEXT.length && (
-                <span className="inline-block w-1.5 h-4 bg-[#FF6B00] ml-0.5 animate-pulse align-middle" />
+                <span className="inline-block w-1.5 h-4 bg-[#E85D3F] ml-0.5 animate-pulse align-middle" />
               )}
             </p>
           )}

@@ -78,7 +78,7 @@ function buildMessageTemplate(
   const lines: string[] = [
     greeting,
     '',
-    `Suite à notre échange, veuillez trouver ci-joint votre devis N° ${quote.number} concernant : ${quote.title || 'votre chantier'}.`,
+    `Suite à notre échange, veuillez trouver ci-joint votre devis N° ${quote.number} concernant : ${quote.title || 'votre prestation'}.`,
     '',
     `• Montant HT : ${totalHtStr}`,
     `• TVA (${quote.vatRate}%) : ${formatMoneySpaced(Math.max(0, (Number(quote.totalTTC) || 0) - (Number(quote.totalHT) || 0)))}`,
@@ -129,7 +129,7 @@ export function QuotePreviewView({
 
   const generateVoiceSummary = (): string => {
     const clientName = client?.name ? client.name : 'client non spécifié';
-    const title = quote.title || 'prestation de travaux';
+    const title = quote.title || 'prestation de service';
     const totalTtc = formatMoneySpaced(quote.totalTTC);
     const depositPct = Number(quote.depositPercent) || 0;
     
@@ -333,284 +333,268 @@ export function QuotePreviewView({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-      className={`min-h-screen ${isLight ? 'bg-[#F8FAFC] text-[#0F172A]' : 'bg-[#0B1120] text-white'} flex flex-col`}
+      className="min-h-screen bg-[#FAF8F5] text-[#0B172C] flex flex-col"
     >
       {/* Barre supérieure */}
-      <header
-        className="sticky top-0 z-30 bg-white/95 border-slate-200 backdrop-blur-md border-b px-4 h-14 flex items-center justify-between gap-3"
-      >
+      <header className="sticky top-0 z-30 bg-[#FAF8F5]/95 border-[#E6E0D4] backdrop-blur-xl border-b px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-900 transition-colors"
+          className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white hover:bg-[#F2EDE4] border border-[#E6E0D4] text-xs font-bold text-[#0B172C] transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Retour</span>
         </button>
 
-
-          <button
-            type="button"
-            onClick={onEdit}
-            className="px-3.5 py-1.5 rounded-full bg-[#0F294A] hover:bg-[#1a3862] text-white text-xs font-bold shadow-sm transition-all inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Pencil className="w-3.5 h-3.5" />
-            <span>Modifier</span>
-          </button>
-      </header>
-
-      {/* Corps scrollable */}
-      <div className="flex-1 px-4 py-4 space-y-4 max-w-md mx-auto w-full">
-        {/* Modèle de devis */}
-        <div>
-          <p className={`text-[11px] font-bold ${isLight ? 'text-slate-500' : 'text-slate-400'} mb-1.5`}>
-            Modèle de devis
-          </p>
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-none">
-            {TEMPLATE_OPTIONS.map((t) => {
-              const active = activeTemplate === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => handleTemplateChange(t.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all shrink-0 ${
-                    active
-                      ? 'bg-[#2563EB] text-white shadow-sm'
-                      : isLight
-                      ? 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-                      : 'bg-[#161F30] text-slate-300 border border-[#26334D] hover:bg-[#1E293B]'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
+        <div className="hidden sm:flex items-center gap-2.5 min-w-0">
+          <span className="text-xs font-extrabold font-mono text-[#0B172C] bg-[#F2EDE4] border border-[#E6E0D4] px-2.5 py-1 rounded-lg">
+            {quote.number}
+          </span>
+          <span className="text-xs font-semibold text-[#4A5568] truncate max-w-xs">
+            {quote.title || 'Devis'}
+          </span>
         </div>
 
-        {/* Bouton "Écouter le résumé vocal (Mains-libres)" */}
-        <button
-          type="button"
-          onClick={handleToggleSpeech}
-          className={`w-full h-12 rounded-2xl bg-zinc-900/80 hover:bg-zinc-800 border ${
-            isSpeaking
-              ? 'border-amber-500/60 shadow-[0_0_30px_rgba(245,158,11,0.4)] text-amber-300 animate-pulse'
-              : 'border-blue-500/40 shadow-[0_0_30px_rgba(37,99,235,0.4)] text-blue-300'
-          } text-xs font-bold flex items-center justify-center gap-2.5 transition-all cursor-pointer`}
-        >
-          <span className="text-base">{isSpeaking ? '⏸️' : '🔊'}</span>
-          <span>{isSpeaking ? 'Arrêter la lecture' : 'Écouter le résumé (Mains-libres)'}</span>
-        </button>
-
-        {/* Bouton "Faire signer sur place" */}
         <button
           type="button"
           onClick={onEdit}
-          className={`w-full h-11 rounded-xl ${
-            isLight
-              ? 'bg-white hover:bg-slate-50 border-slate-200 text-[#2563EB]'
-              : 'bg-[#161F30] hover:bg-[#1E293B] border-[#26334D] text-[#60A5FA]'
-          } border text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all`}
+          className="px-4 py-2 rounded-xl bg-[#0B172C] hover:bg-[#142544] text-white text-xs font-bold shadow-xs transition-all inline-flex items-center gap-1.5 cursor-pointer"
         >
-          <PenTool className="w-4 h-4" />
-          <span>Faire signer sur place</span>
+          <Pencil className="w-3.5 h-3.5" />
+          <span>Modifier</span>
         </button>
+      </header>
 
-        {/* Lien client pour consultation et signature à distance */}
-        <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-900">Lien client (Consultation &amp; Signature)</span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">À distance</span>
-          </div>
-          <p className="text-[11px] text-slate-600">
-            Partagez ce lien à votre client pour qu&apos;il puisse consulter, accepter et signer le devis en ligne.
-          </p>
-          <div className="flex items-center gap-2 pt-1">
-            <input
-              type="text"
-              readOnly
-              value={`${window.location.origin}${window.location.pathname}?quote=${quote.id}`}
-              className="flex-1 h-9 px-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 select-all"
-            />
-            <button
-              type="button"
-              onClick={async () => {
-                const link = `${window.location.origin}${window.location.pathname}?quote=${quote.id}`;
-                try {
-                  await navigator.clipboard.writeText(link);
-                  onToast('Lien client copié avec succès.', 'info');
-                } catch {
-                  onToast('Copie du lien non supportée.', 'error');
-                }
-              }}
-              className="px-3.5 h-9 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
-            >
-              <Copy className="w-3.5 h-3.5" />
-              <span>Copier</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Boutons "Télécharger en PDF" & "Imprimer" */}
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={handleDownloadPdf}
-            className={`h-12 rounded-2xl ${
-              isLight
-                ? 'bg-white hover:bg-slate-50 border-slate-200 text-[#2563EB]'
-                : 'bg-[#161F30] hover:bg-[#1E293B] border-[#26334D] text-[#60A5FA]'
-            } border text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer`}
-          >
-            <Download className="w-4 h-4 stroke-[2.5]" />
-            <span>Télécharger PDF</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className={`h-12 rounded-2xl ${
-              isLight
-                ? 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800'
-                : 'bg-[#161F30] hover:bg-[#1E293B] border-[#26334D] text-slate-200'
-            } border text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer`}
-          >
-            <Printer className="w-4 h-4 stroke-[2.5] text-orange-500" />
-            <span>Imprimer</span>
-          </button>
-        </div>
-
-        {/* Format du message & Partage */}
-        <section
-          className={`${
-            isLight ? 'bg-white border-slate-200' : 'bg-[#161F30] border-[#26334D]'
-          } border rounded-[20px] p-4 space-y-3 shadow-sm`}
-        >
-          <div className="flex items-center justify-between">
-            <p className={`text-xs font-bold ${isLight ? 'text-slate-700' : 'text-slate-200'}`}>
-              Format du message
+      {/* Corps responsive : Actions à gauche, Aperçu A4 à droite sur desktop */}
+      <div className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-5 sm:py-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Colonne Contrôles & Partage */}
+        <div className="lg:col-span-5 space-y-4">
+          {/* Modèle de devis */}
+          <div className="bg-white border border-[#E6E0D4] rounded-2xl p-4 shadow-[0_6px_20px_-14px_rgba(11,23,44,0.08)]">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#718096] mb-2.5">
+              Modèle du document
             </p>
-            <button
-              type="button"
-              onClick={handleCopyMessage}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] hover:underline"
-            >
-              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Copié' : 'Copier'}</span>
-            </button>
-          </div>
-
-          <div
-            className={`grid grid-cols-2 gap-1.5 p-1 rounded-xl ${
-              isLight ? 'bg-slate-100 border-slate-200' : 'bg-[#11192B] border-[#26334D]'
-            } border`}
-          >
-            <button
-              type="button"
-              onClick={() => setMessageMode('short')}
-              className={`h-9 rounded-lg text-xs font-bold transition-all ${
-                messageMode === 'short'
-                  ? 'bg-[#2563EB] text-white shadow-sm'
-                  : isLight
-                  ? 'text-slate-600 hover:text-slate-900'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Message court
-            </button>
-            <button
-              type="button"
-              onClick={() => setMessageMode('detailed')}
-              className={`h-9 rounded-lg text-xs font-bold transition-all ${
-                messageMode === 'detailed'
-                  ? 'bg-[#2563EB] text-white shadow-sm'
-                  : isLight
-                  ? 'text-slate-600 hover:text-slate-900'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Message détaillé
-            </button>
-          </div>
-
-          <textarea
-            aria-label="Message d'accompagnement"
-            value={messageText}
-            onChange={(e) => setMessageText(e.target.value)}
-            rows={messageMode === 'short' ? 4 : 7}
-            className={`w-full p-3 rounded-xl ${
-              isLight
-                ? 'bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400'
-                : 'bg-[#0F172A] border-[#26334D] text-slate-100 placeholder-slate-500'
-            } border text-xs leading-relaxed focus:outline-none focus:border-[#2563EB] resize-y`}
-          />
-
-          <p className={`text-[10px] ${isLight ? 'text-slate-400' : 'text-slate-400'}`}>
-            Vous pouvez modifier le texte avant d&apos;envoyer.
-          </p>
-
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            {[
-              {
-                label: 'Partager le PDF',
-                icon: <Share2 className="w-4 h-4 text-[#2563EB]" />,
-                onClick: handleSharePdf,
-                href: undefined,
-              },
-              {
-                label: 'Email',
-                icon: <Mail className="w-4 h-4 text-sky-500" />,
-                onClick: () => onToast("Ouverture de l'application Email...", 'info'),
-                href: shareLinks.mailtoHref,
-              },
-              {
-                label: 'WhatsApp',
-                icon: <MessageCircle className="w-4 h-4 text-emerald-500" />,
-                onClick: () => onToast('Ouverture de WhatsApp...', 'info'),
-                href: shareLinks.whatsappHref,
-                target: '_blank',
-              },
-              {
-                label: 'SMS',
-                icon: <MessageSquare className="w-4 h-4 text-amber-500" />,
-                onClick: () => onToast('Ouverture des SMS...', 'info'),
-                href: shareLinks.smsHref,
-              },
-            ].map((btn, idx) => {
-              const baseClasses = `h-11 px-3 rounded-xl ${
-                isLight
-                  ? 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800'
-                  : 'bg-[#101829] hover:bg-[#1E293B] border-[#26334D] text-slate-200'
-              } border text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-sm`;
-
-              if (btn.href) {
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+              {TEMPLATE_OPTIONS.map((t) => {
+                const active = activeTemplate === t.id;
                 return (
-                  <a
-                    key={idx}
-                    href={btn.href}
-                    target={btn.target}
-                    rel={btn.target ? 'noopener noreferrer' : undefined}
-                    onClick={btn.onClick}
-                    className={baseClasses}
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => handleTemplateChange(t.id)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                      active
+                        ? 'bg-[#0B172C] text-white shadow-sm'
+                        : 'bg-[#FAF8F5] text-[#4A5568] border border-[#E6E0D4] hover:text-[#0B172C] hover:bg-[#F2EDE4]'
+                    }`}
                   >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Bouton "Écouter le résumé vocal (Mains-libres)" */}
+          <button
+            type="button"
+            onClick={handleToggleSpeech}
+            className={`w-full h-12 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2.5 transition-all cursor-pointer shadow-sm ${
+              isSpeaking
+                ? 'bg-[#E85D3F] hover:bg-[#D24B2E] border-[#E85D3F] text-white'
+                : 'bg-[#0B172C] hover:bg-[#142544] border-[#1E3254] text-white'
+            }`}
+          >
+            <span className="text-base">{isSpeaking ? '⏸️' : '🔊'}</span>
+            <span>{isSpeaking ? 'Arrêter la lecture' : 'Écouter le résumé (Mains-libres)'}</span>
+          </button>
+
+          {/* Boutons "Télécharger en PDF" & "Imprimer" */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              className="h-12 rounded-2xl bg-[#E85D3F] hover:bg-[#D24B2E] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow-[0_8px_20px_-6px_rgba(232,93,63,0.45)] transition-all cursor-pointer"
+            >
+              <Download className="w-4 h-4 stroke-[2.5]" />
+              <span>Télécharger PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="h-12 rounded-2xl bg-white hover:bg-[#F2EDE4] border border-[#E6E0D4] text-[#0B172C] text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer"
+            >
+              <Printer className="w-4 h-4 stroke-[2.2] text-[#E85D3F]" />
+              <span>Imprimer</span>
+            </button>
+          </div>
+
+          {/* Bouton "Faire signer sur place" */}
+          <button
+            type="button"
+            onClick={onEdit}
+            className="w-full h-11 rounded-2xl bg-white hover:bg-[#F2EDE4] border border-[#E6E0D4] text-[#0B172C] text-xs font-bold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer"
+          >
+            <PenTool className="w-4 h-4 text-[#E85D3F]" />
+            <span>Faire signer sur place</span>
+          </button>
+
+          {/* Lien client pour consultation et signature à distance */}
+          <div className="bg-[#FFF1ED] border border-[#FAD8CF] rounded-2xl p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#0B172C]">Lien client (Consultation &amp; Signature)</span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/80 text-[#C84326] border border-[#FAD8CF]">
+                À distance
+              </span>
+            </div>
+            <p className="text-[11px] text-[#4A5568]">
+              Partagez ce lien à votre client pour qu&apos;il puisse consulter, accepter et signer le devis en ligne.
+            </p>
+            <div className="flex items-center gap-2 pt-0.5">
+              <input
+                type="text"
+                readOnly
+                value={`${window.location.origin}${window.location.pathname}?quote=${quote.id}`}
+                className="flex-1 h-10 px-3 rounded-xl bg-white border border-[#FAD8CF] text-xs text-[#0B172C] select-all focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  const link = `${window.location.origin}${window.location.pathname}?quote=${quote.id}`;
+                  try {
+                    await navigator.clipboard.writeText(link);
+                    onToast('Lien client copié avec succès.', 'info');
+                  } catch {
+                    onToast('Copie du lien non supportée.', 'error');
+                  }
+                }}
+                className="px-4 h-10 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copier</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Format du message & Partage */}
+          <section className="bg-white border border-[#E6E0D4] rounded-3xl p-4 sm:p-5 space-y-3 shadow-[0_6px_20px_-14px_rgba(11,23,44,0.08)]">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold text-[#0B172C]">Message d&apos;envoi client</p>
+              <button
+                type="button"
+                onClick={handleCopyMessage}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#E85D3F] hover:underline cursor-pointer"
+              >
+                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copied ? 'Copié' : 'Copier'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F2EDE4] border border-[#E6E0D4]">
+              <button
+                type="button"
+                onClick={() => setMessageMode('short')}
+                className={`h-9 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  messageMode === 'short'
+                    ? 'bg-[#0B172C] text-white shadow-sm'
+                    : 'text-[#4A5568] hover:text-[#0B172C]'
+                }`}
+              >
+                Message court
+              </button>
+              <button
+                type="button"
+                onClick={() => setMessageMode('detailed')}
+                className={`h-9 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  messageMode === 'detailed'
+                    ? 'bg-[#0B172C] text-white shadow-sm'
+                    : 'text-[#4A5568] hover:text-[#0B172C]'
+                }`}
+              >
+                Message détaillé
+              </button>
+            </div>
+
+            <textarea
+              aria-label="Message d'accompagnement"
+              value={messageText}
+              onChange={(e) => setMessageText(e.target.value)}
+              rows={messageMode === 'short' ? 4 : 7}
+              className="w-full p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E6E0D4] text-[#0B172C] placeholder:text-[#718096] text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#E85D3F]/20 focus:border-[#E85D3F] resize-y"
+            />
+
+            <p className="text-[10px] text-[#718096]">
+              Vous pouvez personnaliser ce message avant l&apos;envoi.
+            </p>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              {[
+                {
+                  label: 'Partager le PDF',
+                  icon: <Share2 className="w-4 h-4 text-[#E85D3F]" />,
+                  onClick: handleSharePdf,
+                  href: undefined,
+                },
+                {
+                  label: 'Email',
+                  icon: <Mail className="w-4 h-4 text-[#0B172C]" />,
+                  onClick: () => onToast("Ouverture de l'application Email...", 'info'),
+                  href: shareLinks.mailtoHref,
+                },
+                {
+                  label: 'WhatsApp',
+                  icon: <MessageCircle className="w-4 h-4 text-emerald-600" />,
+                  onClick: () => onToast('Ouverture de WhatsApp...', 'info'),
+                  href: shareLinks.whatsappHref,
+                  target: '_blank',
+                },
+                {
+                  label: 'SMS',
+                  icon: <MessageSquare className="w-4 h-4 text-amber-600" />,
+                  onClick: () => onToast('Ouverture des SMS...', 'info'),
+                  href: shareLinks.smsHref,
+                },
+              ].map((btn, idx) => {
+                const baseClasses =
+                  'h-11 px-3 rounded-xl bg-[#FAF8F5] hover:bg-[#F2EDE4] border border-[#E6E0D4] text-[#0B172C] text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer';
+
+                if (btn.href) {
+                  return (
+                    <a
+                      key={idx}
+                      href={btn.href}
+                      target={btn.target}
+                      rel={btn.target ? 'noopener noreferrer' : undefined}
+                      onClick={btn.onClick}
+                      className={baseClasses}
+                    >
+                      {btn.icon}
+                      <span>{btn.label}</span>
+                    </a>
+                  );
+                }
+
+                return (
+                  <button key={idx} type="button" onClick={btn.onClick} className={baseClasses}>
                     {btn.icon}
                     <span>{btn.label}</span>
-                  </a>
+                  </button>
                 );
-              }
+              })}
+            </div>
+          </section>
+        </div>
 
-              return (
-                <button key={idx} type="button" onClick={btn.onClick} className={baseClasses}>
-                  {btn.icon}
-                  <span>{btn.label}</span>
-                </button>
-              );
-            })}
+        {/* Colonne Aperçu visuel de la feuille A4 */}
+        <div className="lg:col-span-7 lg:sticky lg:top-20 print-container space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#718096]">
+              Aperçu du document A4
+            </span>
+            <span className="text-[11px] font-medium text-[#718096]">
+              {TEMPLATE_OPTIONS.find((t) => t.id === activeTemplate)?.label || 'Modèle'}
+            </span>
           </div>
-        </section>
-
-        {/* Aperçu visuel de la feuille A4 */}
-        <div className="print-container space-y-2 pt-2">
           <QuoteA4Sheet quote={{ ...quote, quoteTemplate: activeTemplate }} profile={profile} client={client} />
         </div>
       </div>

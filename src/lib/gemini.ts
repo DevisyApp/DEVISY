@@ -110,7 +110,7 @@ ${clientsContext}`;
           },
           objet: {
             type: Type.STRING,
-            description: 'Titre professionnel très court du chantier (maximum 5 mots, jamais le texte brut)',
+            description: 'Titre professionnel très court du projet ou de la prestation (maximum 5 mots, jamais le texte brut)',
           },
           lignes: {
             type: Type.ARRAY,
@@ -174,7 +174,7 @@ ${clientsContext}`;
       telephone: (parsed.client?.telephone || '').trim(),
       email: (parsed.client?.email || '').trim(),
     },
-    objet: (parsed.objet || 'Travaux de chantier').trim(),
+    objet: (parsed.objet || 'Prestation de service').trim(),
     lignes: cleanLines,
     tva: vat,
     acomptePourcent:

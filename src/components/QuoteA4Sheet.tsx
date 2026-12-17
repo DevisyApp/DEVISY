@@ -160,7 +160,7 @@ export function QuoteA4Sheet({ quote, profile, client }: QuoteA4SheetProps) {
       ? quote.lines
       : [
           {
-            designation: quote.title || 'Prestation de chantier',
+            designation: quote.title || 'Prestation de service',
             qty: 1,
             unit: 'forfait',
             unitPrice: netHT,
@@ -171,7 +171,7 @@ export function QuoteA4Sheet({ quote, profile, client }: QuoteA4SheetProps) {
 
   return (
     <div
-      className={`relative w-full bg-white text-[#0F172A] rounded-xl shadow-[0_14px_40px_rgba(0,0,0,0.45)] border ${cfg.borderCol} overflow-hidden`}
+      className={`relative w-full bg-white text-[#0F172A] rounded-2xl shadow-[0_20px_50px_-15px_rgba(11,23,44,0.16)] border ${cfg.borderCol} overflow-hidden`}
     >
       {profile.logoDataUrl && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0 overflow-hidden">
@@ -263,7 +263,7 @@ export function QuoteA4Sheet({ quote, profile, client }: QuoteA4SheetProps) {
           <div className={`${cfg.accentBg} border ${cfg.borderCol} rounded-md px-2.5 py-1.5 flex items-baseline gap-1.5`}>
             <span className={`text-[8.5px] font-bold ${cfg.primaryText} shrink-0`}>OBJET :</span>
             <span className="text-[10.5px] font-bold text-[#0F172A] leading-snug break-words">
-              {quote.title || 'Travaux de chantier'}
+              {quote.title || 'Objet de la prestation'}
             </span>
           </div>
         </div>
@@ -379,7 +379,7 @@ export function QuoteA4Sheet({ quote, profile, client }: QuoteA4SheetProps) {
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 text-[#64748B]">
-                  <span>Solde fin de travaux</span>
+                  <span>Solde de la prestation</span>
                   <span className="tabular-nums whitespace-nowrap">
                     {formatMoneySpaced(remainingAmount)}
                   </span>
@@ -437,11 +437,11 @@ export function QuoteA4Sheet({ quote, profile, client }: QuoteA4SheetProps) {
           </div>
         </div>
 
-        {/* Photos du chantier (si incluses) */}
+        {/* Photos et documents (si incluses) */}
         {quote.includePhotosInPdf && quote.photos && quote.photos.length > 0 && (
           <div className="pt-1 border-t border-[#E2E8F0]">
             <p className="text-[9px] font-bold text-[#0F172A] mb-1.5">
-              Photos du chantier ({quote.photos.length})
+              Photos et documents ({quote.photos.length})
             </p>
             <div className="grid grid-cols-2 gap-2">
               {quote.photos.map((ph: any, idx: number) => (
@@ -451,7 +451,7 @@ export function QuoteA4Sheet({ quote, profile, client }: QuoteA4SheetProps) {
                 >
                   <img
                     src={ph.dataUrl}
-                    alt={ph.name || `Photo chantier ${idx + 1}`}
+                    alt={ph.name || `Photo projet ${idx + 1}`}
                     className="w-full h-full object-cover"
                   />
                 </div>

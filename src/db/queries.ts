@@ -455,7 +455,7 @@ export async function createQuoteRecord(
       .values({
         userUid: uid,
         number: quoteNumber,
-        title: input.title.trim() || 'Devis de travaux',
+        title: input.title.trim() || 'Devis de prestation',
         clientId: validClientId,
         status: input.status,
         vatRate: Number.isFinite(Number(input.vatRate)) ? Math.max(0, Number(input.vatRate)) : 10,
@@ -525,7 +525,7 @@ export async function updateQuoteRecord(
     const updated = await db
       .update(quotes)
       .set({
-        title: input.title.trim() || 'Devis de travaux',
+        title: input.title.trim() || 'Devis de prestation',
         clientId: validClientId,
         status: input.status,
         vatRate: Number.isFinite(Number(input.vatRate)) ? Math.max(0, Number(input.vatRate)) : 10,

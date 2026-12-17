@@ -74,7 +74,7 @@ export function ClientFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center"
+      className="fixed inset-0 z-50 bg-[#0B172C]/55 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !saving) onClose();
       }}
@@ -83,26 +83,31 @@ export function ClientFormModal({
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-md bg-[#161F30] sm:border border-[#26334D] rounded-t-[26px] sm:rounded-[26px] overflow-hidden shadow-2xl"
+        className="w-full max-w-md bg-white sm:border border-[#E6E0D4] rounded-t-[28px] sm:rounded-[28px] overflow-hidden shadow-[0_24px_60px_-15px_rgba(11,23,44,0.3)]"
       >
-        <div className="flex items-center justify-between px-5 pt-5 pb-3.5 border-b border-[#26334D]/70">
-          <h2 className="text-lg font-extrabold text-white">
-            {isEdit ? 'Modifier le client' : 'Nouveau client'}
-          </h2>
+        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-[#E6E0D4] bg-[#FAF8F5]/70">
+          <div>
+            <h2 className="text-lg font-extrabold text-[#0B172C] tracking-tight">
+              {isEdit ? 'Modifier le client' : 'Nouveau client'}
+            </h2>
+            <p className="text-xs text-[#718096] mt-0.5">
+              Coordonnées utilisées sur vos devis PDF
+            </p>
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="w-9 h-9 rounded-full hover:bg-white/10 text-slate-300 flex items-center justify-center"
+            className="w-10 h-10 rounded-full bg-white border border-[#E6E0D4] hover:bg-[#F2EDE4] text-[#4A5568] flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label htmlFor="cf-name" className="block text-xs font-semibold text-slate-300 mb-1.5">
-              Nom complet / Entreprise *
+            <label htmlFor="cf-name" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+              Nom complet / Entreprise <span className="text-[#E85D3F]">*</span>
             </label>
             <input
               id="cf-name"
@@ -111,12 +116,12 @@ export function ClientFormModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ex : Nom du client ou société"
-              className="w-full h-11 px-4 rounded-xl bg-[#0F172A] border border-[#26334D] text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB]"
+              className="w-full h-11 px-4 rounded-xl bg-[#FAF8F5] border border-[#E6E0D4] text-sm font-medium text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
             />
           </div>
 
           <div>
-            <label htmlFor="cf-phone" className="block text-xs font-semibold text-slate-300 mb-1.5">
+            <label htmlFor="cf-phone" className="block text-xs font-bold text-[#0B172C] mb-1.5">
               Téléphone
             </label>
             <input
@@ -125,12 +130,12 @@ export function ClientFormModal({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="06 00 00 00 00"
-              className="w-full h-11 px-4 rounded-xl bg-[#0F172A] border border-[#26334D] text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB]"
+              className="w-full h-11 px-4 rounded-xl bg-[#FAF8F5] border border-[#E6E0D4] text-sm font-medium text-[#0B172C] placeholder:text-[#718096] tabular-nums focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
             />
           </div>
 
           <div>
-            <label htmlFor="cf-email" className="block text-xs font-semibold text-slate-300 mb-1.5">
+            <label htmlFor="cf-email" className="block text-xs font-bold text-[#0B172C] mb-1.5">
               Email
             </label>
             <input
@@ -139,13 +144,13 @@ export function ClientFormModal({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="client@email.fr"
-              className="w-full h-11 px-4 rounded-xl bg-[#0F172A] border border-[#26334D] text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB]"
+              className="w-full h-11 px-4 rounded-xl bg-[#FAF8F5] border border-[#E6E0D4] text-sm font-medium text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
             />
           </div>
 
           <div>
-            <label htmlFor="cf-address" className="block text-xs font-semibold text-slate-300 mb-1.5">
-              Adresse du chantier / facturation
+            <label htmlFor="cf-address" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+              Adresse du client / du projet
             </label>
             <input
               id="cf-address"
@@ -153,7 +158,7 @@ export function ClientFormModal({
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="N°, rue, code postal, ville"
-              className="w-full h-11 px-4 rounded-xl bg-[#0F172A] border border-[#26334D] text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#2563EB]"
+              className="w-full h-11 px-4 rounded-xl bg-[#FAF8F5] border border-[#E6E0D4] text-sm font-medium text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
             />
           </div>
 
@@ -163,10 +168,10 @@ export function ClientFormModal({
                 type="button"
                 disabled={saving}
                 onClick={handleDelete}
-                className={`h-11 px-4 rounded-2xl text-xs font-bold transition-colors ${
+                className={`h-11 px-4 rounded-2xl text-xs font-bold transition-colors cursor-pointer ${
                   confirmDelete
-                    ? 'bg-red-600 text-white'
-                    : 'bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-300'
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700'
                 }`}
               >
                 {confirmDelete ? 'Confirmer ?' : 'Supprimer'}
@@ -175,7 +180,7 @@ export function ClientFormModal({
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 h-11 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-sm font-bold text-white shadow-md shadow-[#2563EB]/30 transition-all flex items-center justify-center gap-2"
+              className="flex-1 h-11 rounded-2xl bg-[#E85D3F] hover:bg-[#D24B2E] disabled:opacity-60 text-sm font-bold text-white shadow-[0_8px_20px_-6px_rgba(232,93,63,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>{isEdit ? 'Enregistrer' : 'Ajouter le client'}</span>

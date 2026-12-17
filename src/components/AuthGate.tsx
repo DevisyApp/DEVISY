@@ -217,79 +217,74 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex flex-col items-center justify-center px-6">
+      <div className="min-h-screen bg-[#FAF8F5] flex flex-col items-center justify-center px-6">
         <div className="flex flex-col items-center">
-          <div className="w-16 h-16 rounded-2xl bg-white p-1 flex items-center justify-center mb-4">
-            <img src="/assets/aistudio/IMG_3601_9c967dc6.png" alt="Logo" className="w-full h-full object-contain rounded-2xl" />
+          <div className="w-16 h-16 rounded-2xl bg-white border border-[#E6E0D4] p-2 flex items-center justify-center mb-4 shadow-xs">
+            <img src="/assets/aistudio/IMG_3601_9c967dc6.png" alt="Logo" className="w-full h-full object-contain rounded-xl" />
           </div>
-          <p className="text-sm font-black text-[#0B1F3A] tracking-[0.2em]">DEVISY</p>
-          <p className="text-xs text-slate-400 mt-1">Chargement de votre espace...</p>
+          <p className="text-sm font-black text-[#0B172C] tracking-[0.2em]">DEVISY</p>
+          <p className="text-xs text-[#718096] mt-1">Chargement de votre espace...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-white flex flex-col items-center justify-between px-6 py-8 sm:py-12 selection:bg-orange-100 text-slate-900 font-sans max-w-md mx-auto relative">
-      
-      {/* Top Header Logo */}
-      <div className="flex items-center justify-center gap-2.5 pt-2">
-        <img
-          src="/assets/aistudio/IMG_3601_9c967dc6.png"
-          alt="DEVISY"
-          className="w-9 h-9 object-contain rounded-xl"
-        />
-        <span className="text-lg font-black tracking-[0.2em] text-[#0B1F3A]">DEVISY</span>
-      </div>
+    <div className="min-h-screen bg-[#FAF8F5] flex flex-col items-center justify-center px-4 py-8 sm:py-12 selection:bg-[#FFF1ED] text-[#0B172C] font-sans">
+      <div className="w-full max-w-md bg-white border border-[#E6E0D4] rounded-[30px] p-6 sm:p-8 shadow-[0_20px_50px_-15px_rgba(11,23,44,0.12)] space-y-6">
+        {/* Top Header Logo */}
+        <div className="flex items-center justify-center gap-2.5">
+          <div className="w-10 h-10 rounded-xl bg-white border border-[#E6E0D4] p-1 flex items-center justify-center shadow-xs">
+            <img
+              src="/assets/aistudio/IMG_3601_9c967dc6.png"
+              alt="DEVISY"
+              className="w-full h-full object-contain"
+            />
+          </div>
+          <span className="text-lg font-black tracking-[0.18em] text-[#0B172C]">DEVISY</span>
+        </div>
 
-      {/* Main Form Container */}
-      <div className="w-full my-auto py-6 space-y-6">
-        
         {/* Title & Subtitle */}
         <div className="text-center space-y-1.5">
-          <h1 className="text-2xl sm:text-[26px] font-black tracking-tight text-[#0B1F3A]">
+          <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#0B172C]">
             {authTab === 'login' ? 'Connexion à votre espace' : 'Créer votre compte'}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 font-normal">
-            {authTab === 'login' ? 'Accédez à vos devis en un instant.' : 'Démarrez gratuitement avec Devisy Pro.'}
+          <p className="text-xs sm:text-sm text-[#4A5568]">
+            {authTab === 'login' ? 'Accédez à vos devis en un instant.' : 'Démarrez avec Devisy Pro.'}
           </p>
         </div>
 
         {/* Tab Switcher (Se connecter / S'inscrire) */}
-        <div className="relative grid grid-cols-2 p-1.5 rounded-full border border-slate-200 bg-white shadow-xs max-w-sm mx-auto">
+        <div className="relative grid grid-cols-2 p-1.5 rounded-full border border-[#E6E0D4] bg-[#FAF8F5]">
           <button
             type="button"
             onClick={() => { setAuthTab('login'); setError(''); setSuccessMsg(''); }}
-            className={`relative h-11 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center justify-center ${
-              authTab === 'login' ? 'bg-[#0B1F3A] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 bg-transparent'
+            className={`relative h-11 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+              authTab === 'login' ? 'bg-[#0B172C] text-white shadow-xs' : 'text-[#4A5568] hover:text-[#0B172C]'
             }`}
           >
+            {authTab === 'login' && <span className="w-1.5 h-1.5 rounded-full bg-[#E85D3F]" />}
             <span>Se connecter</span>
-            {authTab === 'login' && (
-              <span className="absolute top-2.5 right-6 w-2 h-2 rounded-full bg-[#FF6B00]" />
-            )}
           </button>
 
           <button
             type="button"
             onClick={() => { setAuthTab('signup'); setError(''); setSuccessMsg(''); }}
-            className={`relative h-11 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center justify-center ${
-              authTab === 'signup' ? 'bg-[#0B1F3A] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 bg-transparent'
+            className={`relative h-11 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+              authTab === 'signup' ? 'bg-[#0B172C] text-white shadow-xs' : 'text-[#4A5568] hover:text-[#0B172C]'
             }`}
           >
+            {authTab === 'signup' && <span className="w-1.5 h-1.5 rounded-full bg-[#E85D3F]" />}
             <span>S&apos;inscrire</span>
-            {authTab === 'signup' && (
-              <span className="absolute top-2.5 right-6 w-2 h-2 rounded-full bg-[#FF6B00]" />
-            )}
           </button>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-700 flex items-start gap-2.5"
+            className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-700 flex items-start gap-2.5"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 text-red-600 mt-0.5" />
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
             <span className="leading-relaxed font-medium">{error}</span>
           </div>
         )}
@@ -302,9 +297,9 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
         )}
 
         {/* Email & Password Form */}
-        <form onSubmit={handleEmailAuth} noValidate className="space-y-4">
+        <form onSubmit={handleEmailAuth} noValidate className="space-y-3.5">
           <div className="relative">
-            <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#FF6B00]">
+            <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#E85D3F]">
               <Mail className="w-4 h-4" />
             </div>
             <input
@@ -313,13 +308,13 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Adresse e-mail"
-              className="w-full h-12 bg-white border border-slate-200 rounded-xl pl-11 pr-4 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B1F3A] shadow-xs transition-colors"
+              className="w-full h-12 bg-[#FAF8F5] border border-[#E6E0D4] rounded-xl pl-11 pr-4 text-xs sm:text-sm font-medium text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
             />
           </div>
 
           <div className="space-y-1">
             <div className="relative">
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#FF6B00]">
+              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#E85D3F]">
                 <Lock className="w-4 h-4" />
               </div>
               <input
@@ -328,7 +323,7 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Mot de passe"
-                className="w-full h-12 bg-white border border-slate-200 rounded-xl pl-11 pr-4 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B1F3A] shadow-xs transition-colors"
+                className="w-full h-12 bg-[#FAF8F5] border border-[#E6E0D4] rounded-xl pl-11 pr-4 text-xs sm:text-sm font-medium text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
               />
             </div>
             {authTab === 'login' && (
@@ -342,7 +337,7 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
                     }
                     handleMagicLink({ preventDefault: () => {} } as any);
                   }}
-                  className="text-[11px] font-bold text-[#FF6B00] hover:underline cursor-pointer"
+                  className="text-[11px] font-bold text-[#C84326] hover:underline cursor-pointer"
                 >
                   Mot de passe oublié ?
                 </button>
@@ -353,26 +348,27 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full h-12 rounded-full bg-gradient-to-r from-[#FF6B00] to-[#FF8533] hover:opacity-95 active:scale-[0.985] disabled:opacity-50 text-sm font-bold text-white shadow-md shadow-orange-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
+            className="w-full h-12 rounded-2xl bg-[#E85D3F] hover:bg-[#D24B2E] active:scale-[0.985] disabled:opacity-50 text-sm font-bold text-white shadow-[0_10px_24px_-8px_rgba(232,93,63,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
           >
             <span>{busy ? 'Patientez...' : authTab === 'login' ? 'Se connecter' : "S'inscrire"}</span>
+            {!busy && <ArrowRight className="w-4 h-4" />}
           </button>
         </form>
 
         {/* Separator */}
         <div className="relative flex py-1 items-center">
-          <div className="flex-grow border-t border-slate-200" />
-          <span className="flex-shrink mx-4 text-xs text-slate-400 font-normal">ou continuer avec</span>
-          <div className="flex-grow border-t border-slate-200" />
+          <div className="flex-grow border-t border-[#E6E0D4]" />
+          <span className="flex-shrink mx-4 text-xs text-[#718096]">ou continuer avec</span>
+          <div className="flex-grow border-t border-[#E6E0D4]" />
         </div>
 
         {/* Social Buttons */}
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           <button
             type="button"
             onClick={handleGoogleAuth}
             disabled={busy}
-            className="w-full h-12 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 transition-all flex items-center justify-center gap-3 cursor-pointer shadow-xs"
+            className="w-full h-12 rounded-2xl bg-[#FAF8F5] hover:bg-[#F2EDE4] border border-[#E6E0D4] text-xs font-bold text-[#0B172C] transition-all flex items-center justify-center gap-3 cursor-pointer"
           >
             <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -387,7 +383,7 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
             type="button"
             onClick={handleAppleAuth}
             disabled={busy}
-            className="w-full h-12 rounded-full bg-black hover:bg-slate-900 text-xs font-bold text-white transition-all flex items-center justify-center gap-2.5 cursor-pointer shadow-xs"
+            className="w-full h-12 rounded-2xl bg-[#0B172C] hover:bg-[#142544] text-xs font-bold text-white transition-all flex items-center justify-center gap-2.5 cursor-pointer"
           >
             <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24">
               <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.95 5.1c.58-.7 1.02-1.68.91-2.66-.9 0-2.02.6-2.68 1.34-.55.62-1.03 1.61-.9 2.58 1.01.08 2.03-.59 2.67-1.26z"/>
@@ -396,24 +392,17 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
           </button>
         </div>
 
-      </div>
-
-      {/* Footer / Reassurance */}
-      <div className="w-full pt-4 pb-2 text-center text-[11px] text-slate-500 font-medium space-y-1">
-        <div className="flex items-center justify-center gap-1.5">
-          <span className="text-[#FF6B00] inline-flex items-center">🔒</span>
-          <span>Connexion 100% sécurisée</span>
-          <span className="text-slate-300">•</span>
-          <span className="text-[#FF6B00]">🛡️</span>
-          <span>Plateforme agréée</span>
-        </div>
-        <div className="flex items-center justify-center gap-1.5 text-slate-400">
-          <span>Données chiffrées &amp; protégées</span>
-          <span className="text-slate-300">•</span>
-          <span>Conforme RGPD</span>
+        {/* Footer / Reassurance */}
+        <div className="pt-3 border-t border-[#E6E0D4] text-center text-[11px] text-[#718096] font-medium space-y-1">
+          <div className="flex items-center justify-center gap-1.5">
+            <LockKeyhole className="w-3.5 h-3.5 text-[#E85D3F]" />
+            <span>Connexion 100% sécurisée</span>
+            <span className="text-[#C9C0B1]">•</span>
+            <ShieldCheck className="w-3.5 h-3.5 text-[#E85D3F]" />
+            <span>Données protégées RGPD</span>
+          </div>
         </div>
       </div>
-
     </div>
   );
 }
