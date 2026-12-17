@@ -1058,17 +1058,27 @@ export default function App() {
                     <div
                       data-tour="step-0"
                       onClick={() => setActiveTab('profile')}
-                      className="md:col-span-5 bg-white border border-[#E6E0D4] hover:border-[#0B172C]/30 rounded-[28px] p-6 sm:p-7 shadow-[0_14px_40px_-12px_rgba(11,23,44,0.1)] transition-all cursor-pointer group flex flex-col justify-between space-y-4"
+                      className="md:col-span-5 bg-white border border-[#E6E0D4] hover:border-[#0B172C]/30 rounded-[28px] p-4 sm:p-7 shadow-[0_14px_40px_-12px_rgba(11,23,44,0.1)] transition-all cursor-pointer group flex flex-col justify-between space-y-2.5 sm:space-y-4"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="w-14 h-14 rounded-2xl bg-[#FAF8F5] border border-[#E6E0D4] p-1.5 flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
-                          {profile.logoDataUrl ? (
-                            <img src={profile.logoDataUrl} alt="Logo" className="w-full h-full object-contain" />
-                          ) : (
-                            <span className="text-[#0B172C] font-extrabold text-base tracking-tight">
-                              {(profile.companyName || 'ZP').slice(0, 2).toUpperCase()}
+                      <div className="flex items-center sm:items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-[#FAF8F5] border border-[#E6E0D4] p-1 flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
+                            {profile.logoDataUrl ? (
+                              <img src={profile.logoDataUrl} alt="Logo" className="w-full h-full object-contain" />
+                            ) : (
+                              <span className="text-[#0B172C] font-extrabold text-sm sm:text-base tracking-tight">
+                                {(profile.companyName || 'ZP').slice(0, 2).toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                          <div className="min-w-0 sm:hidden">
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#718096] block">
+                              Mon Entreprise
                             </span>
-                          )}
+                            <h3 className="text-sm font-extrabold text-[#0B172C] truncate">
+                              {profile.companyName || 'Votre Entreprise'}
+                            </h3>
+                          </div>
                         </div>
                         <button
                           type="button"
@@ -1076,13 +1086,13 @@ export default function App() {
                             e.stopPropagation();
                             setInteractiveTourStep(0);
                           }}
-                          className="px-3 py-1.5 rounded-xl bg-[#FAF8F5] hover:bg-[#F2EDE4] border border-[#E6E0D4] text-[#0B172C] text-xs font-bold flex items-center gap-1.5 transition-colors"
+                          className="hidden sm:flex px-3 py-1.5 rounded-xl bg-[#FAF8F5] hover:bg-[#F2EDE4] border border-[#E6E0D4] text-[#0B172C] text-xs font-bold items-center gap-1.5 transition-colors"
                         >
                           <span>Tutoriel</span>
                         </button>
                       </div>
 
-                      <div className="space-y-1">
+                      <div className="hidden sm:block space-y-1">
                         <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#718096]">
                           Mon Entreprise
                         </span>
@@ -1094,8 +1104,8 @@ export default function App() {
                         </p>
                       </div>
 
-                      <div className="pt-3 border-t border-[#E6E0D4] flex items-center justify-between text-xs font-bold text-[#0B172C]">
-                        <span className="tabular-nums text-[#C84326]">{profile.hourlyRate} €/h • TVA {profile.defaultVat}%</span>
+                      <div className="pt-2 sm:pt-3 border-t border-[#E6E0D4] flex items-center justify-between text-xs font-bold text-[#0B172C]">
+                        <span className="tabular-nums text-[#C84326] text-[11px] sm:text-xs">{profile.hourlyRate} €/h • TVA {profile.defaultVat}%</span>
                         <span className="text-[#718096] group-hover:text-[#0B172C] transition-colors">Modifier ➔</span>
                       </div>
                     </div>

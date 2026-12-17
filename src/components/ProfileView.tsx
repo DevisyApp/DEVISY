@@ -37,16 +37,13 @@ interface ProfileViewProps {
 }
 
 const PDF_TEMPLATES: { id: QuoteTemplate; name: string; desc: string; badge: string }[] = [
-  { id: 'classique', name: 'Classique Pro', desc: 'Bleu professionnel épuré et structuré', badge: 'Populaire' },
-  { id: 'moderne', name: 'Moderne Épuré', desc: 'Design contemporain et minimaliste', badge: 'Tendance' },
-  { id: 'artisanal', name: 'Artisan Chaleureux', desc: 'Tons ambrés et chaleureux pour le bâtiment', badge: 'Bâtiment' },
+  { id: 'classique', name: 'Classique Pro', desc: 'Présentation sobre et structurée traditionnelle', badge: 'Classique' },
+  { id: 'moderne', name: 'Moderne Épuré', desc: 'Bannière sombre, hiérarchie visuelle marquée et mise en page aérée', badge: 'Moderne' },
+  { id: 'minimaliste', name: 'Minimaliste', desc: 'Peu d’éléments décoratifs, lignes fines et priorité à la lisibilité', badge: 'Minimal' },
+  { id: 'premium', name: 'Élégant / Premium', desc: 'Détails raffinés, encadrés soignés et style haut de gamme', badge: 'Élégant' },
   { id: 'technique', name: 'Bleu Technique', desc: 'Cyan / Bleu océan pour installations pro', badge: 'Technique' },
-  { id: 'industriel', name: 'Industriel / Métal', desc: 'Gris ardoise et structure technique', badge: 'Solide' },
-  { id: 'compact', name: 'Compact 1 page', desc: 'Optimisé pour tenir sur une seule page A4', badge: 'Optimisé' },
-  { id: 'premium', name: 'Premium Prestige', desc: 'Indigo profond et élégance haut de gamme', badge: 'Luxe' },
-  { id: 'minimaliste', name: 'Minimaliste Noir & Blanc', desc: 'Épuré, sobre et direct', badge: 'Pur' },
-  { id: 'corporate', name: 'Corporate Entreprise', desc: 'Bleu institutionnel et formel', badge: 'Pro' },
-  { id: 'neo', name: 'Néo Bâtiment', desc: 'Corail vif et bleu nuit profond (style Devisy)', badge: 'Signature' },
+  { id: 'compact', name: 'Compact 1 page', desc: 'Optimisé pour tenir sur une seule page A4', badge: 'Compact' },
+  { id: 'neo', name: 'Néo Devisy', desc: 'Style signature avec accent orange Devisy', badge: 'Signature' },
 ];
 
 function getWireframeHeaderBg(id: QuoteTemplate) {
@@ -363,186 +360,354 @@ export function ProfileView({
         <form
           onSubmit={handleSaveProfile}
           data-tutorial="company-form"
-          className={`${cardCls} border rounded-[24px] p-5 sm:p-6 space-y-5`}
+          className="space-y-4 pb-32"
         >
-          <div className="grid grid-cols-3 gap-3">
-            <div className="col-span-2">
-              <label htmlFor="prof-company" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                Nom de l&apos;entreprise
-              </label>
-              <input
-                id="prof-company"
-                type="text"
-                required
-                value={form.companyName}
-                onChange={(e) => setForm({ ...form, companyName: e.target.value })}
-                placeholder="Nom de votre entreprise"
-                className={`w-full h-11 px-3.5 rounded-xl border text-sm font-medium ${inputCls} focus:outline-none`}
-              />
-            </div>
-            <div>
-              <label htmlFor="prof-initials" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                Initiales
-              </label>
-              <input
-                id="prof-initials"
-                type="text"
-                maxLength={3}
-                value={form.initials}
-                onChange={(e) => setForm({ ...form, initials: e.target.value.toUpperCase() })}
-                placeholder="EX"
-                className={`w-full h-11 px-3 rounded-xl border text-sm font-bold text-center uppercase ${inputCls} focus:outline-none`}
-              />
+          {/* Desktop Version (hidden on mobile, preserves 100% original PC layout) */}
+          <div className="hidden sm:block">
+            <div className={`${cardCls} border rounded-[24px] p-5 sm:p-6 space-y-5`}>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <label htmlFor="prof-company" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                    Nom de l&apos;entreprise
+                  </label>
+                  <input
+                    id="prof-company"
+                    type="text"
+                    required
+                    value={form.companyName}
+                    onChange={(e) => setForm({ ...form, companyName: e.target.value })}
+                    placeholder="Nom de votre entreprise"
+                    className={`w-full h-11 px-3.5 rounded-xl border text-sm font-medium ${inputCls} focus:outline-none`}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="prof-initials" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                    Initiales
+                  </label>
+                  <input
+                    id="prof-initials"
+                    type="text"
+                    maxLength={3}
+                    value={form.initials}
+                    onChange={(e) => setForm({ ...form, initials: e.target.value.toUpperCase() })}
+                    placeholder="EX"
+                    className={`w-full h-11 px-3 rounded-xl border text-sm font-bold text-center uppercase ${inputCls} focus:outline-none`}
+                  />
+                </div>
+              </div>
+
+              {/* Tarifs de base */}
+              <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-[#FFF1ED] border border-[#FAD8CF]">
+                <div>
+                  <label htmlFor="prof-hourly" className="block text-xs font-bold text-[#C84326] mb-1.5">
+                    Taux horaire (€/h)
+                  </label>
+                  <input
+                    id="prof-hourly"
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    required
+                    value={form.hourlyRate}
+                    onChange={(e) => setForm({ ...form, hourlyRate: parseFloat(e.target.value) || 0 })}
+                    className="w-full h-10 px-3 rounded-xl bg-white border border-[#E6E0D4] text-sm font-bold text-[#0B172C] tabular-nums focus:outline-none focus:border-[#0B172C]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="prof-travel" className="block text-xs font-bold text-[#C84326] mb-1.5">
+                    Forfait déplacement (€)
+                  </label>
+                  <input
+                    id="prof-travel"
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    required
+                    value={form.travelFee}
+                    onChange={(e) => setForm({ ...form, travelFee: parseFloat(e.target.value) || 0 })}
+                    className="w-full h-10 px-3 rounded-xl bg-white border border-[#E6E0D4] text-sm font-bold text-[#0B172C] tabular-nums focus:outline-none focus:border-[#0B172C]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="prof-siret" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                  Numéro SIRET
+                </label>
+                <input
+                  id="prof-siret"
+                  type="text"
+                  value={form.siret}
+                  onChange={(e) => setForm({ ...form, siret: e.target.value })}
+                  placeholder="Ex : 123 456 789 00010"
+                  className={`w-full h-11 px-3.5 rounded-xl border text-sm tabular-nums ${inputCls} focus:outline-none`}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="prof-address" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                  Adresse professionnelle
+                </label>
+                <input
+                  id="prof-address"
+                  type="text"
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="prof-phone" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                    Téléphone
+                  </label>
+                  <input
+                    id="prof-phone"
+                    type="tel"
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    className={`w-full h-11 px-3.5 rounded-xl border text-sm tabular-nums ${inputCls} focus:outline-none`}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="prof-email" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                    Email pro
+                  </label>
+                  <input
+                    id="prof-email"
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="prof-vat" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                    TVA par défaut
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="prof-vat"
+                      value={String(form.defaultVat)}
+                      onChange={(e) => setForm({ ...form, defaultVat: parseFloat(e.target.value) })}
+                      className={`custom-select w-full h-11 px-3.5 pr-9 rounded-xl border text-sm ${inputCls} focus:outline-none`}
+                    >
+                      <option value="0">0 % (Franchise)</option>
+                      <option value="5.5">5,5 %</option>
+                      <option value="10">10 %</option>
+                      <option value="20">20 %</option>
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-[#718096] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="prof-deposit" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                    Acompte (%)
+                  </label>
+                  <input
+                    id="prof-deposit"
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={form.defaultDeposit}
+                    onChange={(e) =>
+                      setForm({ ...form, defaultDeposit: parseFloat(e.target.value) || 0 })
+                    }
+                    className={`w-full h-11 px-3.5 rounded-xl border text-sm tabular-nums ${inputCls} focus:outline-none`}
+                  />
+                </div>
+              </div>
+
+              {/* Signature / Cachet de l'entreprise */}
+              <div className="pt-4 border-t border-[#E6E0D4]">
+                <SignaturePad
+                  label="Signature / Cachet de l'entreprise"
+                  value={form.signatureDataUrl || ''}
+                  onChange={(url) => setForm({ ...form, signatureDataUrl: url })}
+                  allowImageImport
+                  height={136}
+                  placeholder="Dessinez votre signature ou importez votre cachet"
+                  helperText="Enregistrée par défaut et affichée automatiquement dans le bloc Entreprise de vos devis PDF."
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="w-full h-12 rounded-2xl bg-[#0B172C] hover:bg-[#142544] disabled:opacity-60 active:scale-[0.985] text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgba(11,23,44,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {savingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                <span>Enregistrer le profil</span>
+              </button>
             </div>
           </div>
 
-          {/* Tarifs de base */}
-          <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-[#FFF1ED] border border-[#FAD8CF]">
-            <div>
-              <label htmlFor="prof-hourly" className="block text-xs font-bold text-[#C84326] mb-1.5">
-                Taux horaire (€/h)
-              </label>
-              <input
-                id="prof-hourly"
-                type="number"
-                step="0.5"
-                min="0"
-                required
-                value={form.hourlyRate}
-                onChange={(e) => setForm({ ...form, hourlyRate: parseFloat(e.target.value) || 0 })}
-                className="w-full h-10 px-3 rounded-xl bg-white border border-[#E6E0D4] text-sm font-bold text-[#0B172C] tabular-nums focus:outline-none focus:border-[#0B172C]"
-              />
-            </div>
-            <div>
-              <label htmlFor="prof-travel" className="block text-xs font-bold text-[#C84326] mb-1.5">
-                Forfait déplacement (€)
-              </label>
-              <input
-                id="prof-travel"
-                type="number"
-                step="0.5"
-                min="0"
-                required
-                value={form.travelFee}
-                onChange={(e) => setForm({ ...form, travelFee: parseFloat(e.target.value) || 0 })}
-                className="w-full h-10 px-3 rounded-xl bg-white border border-[#E6E0D4] text-sm font-bold text-[#0B172C] tabular-nums focus:outline-none focus:border-[#0B172C]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="prof-siret" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-              Numéro SIRET
-            </label>
-            <input
-              id="prof-siret"
-              type="text"
-              value={form.siret}
-              onChange={(e) => setForm({ ...form, siret: e.target.value })}
-              placeholder="Ex : 123 456 789 00010"
-              className={`w-full h-11 px-3.5 rounded-xl border text-sm tabular-nums ${inputCls} focus:outline-none`}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="prof-address" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-              Adresse professionnelle
-            </label>
-            <input
-              id="prof-address"
-              type="text"
-              value={form.address}
-              onChange={(e) => setForm({ ...form, address: e.target.value })}
-              className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="prof-phone" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                Téléphone
-              </label>
-              <input
-                id="prof-phone"
-                type="tel"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className={`w-full h-11 px-3.5 rounded-xl border text-sm tabular-nums ${inputCls} focus:outline-none`}
-              />
-            </div>
-            <div>
-              <label htmlFor="prof-email" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                Email pro
-              </label>
-              <input
-                id="prof-email"
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="prof-vat" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                TVA par défaut
-              </label>
-              <div className="relative">
-                <select
-                  id="prof-vat"
-                  value={String(form.defaultVat)}
-                  onChange={(e) => setForm({ ...form, defaultVat: parseFloat(e.target.value) })}
-                  className={`custom-select w-full h-11 px-3.5 pr-9 rounded-xl border text-sm ${inputCls} focus:outline-none`}
-                >
-                  <option value="0">0 % (Franchise)</option>
-                  <option value="5.5">5,5 %</option>
-                  <option value="10">10 %</option>
-                  <option value="20">20 %</option>
-                </select>
-                <ChevronDown className="w-4 h-4 text-[#718096] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          {/* Mobile Version (block sm:hidden) - Organized Sections */}
+          <div className="block sm:hidden space-y-3.5">
+            {/* 01. Identité de l'entreprise */}
+            <div className="bg-white border border-[#E6E0D4] rounded-2xl p-4 space-y-3 shadow-xs">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#E85D3F]">
+                01. Identité de l&apos;entreprise
+              </h3>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#0B172C] mb-1">Nom de l&apos;entreprise</label>
+                  <input
+                    type="text"
+                    required
+                    value={form.companyName}
+                    onChange={(e) => setForm({ ...form, companyName: e.target.value })}
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#E6E0D4] bg-[#FAF8F5] text-sm font-medium text-[#0B172C]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[#0B172C] mb-1">Initiales</label>
+                    <input
+                      type="text"
+                      maxLength={3}
+                      value={form.initials}
+                      onChange={(e) => setForm({ ...form, initials: e.target.value.toUpperCase() })}
+                      className="w-full h-11 px-3 rounded-xl border border-[#E6E0D4] bg-[#FAF8F5] text-sm font-bold text-center uppercase text-[#0B172C]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#0B172C] mb-1">SIRET</label>
+                    <input
+                      type="text"
+                      value={form.siret}
+                      onChange={(e) => setForm({ ...form, siret: e.target.value })}
+                      className="w-full h-11 px-3 rounded-xl border border-[#E6E0D4] bg-[#FAF8F5] text-sm tabular-nums text-[#0B172C]"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
-            <div>
-              <label htmlFor="prof-deposit" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                Acompte (%)
-              </label>
-              <input
-                id="prof-deposit"
-                type="number"
-                min="0"
-                max="100"
-                value={form.defaultDeposit}
-                onChange={(e) =>
-                  setForm({ ...form, defaultDeposit: parseFloat(e.target.value) || 0 })
-                }
-                className={`w-full h-11 px-3.5 rounded-xl border text-sm tabular-nums ${inputCls} focus:outline-none`}
+
+            {/* 02. Coordonnées */}
+            <div className="bg-white border border-[#E6E0D4] rounded-2xl p-4 space-y-3 shadow-xs">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#E85D3F]">
+                02. Coordonnées
+              </h3>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#0B172C] mb-1">Adresse professionnelle</label>
+                  <input
+                    type="text"
+                    value={form.address}
+                    onChange={(e) => setForm({ ...form, address: e.target.value })}
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#E6E0D4] bg-[#FAF8F5] text-sm text-[#0B172C]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#0B172C] mb-1">Téléphone</label>
+                  <input
+                    type="tel"
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#E6E0D4] bg-[#FAF8F5] text-sm tabular-nums text-[#0B172C]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#0B172C] mb-1">Email pro</label>
+                  <input
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#E6E0D4] bg-[#FAF8F5] text-sm text-[#0B172C]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 03. Tarifs et conditions */}
+            <div className="bg-white border border-[#E6E0D4] rounded-2xl p-4 space-y-3 shadow-xs">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#E85D3F]">
+                03. Tarifs et conditions
+              </h3>
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[#0B172C] mb-1">Taux horaire (€/h)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      value={form.hourlyRate}
+                      onChange={(e) => setForm({ ...form, hourlyRate: parseFloat(e.target.value) || 0 })}
+                      className="w-full h-11 px-3 rounded-xl border border-[#E6E0D4] bg-[#FAF8F5] text-sm font-bold tabular-nums text-[#0B172C]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#0B172C] mb-1">Déplacement (€)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      value={form.travelFee}
+                      onChange={(e) => setForm({ ...form, travelFee: parseFloat(e.target.value) || 0 })}
+                      className="w-full h-11 px-3 rounded-xl border border-[#E6E0D4] bg-[#FAF8F5] text-sm font-bold tabular-nums text-[#0B172C]"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[#0B172C] mb-1">TVA par défaut</label>
+                    <select
+                      value={String(form.defaultVat)}
+                      onChange={(e) => setForm({ ...form, defaultVat: parseFloat(e.target.value) })}
+                      className="w-full h-11 px-3 rounded-xl border border-[#E6E0D4] bg-[#FAF8F5] text-sm font-medium text-[#0B172C]"
+                    >
+                      <option value="0">0 % (Franchise)</option>
+                      <option value="5.5">5,5 %</option>
+                      <option value="10">10 %</option>
+                      <option value="20">20 %</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#0B172C] mb-1">Acompte (%)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={form.defaultDeposit}
+                      onChange={(e) => setForm({ ...form, defaultDeposit: parseFloat(e.target.value) || 0 })}
+                      className="w-full h-11 px-3 rounded-xl border border-[#E6E0D4] bg-[#FAF8F5] text-sm tabular-nums text-[#0B172C]"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 04. Signature et cachet */}
+            <div className="bg-white border border-[#E6E0D4] rounded-2xl p-4 space-y-3 shadow-xs">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#E85D3F]">
+                04. Signature et cachet
+              </h3>
+              <SignaturePad
+                label=""
+                value={form.signatureDataUrl || ''}
+                onChange={(url) => setForm({ ...form, signatureDataUrl: url })}
+                allowImageImport
+                height={120}
+                placeholder="Dessinez votre signature ou importez votre cachet"
+                helperText="Affichée automatiquement sur vos devis PDF."
               />
             </div>
-          </div>
 
-          {/* Signature / Cachet de l'entreprise */}
-          <div className="pt-4 border-t border-[#E6E0D4]">
-            <SignaturePad
-              label="Signature / Cachet de l'entreprise"
-              value={form.signatureDataUrl || ''}
-              onChange={(url) => setForm({ ...form, signatureDataUrl: url })}
-              allowImageImport
-              height={136}
-              placeholder="Dessinez votre signature ou importez votre cachet"
-              helperText="Enregistrée par défaut et affichée automatiquement dans le bloc Entreprise de vos devis PDF."
-            />
+            <button
+              type="submit"
+              disabled={savingProfile}
+              className="w-full h-12 rounded-2xl bg-[#0B172C] hover:bg-[#142544] disabled:opacity-60 active:scale-[0.985] text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgba(11,23,44,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer mt-4"
+            >
+              {savingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              <span>Enregistrer le profil</span>
+            </button>
           </div>
-
-          <button
-            type="submit"
-            disabled={savingProfile}
-            className="w-full h-12 rounded-2xl bg-[#0B172C] hover:bg-[#142544] disabled:opacity-60 active:scale-[0.985] text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgba(11,23,44,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer"
-          >
-            {savingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            <span>Enregistrer le profil</span>
-          </button>
         </form>
       ) : subTab === 'logo' ? (
         <div className="space-y-4">

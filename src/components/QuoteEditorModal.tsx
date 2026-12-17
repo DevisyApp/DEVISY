@@ -1027,15 +1027,32 @@ export function QuoteEditorModal({
                 <ArrowRight className="w-4 h-4" />
               </button>
             ) : (
-              <button
-                type="submit"
-                form="quote-editor-form"
-                disabled={saving}
-                className="px-6 py-2.5 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] disabled:opacity-50 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer shadow-[0_6px_16px_-4px_rgba(232,93,63,0.45)] transition-all"
-              >
-                {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>{isEdit ? 'Enregistrer' : 'Créer le devis'}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatus('Brouillon');
+                    handleSubmit();
+                  }}
+                  disabled={saving}
+                  className="px-4 py-2.5 rounded-xl bg-white border border-[#E6E0D4] hover:bg-[#F2EDE4] text-xs font-bold text-[#0B172C] cursor-pointer transition-colors flex items-center gap-1.5"
+                >
+                  {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>Enregistrer brouillon</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (status === 'Brouillon') setStatus('Envoyé');
+                    handleSubmit();
+                  }}
+                  disabled={saving}
+                  className="px-6 py-2.5 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] disabled:opacity-50 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer shadow-[0_6px_16px_-4px_rgba(232,93,63,0.45)] transition-all"
+                >
+                  {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>{isEdit ? 'Mettre à jour' : 'Finaliser et créer'}</span>
+                </button>
+              </div>
             )}
           </div>
         </div>

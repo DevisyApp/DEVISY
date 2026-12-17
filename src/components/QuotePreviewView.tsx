@@ -8,12 +8,14 @@ import {
   FileText,
   Loader2,
   Mail,
+  Maximize2,
   MessageCircle,
   MessageSquare,
   Pencil,
   PenTool,
   Printer,
   Share2,
+  X,
 } from 'lucide-react';
 import { api } from '../lib/api.ts';
 import { formatDateFr, formatMoneySpaced } from '../lib/format.ts';
@@ -126,6 +128,28 @@ export function QuotePreviewView({
     quote.quoteTemplate || 'classique',
   );
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [showFullscreen, setShowFullscreen] = useState(false);
+
+  const pdfDataUrl = useMemo(() => {
+    try {
+      const { blob } = createQuotePdfBlob(
+        { ...quote, quoteTemplate: activeTemplate },
+        profile,
+        client,
+      );
+      return URL.createObjectURL(blob);
+    } catch {
+      return '';
+    }
+  }, [quote, profile, client, activeTemplate]);
+
+  useEffect(() => {
+    return () => {
+      if (pdfDataUrl && pdfDataUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(pdfDataUrl);
+      }
+    };
+  }, [pdfDataUrl]);
 
   const generateVoiceSummary = (): string => {
     const clientName = client?.name ? client.name : 'client non spécifié';
@@ -333,7 +357,7 @@ export function QuotePreviewView({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-      className="min-h-screen bg-[#FAF8F5] text-[#0B172C] flex flex-col"
+      className="min-h-screen bg-[#FAF8F5] text-[#0B172C] flex flex-col pb-36 md:pb-12"
     >
       {/* Barre supérieure */}
       <header className="sticky top-0 z-30 bg-[#FAF8F5]/95 border-[#E6E0D4] backdrop-blur-xl border-b px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-3">
@@ -585,19 +609,86 @@ export function QuotePreviewView({
           </section>
         </div>
 
-        {/* Colonne Aperçu visuel de la feuille A4 */}
-        <div className="lg:col-span-7 lg:sticky lg:top-20 print-container space-y-2.5">
+        {/* Colonne Aperçu PDF officiel */}
+        <div className="lg:col-span-7 lg:sticky lg:top-20 space-y-2.5">
           <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#718096]">
-              Aperçu du document A4
+            <span className="text-xs font-bold uppercase tracking-wider text-[#718096]">
+              Aperçu officiel du PDF
             </span>
-            <span className="text-[11px] font-medium text-[#718096]">
-              {TEMPLATE_OPTIONS.find((t) => t.id === activeTemplate)?.label || 'Modèle'}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-[#718096]">
+                {TEMPLATE_OPTIONS.find((t) => t.id === activeTemplate)?.label || 'Modèle'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowFullscreen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-[#F2EDE4] border border-[#E6E0D4] text-xs font-bold text-[#0B172C] transition-colors cursor-pointer shadow-2xs"
+              >
+                <Maximize2 className="w-3.5 h-3.5 text-[#E85D3F]" />
+                <span>Plein écran</span>
+              </button>
+            </div>
           </div>
-          <QuoteA4Sheet quote={{ ...quote, quoteTemplate: activeTemplate }} profile={profile} client={client} />
+          <div className="w-full bg-white border border-[#E6E0D4] rounded-2xl overflow-hidden shadow-md h-[720px] lg:h-[800px] relative">
+            {pdfDataUrl ? (
+              <iframe
+                src={`${pdfDataUrl}#toolbar=0&view=FitH`}
+                title={`Devis ${quote.number}`}
+                className="w-full h-full border-0"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-xs text-[#718096]">
+                Génération de l&apos;aperçu PDF...
+              </div>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* Modal plein écran pour le lecteur PDF */}
+      {showFullscreen && (
+        <div className="fixed inset-0 z-50 bg-[#0B172C]/85 backdrop-blur-md flex flex-col overflow-hidden p-3 sm:p-6 lg:p-10">
+          <div className="flex items-center justify-between bg-white border border-[#E6E0D4] rounded-2xl px-5 py-3.5 mb-4 shrink-0 shadow-xl">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="text-xs font-extrabold font-mono text-[#0B172C] bg-[#F2EDE4] px-2.5 py-1 rounded-lg shrink-0">
+                {quote.number}
+              </span>
+              <h3 className="text-sm sm:text-base font-extrabold text-[#0B172C] truncate">
+                {quote.title || 'Aperçu du devis'}
+              </h3>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleDownloadPdf}
+                className="px-4 py-2 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Télécharger PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowFullscreen(false)}
+                className="w-9 h-9 rounded-xl bg-[#FAF8F5] hover:bg-[#F2EDE4] border border-[#E6E0D4] text-[#0B172C] flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-hidden px-2 py-2 flex justify-center">
+            <div className="w-full max-w-5xl h-full bg-white shadow-2xl rounded-2xl overflow-hidden border border-[#E6E0D4]">
+              {pdfDataUrl && (
+                <iframe
+                  src={`${pdfDataUrl}#toolbar=1&view=FitH`}
+                  title={`Devis ${quote.number}`}
+                  className="w-full h-full border-0"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 }
