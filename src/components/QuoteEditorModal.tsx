@@ -24,6 +24,7 @@ import {
   getTodayISO,
 } from '../lib/format.ts';
 import { exportQuoteToPdf } from '../lib/pdf.ts';
+import { getInitialQuoteFormState } from '../lib/quoteForm.ts';
 import { SignaturePad } from './SignaturePad.tsx';
 import type {
   ArtisanProfile,
@@ -101,68 +102,31 @@ export function QuoteEditorModal({
   onToast,
 }: QuoteEditorModalProps) {
   const isEdit = mode === 'edit' && quote !== null;
+  const [initialForm] = useState(() =>
+    getInitialQuoteFormState({ mode, quote, prefillClientId, profile }),
+  );
 
   // Étapes : 1 (Infos & Client), 2 (Lignes & Prix), 3 (Options & Finalisation)
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [showCatalogModal, setShowCatalogModal] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
 
-  const [title, setTitle] = useState(isEdit ? quote.title : '');
-  const [status, setStatus] = useState<QuoteStatus>(isEdit ? quote.status : 'Brouillon');
-  const [clientId, setClientId] = useState<string>(
-    isEdit
-      ? quote.clientId
-        ? String(quote.clientId)
-        : ''
-      : prefillClientId
-      ? String(prefillClientId)
-      : '',
-  );
-  const [vatRate, setVatRate] = useState<number>(
-    isEdit
-      ? quote.vatRate
-      : Number.isFinite(Number(profile.defaultVat))
-      ? Number(profile.defaultVat)
-      : 10,
-  );
-  const [createdAt, setCreatedAt] = useState<string>(
-    isEdit ? quote.createdAt : getTodayISO(),
-  );
-  const [validUntil, setValidUntil] = useState<string>(
-    isEdit ? quote.validUntil : getDefaultValidUntilISO(),
-  );
-  const [totalHT, setTotalHT] = useState<string>(
-    isEdit && quote.totalHT > 0 ? String(quote.totalHT) : '',
-  );
-  const [totalTTC, setTotalTTC] = useState<string>(
-    isEdit && quote.totalTTC > 0 ? String(quote.totalTTC) : '',
-  );
-  const [depositPercent, setDepositPercent] = useState<string>(
-    isEdit
-      ? String(quote.depositPercent)
-      : String(profile.defaultDeposit || 30),
-  );
-  const [discountPercent, setDiscountPercent] = useState<string>(
-    isEdit ? String(quote.discountPercent ?? 0) : '0',
-  );
-  const [isSubcontracting, setIsSubcontracting] = useState<boolean>(
-    isEdit ? Boolean(quote.isSubcontracting) : false,
-  );
-  const [photos, setPhotos] = useState<QuotePhoto[]>(
-    isEdit ? quote.photos : [],
-  );
-  const [includePhotosInPdf, setIncludePhotosInPdf] = useState<boolean>(
-    isEdit ? quote.includePhotosInPdf : false,
-  );
-  const [lines, setLines] = useState<QuoteLine[]>(
-    isEdit ? quote.lines : [],
-  );
-  const [clientSignature, setClientSignature] = useState<string>(
-    isEdit ? quote.clientSignature || '' : '',
-  );
-  const [clientSignedAt, setClientSignedAt] = useState<string>(
-    isEdit ? quote.clientSignedAt || '' : '',
-  );
+  const [title, setTitle] = useState(initialForm.title);
+  const [status, setStatus] = useState<QuoteStatus>(initialForm.status);
+  const [clientId, setClientId] = useState<string>(initialForm.clientId);
+  const [vatRate, setVatRate] = useState<number>(initialForm.vatRate);
+  const [createdAt, setCreatedAt] = useState<string>(initialForm.createdAt);
+  const [validUntil, setValidUntil] = useState<string>(initialForm.validUntil);
+  const [totalHT, setTotalHT] = useState<string>(initialForm.totalHT);
+  const [totalTTC, setTotalTTC] = useState<string>(initialForm.totalTTC);
+  const [depositPercent, setDepositPercent] = useState<string>(initialForm.depositPercent);
+  const [discountPercent, setDiscountPercent] = useState<string>(initialForm.discountPercent);
+  const [isSubcontracting, setIsSubcontracting] = useState<boolean>(initialForm.isSubcontracting);
+  const [photos, setPhotos] = useState<QuotePhoto[]>(initialForm.photos);
+  const [includePhotosInPdf, setIncludePhotosInPdf] = useState<boolean>(initialForm.includePhotosInPdf);
+  const [lines, setLines] = useState<QuoteLine[]>(initialForm.lines);
+  const [clientSignature, setClientSignature] = useState<string>(initialForm.clientSignature);
+  const [clientSignedAt, setClientSignedAt] = useState<string>(initialForm.clientSignedAt);
   const [createMultiple, setCreateMultiple] = useState(false);
 
   const [saving, setSaving] = useState(false);

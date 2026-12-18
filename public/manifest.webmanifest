@@ -1,17 +1,23 @@
 {
   "name": "Devisy – Créez vos devis à la voix",
   "short_name": "Devisy",
-  "description": "Artisans et indépendants, créez vos devis simplement en décrivant vos projets à l’oral.",
+  "description": "Devisy aide les artisans et indépendants à créer des devis clairs et professionnels, notamment grâce à la dictée vocale.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F8FAFC",
   "theme_color": "#F97316",
   "icons": [
     {
-      "src": "/assets/aistudio/IMG_3601_9c967dc6.png",
-      "sizes": "192x192 512x512",
+      "src": "/favicon-192x192.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/aistudio/IMG_3601_9c967dc6.png",
+      "sizes": "2048x2048",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
