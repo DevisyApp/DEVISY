@@ -4,6 +4,7 @@ import type {
   BootstrapPayload,
   Client,
   DefaultService,
+  PublicQuotePayload,
   Quote,
   QuoteLine,
   QuotePhoto,
@@ -23,6 +24,26 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
   };
 }
 
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  freeQuotesUsed?: number;
+  freeQuotesLimit?: number;
+
+  constructor(
+    message: string,
+    status: number,
+    details?: { code?: string; freeQuotesUsed?: number; freeQuotesLimit?: number },
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = details?.code;
+    this.freeQuotesUsed = details?.freeQuotesUsed;
+    this.freeQuotesLimit = details?.freeQuotesLimit;
+  }
+}
+
 async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
   const headers = await getAuthHeaders();
   const endpoint = new URL(url, window.location.origin).toString();
@@ -38,7 +59,13 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Erreur serveur (${res.status})`);
+    throw new ApiError(data.error || `Erreur serveur (${res.status})`, res.status, {
+      code: typeof data.code === 'string' ? data.code : undefined,
+      freeQuotesUsed:
+        typeof data.freeQuotesUsed === 'number' ? data.freeQuotesUsed : undefined,
+      freeQuotesLimit:
+        typeof data.freeQuotesLimit === 'number' ? data.freeQuotesLimit : undefined,
+    });
   }
   return data as T;
 }
@@ -116,12 +143,17 @@ export const api = {
     totalHT: number;
     totalTTC: number;
     depositPercent: number;
+    discountPercent?: number;
+    paymentTerms?: string;
+    extraFee?: number;
+    isSubcontracting?: boolean;
     includePhotosInPdf: boolean;
     lines: QuoteLine[];
     photos: QuotePhoto[];
     clientSignature?: string;
     clientSignedAt?: string;
     quoteTemplate?: QuoteTemplate;
+    clientRequestId?: string;
   }) =>
     apiFetch<Quote>('/api/quotes', {
       method: 'POST',
@@ -140,6 +172,10 @@ export const api = {
       totalHT: number;
       totalTTC: number;
       depositPercent: number;
+      discountPercent?: number;
+      paymentTerms?: string;
+      extraFee?: number;
+      isSubcontracting?: boolean;
       includePhotosInPdf: boolean;
       lines: QuoteLine[];
       photos: QuotePhoto[];
@@ -163,6 +199,45 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ ids, status }),
     }),
+
+  createQuoteShareLink: (id: number) =>
+    apiFetch<{ shareToken: string }>(`/api/quotes/${id}/share-link`, {
+      method: 'POST',
+    }),
+
+  getPublicQuoteByToken: async (token: string): Promise<PublicQuotePayload> => {
+    const endpoint = new URL(
+      `/api/public/quotes?token=${encodeURIComponent(token)}`,
+      window.location.origin,
+    ).toString();
+    const res = await fetch(endpoint, {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache' },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Devis introuvable (${res.status})`);
+    }
+    return data as PublicQuotePayload;
+  },
+
+  signPublicQuote: async (token: string, signatureDataUrl: string): Promise<{ quote: Quote }> => {
+    const endpoint = new URL('/api/public/quotes/sign', window.location.origin).toString();
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-cache',
+      },
+      body: JSON.stringify({ token, signatureDataUrl }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Impossible d'enregistrer la signature (${res.status})`);
+    }
+    return data as { quote: Quote };
+  },
 
   generateQuoteWithAI: async (text: string) => {
     const raw = await apiFetch<any>('/api/generate-quote', {

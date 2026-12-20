@@ -1,10 +1,15 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
-import { db } from './index.ts';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { createPool, db } from './index.ts';
 import { clients, defaultServices, promoCodes, quotes, users, cancellationFeedback } from './schema.ts';
 import {
   fetchSupabaseUserSubscription,
   syncSupabaseUserSubscription,
 } from '../lib/supabaseAdmin.ts';
+import {
+  FREE_TRIAL_QUOTE_LIMIT,
+  TRIAL_LIMIT_REACHED_MESSAGE,
+  hasActiveSubscription,
+} from '../lib/trial.ts';
 import type {
   ArtisanProfile,
   BootstrapPayload,
@@ -17,6 +22,21 @@ import type {
   QuoteTemplate,
 } from '../types.ts';
 
+export class TrialLimitReachedError extends Error {
+  code = 'TRIAL_LIMIT_REACHED' as const;
+  used: number;
+  limit: number;
+
+  constructor(used = FREE_TRIAL_QUOTE_LIMIT, limit = FREE_TRIAL_QUOTE_LIMIT) {
+    super(TRIAL_LIMIT_REACHED_MESSAGE);
+    this.name = 'TrialLimitReachedError';
+    this.used = used;
+    this.limit = limit;
+  }
+}
+
+async function ensureTrialQuotaSchema(): Promise<void> {}
+
 const MAX_IMAGE_DATA_URL_LENGTH = 2_500_000;
 const SAFE_IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/;
 
@@ -27,7 +47,7 @@ function sanitizeImageDataUrl(value: unknown): string {
   return SAFE_IMAGE_DATA_URL_RE.test(trimmed) ? trimmed : '';
 }
 
-function toProfile(row: typeof users.$inferSelect): ArtisanProfile {
+function toProfile(row: typeof users.$inferSelect, quoteCount = 0): ArtisanProfile {
   return {
     companyName: row.companyName,
     initials: row.initials,
@@ -45,6 +65,8 @@ function toProfile(row: typeof users.$inferSelect): ArtisanProfile {
     theme: row.theme === 'light' ? 'light' : 'dark',
     subscriptionStatus: (row.subscriptionStatus as ArtisanProfile['subscriptionStatus']) || 'free',
     trialEndsAt: row.trialEndsAt ? row.trialEndsAt.toISOString() : null,
+    freeQuotesUsed: quoteCount,
+    freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
   };
 }
 
@@ -112,6 +134,7 @@ export async function ensureUserAndBootstrap(
   email: string,
 ): Promise<BootstrapPayload> {
   try {
+    await ensureTrialQuotaSchema();
     console.log('ensureUserAndBootstrap starting for uid:', uid, email);
     await db
       .insert(users)
@@ -433,53 +456,121 @@ export async function createQuoteRecord(
     clientSignature?: string;
     clientSignedAt?: string;
     quoteTemplate?: QuoteTemplate;
+    clientRequestId?: string;
   },
 ): Promise<Quote> {
   try {
-    let validClientId: number | null = null;
-    if (input.clientId !== null) {
-      const checkClient = await db
-        .select({ id: clients.id })
-        .from(clients)
-        .where(and(eq(clients.id, input.clientId), eq(clients.userUid, uid)));
-      if (checkClient[0]) {
-        validClientId = checkClient[0].id;
+    return await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT uid FROM users WHERE uid = ${uid} FOR UPDATE`);
+      let userRow = (await tx.select().from(users).where(eq(users.uid, uid)))[0];
+
+      if (!userRow) {
+        await tx
+          .insert(users)
+          .values({
+            uid,
+            email: '',
+            companyName: '',
+            initials: '',
+            siret: '',
+            address: '',
+            phone: '',
+            contactEmail: '',
+            nextQuoteSeq: 1,
+            seeded: true,
+            profileConfigured: false,
+            subscriptionStatus: 'free',
+            trialEndsAt: null,
+          })
+          .onConflictDoNothing({ target: users.uid });
+        await tx.execute(sql`SELECT uid FROM users WHERE uid = ${uid} FOR UPDATE`);
+        userRow = (await tx.select().from(users).where(eq(users.uid, uid)))[0];
       }
-    }
 
-    const quoteNumber = await allocateQuoteNumber(uid);
-    const safeClientSig =
-      typeof input.clientSignature === 'string' &&
-      input.clientSignature.startsWith('data:image/')
-        ? input.clientSignature
-        : '';
+      if (!userRow) {
+        throw new Error('Utilisateur introuvable.');
+      }
 
-    const inserted = await db
-      .insert(quotes)
-      .values({
-        userUid: uid,
-        number: quoteNumber,
-        title: input.title.trim() || 'Devis de prestation',
-        clientId: validClientId,
-        status: input.status,
-        vatRate: Number.isFinite(Number(input.vatRate)) ? Math.max(0, Number(input.vatRate)) : 10,
-        validUntil: input.validUntil,
-        createdAt: input.createdAt || new Date().toISOString().split('T')[0],
-        totalHT: Number(input.totalHT) || 0,
-        totalTTC: Number(input.totalTTC) || 0,
-        depositPercent: Math.min(100, Math.max(0, Number(input.depositPercent) || 0)),
-        discountPercent: Number.isFinite(Number(input.discountPercent)) ? Math.min(100, Math.max(0, Number(input.discountPercent))) : 0,
-        isSubcontracting: Boolean(input.isSubcontracting),
-        includePhotosInPdf: Boolean(input.includePhotosInPdf),
-        lines: Array.isArray(input.lines) ? input.lines : [],
-        photos: Array.isArray(input.photos) ? input.photos : [],
-        clientSignature: safeClientSig,
-        clientSignedAt: safeClientSig ? (input.clientSignedAt || '').trim() : '',
-        quoteTemplate: input.quoteTemplate || 'classique',
-      })
-      .returning();
-    return toQuote(inserted[0]);
+      const existingQuotes = await tx.select({ id: quotes.id }).from(quotes).where(eq(quotes.userUid, uid));
+      const currentUsed = existingQuotes.length;
+
+      const isSubscribed = hasActiveSubscription({
+        subscriptionStatus: userRow.subscriptionStatus,
+        trialEndsAt: userRow.trialEndsAt ? userRow.trialEndsAt.toISOString() : null,
+      });
+
+      if (!isSubscribed && currentUsed >= FREE_TRIAL_QUOTE_LIMIT) {
+        throw new TrialLimitReachedError(currentUsed, FREE_TRIAL_QUOTE_LIMIT);
+      }
+
+      let validClientId: number | null = null;
+      if (input.clientId !== null) {
+        const checkClient = await tx
+          .select({ id: clients.id })
+          .from(clients)
+          .where(and(eq(clients.id, input.clientId), eq(clients.userUid, uid)));
+        if (checkClient[0]) {
+          validClientId = checkClient[0].id;
+        }
+      }
+
+      const seq = userRow.nextQuoteSeq ?? 1;
+      const year = new Date().getFullYear();
+      const quoteNumber = `DEV-${year}-${String(seq).padStart(3, '0')}`;
+
+      const safeClientSig =
+        typeof input.clientSignature === 'string' &&
+        input.clientSignature.startsWith('data:image/')
+          ? input.clientSignature
+          : '';
+
+      const inserted = await tx
+        .insert(quotes)
+        .values({
+          userUid: uid,
+          number: quoteNumber,
+          title: input.title.trim() || 'Devis de prestation',
+          clientId: validClientId,
+          status: input.status,
+          vatRate: Number.isFinite(Number(input.vatRate)) ? Math.max(0, Number(input.vatRate)) : 10,
+          validUntil: input.validUntil,
+          createdAt: input.createdAt || new Date().toISOString().split('T')[0],
+          totalHT: Number(input.totalHT) || 0,
+          totalTTC: Number(input.totalTTC) || 0,
+          depositPercent: Math.min(100, Math.max(0, Number(input.depositPercent) || 0)),
+          discountPercent: Number.isFinite(Number(input.discountPercent))
+            ? Math.min(100, Math.max(0, Number(input.discountPercent)))
+            : 0,
+          paymentTerms: typeof input.paymentTerms === 'string' ? input.paymentTerms.trim() : '',
+          extraFee: Number.isFinite(Number(input.extraFee)) ? Math.max(0, Number(input.extraFee)) : 0,
+          isSubcontracting: Boolean(input.isSubcontracting),
+          includePhotosInPdf: Boolean(input.includePhotosInPdf),
+          lines: Array.isArray(input.lines) ? input.lines : [],
+          photos: Array.isArray(input.photos) ? input.photos : [],
+          clientSignature: safeClientSig,
+          clientSignedAt: safeClientSig ? (input.clientSignedAt || '').trim() : '',
+          quoteTemplate: input.quoteTemplate || 'classique',
+        })
+        .returning();
+
+      await tx
+        .update(users)
+        .set({
+          nextQuoteSeq: seq + 1,
+        })
+        .where(eq(users.uid, uid));
+
+      const nextUsed = isSubscribed ? currentUsed : currentUsed + 1;
+      return {
+        ...toQuote(inserted[0]),
+        freeQuotesUsed: nextUsed,
+        freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
+      };
+    });
   } catch (error) {
+    if (error instanceof TrialLimitReachedError) {
+      throw error;
+    }
     console.error('Failed to create quote:', error);
     throw new Error('Impossible de créer le devis.', { cause: error });
   }
@@ -758,7 +849,7 @@ export async function applyPromoCode(
 
       return {
         success: true,
-        message: 'Accès complet et illimité activé ! Bienvenue sur Devisy Pro.',
+        message: 'Accès complet et illimité activé ! Bienvenue sur Ardictevo Pro.',
         profile: toProfile(updateResult[0]),
       };
     }

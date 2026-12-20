@@ -39,6 +39,8 @@ export interface ArtisanProfile {
   theme: 'dark' | 'light';
   subscriptionStatus?: 'active' | 'trialing' | 'inactive' | 'free';
   trialEndsAt?: string | null;
+  freeQuotesUsed?: number;
+  freeQuotesLimit?: number;
   defaultQuoteTemplate?: QuoteTemplate;
 }
 
@@ -81,6 +83,18 @@ export interface Quote {
   clientSignature: string;
   clientSignedAt: string;
   quoteTemplate: QuoteTemplate;
+  shareToken?: string;
+  freeQuotesUsed?: number;
+  freeQuotesLimit?: number;
+}
+
+export interface PublicQuotePayload {
+  quote: Quote;
+  profile: Pick<
+    ArtisanProfile,
+    'companyName' | 'initials' | 'siret' | 'address' | 'phone' | 'email' | 'signatureDataUrl' | 'logoDataUrl' | 'defaultQuoteTemplate'
+  >;
+  client: Client | null;
 }
 
 export interface BootstrapPayload {

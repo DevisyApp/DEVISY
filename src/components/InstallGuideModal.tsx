@@ -29,7 +29,7 @@ export function InstallGuideModal({
               <Download className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-[#0B172C]">Installer Devisy</h3>
+              <h3 className="text-base font-extrabold text-[#0B172C]">Installer Ardictevo</h3>
               <p className="text-xs text-[#718096]">Accédez à votre appli en 1 clic sur votre écran d&apos;accueil</p>
             </div>
           </div>
@@ -47,7 +47,7 @@ export function InstallGuideModal({
             <div className="p-4 rounded-2xl bg-[#FFF1ED] border border-[#FAD8CF] space-y-3">
               <p className="font-bold text-[#C84326] text-xs uppercase tracking-wide">Installation rapide disponible</p>
               <p className="text-xs text-[#4A5568]">
-                Votre navigateur (Android/Chrome) autorise l&apos;installation automatique directe de Devisy.
+                Votre navigateur (Android/Chrome) autorise l&apos;installation automatique directe d&apos;Ardictevo.
               </p>
               <button
                 type="button"
@@ -69,7 +69,7 @@ export function InstallGuideModal({
                 <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 space-y-2">
                   <p className="font-bold text-xs uppercase tracking-wider text-amber-800">Navigateur intégré détecté</p>
                   <p className="text-xs leading-relaxed">
-                    Vous consultez Devisy depuis une application (Facebook, Instagram, etc.). Pour pouvoir l&apos;installer sur votre iPhone, veuillez <strong>ouvrir ce lien dans Safari</strong> (en touchant les 3 points ou le menu, puis &laquo; Ouvrir dans Safari &raquo;).
+                    Vous consultez Ardictevo depuis une application (Facebook, Instagram, etc.). Pour pouvoir l&apos;installer sur votre iPhone, veuillez <strong>ouvrir ce lien dans Safari</strong> (en touchant les 3 points ou le menu, puis &laquo; Ouvrir dans Safari &raquo;).
                   </p>
                 </div>
               ) : (

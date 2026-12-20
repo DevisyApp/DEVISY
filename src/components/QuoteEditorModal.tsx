@@ -25,6 +25,8 @@ import {
 } from '../lib/format.ts';
 import { exportQuoteToPdf } from '../lib/pdf.ts';
 import { getInitialQuoteFormState } from '../lib/quoteForm.ts';
+import { buildClientSignatureUrl } from '../lib/quoteShare.ts';
+import { generateClientRequestId } from '../lib/trial.ts';
 import { SignaturePad } from './SignaturePad.tsx';
 import type {
   ArtisanProfile,
@@ -47,6 +49,7 @@ interface QuoteEditorModalProps {
   onClose: () => void;
   onSaved: (saved: Quote, keepOpen: boolean) => void;
   onDeleted?: (id: number) => void;
+  onTrialLimitReached?: () => void;
   onToast: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
 
@@ -99,6 +102,7 @@ export function QuoteEditorModal({
   onClose,
   onSaved,
   onDeleted,
+  onTrialLimitReached,
   onToast,
 }: QuoteEditorModalProps) {
   const isEdit = mode === 'edit' && quote !== null;
@@ -110,6 +114,9 @@ export function QuoteEditorModal({
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [showCatalogModal, setShowCatalogModal] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [creatingShareLink, setCreatingShareLink] = useState(false);
+  const [localShareToken, setLocalShareToken] = useState<string>(quote?.shareToken || '');
+  const [shareError, setShareError] = useState('');
 
   const [title, setTitle] = useState(initialForm.title);
   const [status, setStatus] = useState<QuoteStatus>(initialForm.status);
@@ -132,14 +139,34 @@ export function QuoteEditorModal({
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [hasChanges, setHasChanges] = useState<boolean>(
+    Boolean(justGeneratedByAI || mode === 'create' || isEdit)
+  );
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const clientRequestIdRef = useRef<string>(generateClientRequestId());
 
   const handleCloseAttempt = () => {
-    if (!confirmClose) {
+    // If edit mode and no changes made, or create mode with empty fields, allow immediate close
+    const hasModifications =
+      justGeneratedByAI ||
+      title.trim() !== initialForm.title ||
+      status !== initialForm.status ||
+      clientId !== initialForm.clientId ||
+      vatRate !== initialForm.vatRate ||
+      createdAt !== initialForm.createdAt ||
+      validUntil !== initialForm.validUntil ||
+      totalHT !== initialForm.totalHT ||
+      totalTTC !== initialForm.totalTTC ||
+      depositPercent !== initialForm.depositPercent ||
+      discountPercent !== initialForm.discountPercent ||
+      isSubcontracting !== initialForm.isSubcontracting ||
+      lines.length !== initialForm.lines.length ||
+      photos.length !== initialForm.photos.length ||
+      Boolean(clientSignature);
+
+    if (hasModifications) {
       setConfirmClose(true);
-      onToast("Voulez-vous vraiment fermer ? Vos modifications non enregistrées risquent d'être perdues.", 'info');
-      setTimeout(() => setConfirmClose(false), 3500);
       return;
     }
     onClose();
@@ -285,10 +312,14 @@ export function QuoteEditorModal({
         onSaved(updated, false);
         onToast(overrideStatus === 'Brouillon' ? 'Brouillon enregistré.' : 'Devis enregistré.');
       } else {
-        const created = await api.createQuote(payload);
+        const created = await api.createQuote({
+          ...payload,
+          clientRequestId: clientRequestIdRef.current,
+        });
         onSaved(created, createMultiple);
         onToast(overrideStatus === 'Brouillon' ? 'Brouillon enregistré.' : `Devis ${created.number} créé.`);
         if (createMultiple) {
+          clientRequestIdRef.current = generateClientRequestId();
           setTitle('');
           setStatus('Brouillon');
           setClientId('');
@@ -309,7 +340,12 @@ export function QuoteEditorModal({
         }
       }
     } catch (err: any) {
-      onToast(err?.message || 'Erreur lors de la sauvegarde.', 'error');
+      if (err?.code === 'TRIAL_LIMIT_REACHED') {
+        onToast(err.message, 'error');
+        onTrialLimitReached?.();
+      } else {
+        onToast(err?.message || 'Erreur lors de la sauvegarde.', 'error');
+      }
     } finally {
       setSaving(false);
     }
@@ -349,15 +385,49 @@ export function QuoteEditorModal({
     }
   };
 
+  const effectiveShareToken = quote?.shareToken || localShareToken;
+  const clientSignatureUrl = effectiveShareToken
+    ? buildClientSignatureUrl(window.location.origin, effectiveShareToken)
+    : '';
+
   const handleCopyClientLink = async () => {
-    const shareUrl = `${window.location.origin}${window.location.pathname}${isEdit && quote ? `?quote=${quote.id}` : ''}`;
+    if (!isEdit || !quote || creatingShareLink) return;
+    setShareError('');
+
+    if (clientSignatureUrl) {
+      try {
+        await navigator.clipboard.writeText(clientSignatureUrl);
+        setLinkCopied(true);
+        onToast('Lien de signature client copié.', 'info');
+        setTimeout(() => setLinkCopied(false), 2000);
+      } catch {
+        onToast('Sélectionnez le lien affiché pour le copier.', 'info');
+      }
+      return;
+    }
+
+    setCreatingShareLink(true);
     try {
-      await navigator.clipboard.writeText(shareUrl);
-      setLinkCopied(true);
-      onToast('Lien client copié pour consultation et signature à distance.', 'info');
-      setTimeout(() => setLinkCopied(false), 2000);
-    } catch {
-      onToast('Copie du lien non supportée.', 'error');
+      const { shareToken } = await api.createQuoteShareLink(quote.id);
+      setLocalShareToken(shareToken);
+      onSaved({ ...quote, shareToken }, true);
+      const createdUrl = buildClientSignatureUrl(window.location.origin, shareToken);
+      if (createdUrl) {
+        try {
+          await navigator.clipboard.writeText(createdUrl);
+          setLinkCopied(true);
+          onToast('Lien de signature client créé et copié.', 'info');
+          setTimeout(() => setLinkCopied(false), 2000);
+        } catch {
+          onToast('Lien créé ! Sélectionnez le lien affiché pour le copier.', 'info');
+        }
+      }
+    } catch (err: any) {
+      const msg = err?.message || 'Impossible de créer le lien de signature client.';
+      setShareError(msg);
+      onToast(msg, 'error');
+    } finally {
+      setCreatingShareLink(false);
     }
   };
 
@@ -394,29 +464,57 @@ export function QuoteEditorModal({
       >
         {/* En-tête professionnel */}
         <div className="flex items-center justify-between px-6 pt-5 pb-3.5 border-b border-[#E6E0D4] shrink-0 bg-white">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-extrabold text-[#0B172C] tracking-tight truncate">
-                {isEdit ? `Modifier devis ${quote.number}` : 'Nouveau devis'}
-              </h2>
-              {justGeneratedByAI && (
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-md bg-[#FFF1ED] text-[#E85D3F] border border-[#FAD8CF] whitespace-nowrap">
-                  Structuré par IA
-                </span>
-              )}
+          {confirmClose ? (
+            <div className="flex items-center justify-between w-full gap-2 py-0.5">
+              <span className="text-xs font-bold text-[#0B172C]">
+                Quitter sans enregistrer ?
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setConfirmClose(false)}
+                  className="px-3.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <X className="w-3.5 h-3.5 text-rose-600" />
+                  <span>Rester</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-3.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Quitter</span>
+                </button>
+              </div>
             </div>
-            <p className="text-xs text-[#718096] mt-0.5">
-              Étape {step} sur 3 — {step === 1 ? 'Infos & Client' : step === 2 ? 'Lignes & Tarifs' : 'Options, Photos & Signature'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleCloseAttempt}
-            aria-label="Fermer"
-            className="w-9 h-9 rounded-xl bg-[#FAF8F5] hover:bg-[#F2EDE4] border border-[#E6E0D4] text-[#0B172C] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          ) : (
+            <>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-extrabold text-[#0B172C] tracking-tight truncate">
+                    {isEdit ? `Modifier devis ${quote.number}` : 'Nouveau devis'}
+                  </h2>
+                  {justGeneratedByAI && (
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-md bg-[#FFF1ED] text-[#E85D3F] border border-[#FAD8CF] whitespace-nowrap">
+                      Structuré par IA
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[#718096] mt-0.5">
+                  Étape {step} sur 3 — {step === 1 ? 'Infos & Client' : step === 2 ? 'Lignes & Tarifs' : 'Options, Photos & Signature'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCloseAttempt}
+                aria-label="Fermer"
+                className="w-9 h-9 rounded-xl bg-[#FAF8F5] hover:bg-[#F2EDE4] border border-[#E6E0D4] text-[#0B172C] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </>
+          )}
         </div>
 
         {/* Barre de progression des 3 étapes */}
@@ -833,19 +931,59 @@ export function QuoteEditorModal({
           {step === 3 && (
             <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }} className="space-y-5">
               {/* Option de partage client */}
-              <div className="bg-[#FFF1ED] border border-[#FAD8CF] rounded-2xl p-4 flex items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <h4 className="text-xs font-bold text-[#0B172C]">Lien client à distance</h4>
-                  <p className="text-[11px] text-[#4A5568]">Permet au client de consulter, accepter et signer le devis en ligne.</p>
+              <div className="bg-[#FFF1ED] border border-[#FAD8CF] rounded-2xl p-4 space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <h4 className="text-xs font-bold text-[#0B172C]">Lien de signature client</h4>
+                    <p className="text-[11px] text-[#4A5568]">
+                      {isEdit && quote
+                        ? 'Permet au client de consulter, télécharger en PDF et signer ce devis en ligne.'
+                        : 'Enregistrez d’abord le devis pour générer un lien unique de signature client.'}
+                    </p>
+                  </div>
+                  {isEdit && quote && (
+                    <button
+                      type="button"
+                      onClick={handleCopyClientLink}
+                      disabled={creatingShareLink}
+                      className="px-3.5 py-2 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] disabled:opacity-60 text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                    >
+                      {creatingShareLink ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : linkCopied ? (
+                        <Check className="w-4 h-4" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                      <span>
+                        {creatingShareLink
+                          ? 'Création...'
+                          : linkCopied
+                          ? 'Copié !'
+                          : clientSignatureUrl
+                          ? 'Copier le lien'
+                          : 'Créer le lien'}
+                      </span>
+                    </button>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={handleCopyClientLink}
-                  className="px-3.5 py-2 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
-                >
-                  {linkCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                  <span>{linkCopied ? 'Copié !' : 'Copier le lien'}</span>
-                </button>
+
+                {isEdit && quote && clientSignatureUrl && (
+                  <input
+                    type="text"
+                    readOnly
+                    value={clientSignatureUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    aria-label="Lien unique de signature client"
+                    className="w-full h-9 px-3 rounded-xl bg-white border border-[#FAD8CF] text-[11px] font-mono text-[#0B172C] focus:outline-none focus:border-[#E85D3F]"
+                  />
+                )}
+
+                {shareError && (
+                  <p className="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                    {shareError}
+                  </p>
+                )}
               </div>
 
               {/* Photos & Documents */}
@@ -967,29 +1105,33 @@ export function QuoteEditorModal({
         </form>
 
         {/* Pied de modale / Boutons de navigation et action */}
-        <div className="px-6 py-4 bg-[#FAF8F5] border-t border-[#E6E0D4] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-[#FAF8F5] border-t border-[#E6E0D4] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 shrink-0">
           {step > 1 ? (
             <button
               type="button"
               onClick={() => setStep((prev) => (prev - 1) as any)}
-              className="px-4 py-2.5 rounded-xl bg-white border border-[#E6E0D4] hover:bg-[#F2EDE4] text-xs font-bold text-[#0B172C] flex items-center gap-1.5 cursor-pointer transition-colors"
+              className={`px-3.5 sm:px-4 py-2.5 rounded-xl bg-white border border-[#E6E0D4] hover:bg-[#F2EDE4] text-xs font-bold text-[#0B172C] flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                step === 3 ? 'flex-1 min-w-[104px] sm:flex-none min-h-[44px] sm:min-h-0' : 'min-h-[42px] sm:min-h-0'
+              }`}
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4 shrink-0" />
               <span>Précédent</span>
             </button>
           ) : (
             <div />
           )}
 
-          <div className="flex items-center gap-2">
+          <div className={step === 3 ? 'contents sm:flex sm:items-center sm:gap-2' : 'flex items-center gap-2'}>
             {isEdit && (
               <button
                 type="button"
                 onClick={handleExportPdf}
                 disabled={saving}
-                className="px-4 py-2.5 rounded-xl bg-white border border-[#E6E0D4] hover:bg-[#F2EDE4] text-xs font-bold text-[#0B172C] flex items-center gap-1.5 cursor-pointer transition-colors"
+                className={`px-3.5 sm:px-4 py-2.5 rounded-xl bg-white border border-[#E6E0D4] hover:bg-[#F2EDE4] text-xs font-bold text-[#0B172C] flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  step === 3 ? 'flex-1 min-w-[84px] sm:flex-none min-h-[44px] sm:min-h-0' : 'min-h-[42px] sm:min-h-0'
+                }`}
               >
-                <Download className="w-4 h-4 text-[#E85D3F]" />
+                <Download className="w-4 h-4 text-[#E85D3F] shrink-0" />
                 <span>PDF</span>
               </button>
             )}
@@ -998,17 +1140,17 @@ export function QuoteEditorModal({
               <button
                 type="button"
                 onClick={() => setStep((prev) => (prev + 1) as any)}
-                className="px-5 py-2.5 rounded-xl bg-[#0B172C] hover:bg-[#142544] text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer shadow-sm transition-all"
+                className="px-5 py-2.5 min-h-[42px] sm:min-h-0 rounded-xl bg-[#0B172C] hover:bg-[#142544] text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer shadow-sm transition-all"
               >
                 <span>Suivant</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="contents sm:flex sm:items-center sm:gap-2">
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E6E0D4] hover:bg-[#F2EDE4] text-xs font-bold text-[#0B172C] cursor-pointer transition-colors"
+                  className="flex-1 min-w-[96px] sm:flex-none min-h-[44px] sm:min-h-0 px-3.5 py-2.5 rounded-xl bg-white border border-[#E6E0D4] hover:bg-[#F2EDE4] text-xs font-bold text-[#0B172C] flex items-center justify-center cursor-pointer transition-colors"
                 >
                   Modifier
                 </button>
@@ -1019,9 +1161,9 @@ export function QuoteEditorModal({
                     handleSubmit(undefined, 'Brouillon');
                   }}
                   disabled={saving}
-                  className="px-4 py-2.5 rounded-xl bg-white border border-[#E6E0D4] hover:bg-[#F2EDE4] text-xs font-bold text-[#0B172C] cursor-pointer transition-colors flex items-center gap-1.5"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2.5 rounded-xl bg-white border border-[#E6E0D4] hover:bg-[#F2EDE4] text-xs font-bold text-[#0B172C] cursor-pointer transition-colors flex items-center justify-center gap-1.5"
                 >
-                  {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {saving && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
                   <span>Enregistrer le brouillon</span>
                 </button>
                 <button
@@ -1032,9 +1174,9 @@ export function QuoteEditorModal({
                     handleSubmit(undefined, finalStatus);
                   }}
                   disabled={saving}
-                  className="px-5 py-2.5 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] disabled:opacity-50 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer shadow-[0_6px_16px_-4px_rgba(232,93,63,0.45)] transition-all"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-5 py-2.5 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] disabled:opacity-50 text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer shadow-[0_6px_16px_-4px_rgba(232,93,63,0.45)] transition-all"
                 >
-                  {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {saving && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
                   <span>Terminer</span>
                 </button>
               </div>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowRight, Check, FileText, Mic, Send, Sparkles } from 'lucide-react';
+import { ArrowRight, FileText, Mic, Send, Sparkles } from 'lucide-react';
+import { TRIAL_NOTICE_TEXT } from '../lib/trial.ts';
 
 interface OnboardingWelcomeProps {
   onComplete: () => void;
@@ -49,13 +50,13 @@ export function OnboardingWelcome({ onComplete }: OnboardingWelcomeProps) {
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white border border-[#E6E0D4] flex items-center justify-center shadow-xs overflow-hidden p-1">
               <img
-                src="/assets/aistudio/IMG_3601_9c967dc6.png"
-                alt="DEVISY"
+                src="/assets/aistudio/IMG_3698_9386ef0c.png"
+                alt="ARDICTEVO"
                 className="w-full h-full object-contain"
               />
             </div>
             <div className="flex flex-col">
-              <span className="text-base font-black tracking-wider text-[#0B172C]">DEVISY</span>
+              <span className="text-base font-black tracking-wider text-[#0B172C]">ARDICTEVO</span>
               <span className="text-[10px] font-bold text-[#C84326] uppercase tracking-widest leading-none">
                 Espace Artisan
               </span>
@@ -114,6 +115,10 @@ export function OnboardingWelcome({ onComplete }: OnboardingWelcomeProps) {
 
         {/* Bouton Commencer / Continuer */}
         <div className="space-y-3">
+          <div className="rounded-2xl bg-[#FFF1ED] border border-[#FAD8CF] px-3.5 py-2.5 text-[11px] font-semibold text-[#0B172C] text-center leading-relaxed">
+            {TRIAL_NOTICE_TEXT}
+          </div>
+
           <button
             type="button"
             onClick={handleNext}

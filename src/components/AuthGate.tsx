@@ -8,15 +8,19 @@ import {
   Sparkles,
   ShieldCheck,
   LockKeyhole,
+  Eye,
+  EyeOff,
+  User as UserIcon,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase.ts';
+import { TRIAL_NOTICE_TEXT } from '../lib/trial.ts';
 
 interface AuthGateProps {
   loading: boolean;
   initialError?: string;
 }
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function formatAuthError(err: unknown, fallback: string): string {
   const raw =
@@ -63,6 +67,11 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
   const [authTab, setAuthTab] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initialError);
   const [successMsg, setSuccessMsg] = useState('');
@@ -155,12 +164,23 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
       return;
     }
     if (!EMAIL_REGEX.test(trimmedEmail)) {
-      setError('Veuillez saisir une adresse e-mail valide.');
+      setError('Veuillez saisir une adresse e-mail valide (ex : contact@entreprise.fr).');
       return;
     }
-    if (authTab === 'signup' && password.length < 6) {
-      setError('Le mot de passe doit contenir au moins 6 caractères.');
-      return;
+
+    if (authTab === 'signup') {
+      if (!firstName.trim() || !lastName.trim()) {
+        setError('Veuillez renseigner votre prénom et votre nom.');
+        return;
+      }
+      if (password.length < 6 || !/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
+        setError('Le mot de passe doit contenir au moins 6 caractères, une lettre majuscule et une lettre minuscule.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError('Les deux mots de passe saisis ne correspondent pas.');
+        return;
+      }
     }
 
     setBusy(true);
@@ -171,6 +191,10 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
           password,
           options: {
             emailRedirectTo: window.location.origin,
+            data: {
+              first_name: firstName.trim(),
+              last_name: lastName.trim(),
+            },
           },
         });
         if (signUpError) throw signUpError;
@@ -220,9 +244,9 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
       <div className="min-h-screen bg-[#FAF8F5] flex flex-col items-center justify-center px-6">
         <div className="flex flex-col items-center">
           <div className="w-16 h-16 rounded-2xl bg-white border border-[#E6E0D4] p-2 flex items-center justify-center mb-4 shadow-xs">
-            <img src="/assets/aistudio/IMG_3601_9c967dc6.png" alt="Logo" className="w-full h-full object-contain rounded-xl" />
+            <img src="/assets/aistudio/IMG_3698_9386ef0c.png" alt="Logo" className="w-full h-full object-contain rounded-xl" />
           </div>
-          <p className="text-sm font-black text-[#0B172C] tracking-[0.2em]">DEVISY</p>
+          <p className="text-sm font-black text-[#0B172C] tracking-[0.2em]">ARDICTEVO</p>
           <p className="text-xs text-[#718096] mt-1">Chargement de votre espace...</p>
         </div>
       </div>
@@ -236,12 +260,12 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
         <div className="flex items-center justify-center gap-2.5">
           <div className="w-10 h-10 rounded-xl bg-white border border-[#E6E0D4] p-1 flex items-center justify-center shadow-xs">
             <img
-              src="/assets/aistudio/IMG_3601_9c967dc6.png"
-              alt="DEVISY"
+              src="/assets/aistudio/IMG_3698_9386ef0c.png"
+              alt="ARDICTEVO"
               className="w-full h-full object-contain"
             />
           </div>
-          <span className="text-lg font-black tracking-[0.18em] text-[#0B172C]">DEVISY</span>
+          <span className="text-lg font-black tracking-[0.18em] text-[#0B172C]">ARDICTEVO</span>
         </div>
 
         {/* Title & Subtitle */}
@@ -250,8 +274,13 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
             {authTab === 'login' ? 'Connexion à votre espace' : 'Créer votre compte'}
           </h1>
           <p className="text-xs sm:text-sm text-[#4A5568]">
-            {authTab === 'login' ? 'Accédez à vos devis en un instant.' : 'Démarrez avec Devisy Pro.'}
+            {authTab === 'login' ? 'Accédez à vos devis en un instant.' : 'Démarrez avec Ardictevo sans carte bancaire.'}
           </p>
+        </div>
+
+        <div className="rounded-2xl bg-[#FFF1ED] border border-[#FAD8CF] px-4 py-3 text-xs text-[#0B172C] flex items-start gap-2.5">
+          <Sparkles className="w-4 h-4 shrink-0 text-[#E85D3F] mt-0.5" />
+          <span className="leading-relaxed font-semibold">{TRIAL_NOTICE_TEXT}</span>
         </div>
 
         {/* Tab Switcher (Se connecter / S'inscrire) */}
@@ -298,6 +327,34 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
 
         {/* Email & Password Form */}
         <form onSubmit={handleEmailAuth} noValidate className="space-y-3.5">
+          {authTab === 'signup' && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="relative">
+                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#E85D3F]">
+                  <UserIcon className="w-4 h-4" />
+                </div>
+                <input
+                  type="text"
+                  required
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  placeholder="Prénom"
+                  className="w-full h-12 bg-[#FAF8F5] border border-[#E6E0D4] rounded-xl pl-10 pr-3 text-xs sm:text-sm font-medium text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
+                />
+              </div>
+              <div className="relative">
+                <input
+                  type="text"
+                  required
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  placeholder="Nom"
+                  className="w-full h-12 bg-[#FAF8F5] border border-[#E6E0D4] rounded-xl px-3 text-xs sm:text-sm font-medium text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
+                />
+              </div>
+            </div>
+          )}
+
           <div className="relative">
             <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#E85D3F]">
               <Mail className="w-4 h-4" />
@@ -312,20 +369,75 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-2">
             <div className="relative">
               <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#E85D3F]">
                 <Lock className="w-4 h-4" />
               </div>
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Mot de passe"
-                className="w-full h-12 bg-[#FAF8F5] border border-[#E6E0D4] rounded-xl pl-11 pr-4 text-xs sm:text-sm font-medium text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
+                className="w-full h-12 bg-[#FAF8F5] border border-[#E6E0D4] rounded-xl pl-11 pr-11 text-xs sm:text-sm font-medium text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#718096] hover:text-[#0B172C] cursor-pointer"
+                aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
+
+            {authTab === 'signup' && (
+              <div className="space-y-2">
+                <div className="relative">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#E85D3F]">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Confirmer le mot de passe"
+                    className="w-full h-12 bg-[#FAF8F5] border border-[#E6E0D4] rounded-xl pl-11 pr-11 text-xs sm:text-sm font-medium text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#718096] hover:text-[#0B172C] cursor-pointer"
+                    aria-label={showConfirmPassword ? 'Masquer la confirmation' : 'Afficher la confirmation'}
+                  >
+                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+
+                {/* Criteria checklist */}
+                <div className="grid grid-cols-2 gap-1.5 px-1 text-[11px]">
+                  <div className={`flex items-center gap-1.5 ${password.length >= 6 ? 'text-emerald-700 font-semibold' : 'text-[#718096]'}`}>
+                    <CheckCircle2 className={`w-3.5 h-3.5 ${password.length >= 6 ? 'text-emerald-600' : 'text-[#C9C0B1]'}`} />
+                    <span>6 car. min</span>
+                  </div>
+                  <div className={`flex items-center gap-1.5 ${/[A-Z]/.test(password) ? 'text-emerald-700 font-semibold' : 'text-[#718096]'}`}>
+                    <CheckCircle2 className={`w-3.5 h-3.5 ${/[A-Z]/.test(password) ? 'text-emerald-600' : 'text-[#C9C0B1]'}`} />
+                    <span>1 majuscule</span>
+                  </div>
+                  <div className={`flex items-center gap-1.5 ${/[a-z]/.test(password) ? 'text-emerald-700 font-semibold' : 'text-[#718096]'}`}>
+                    <CheckCircle2 className={`w-3.5 h-3.5 ${/[a-z]/.test(password) ? 'text-emerald-600' : 'text-[#C9C0B1]'}`} />
+                    <span>1 minuscule</span>
+                  </div>
+                  <div className={`flex items-center gap-1.5 ${password && password === confirmPassword ? 'text-emerald-700 font-semibold' : 'text-[#718096]'}`}>
+                    <CheckCircle2 className={`w-3.5 h-3.5 ${password && password === confirmPassword ? 'text-emerald-600' : 'text-[#C9C0B1]'}`} />
+                    <span>Identiques</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {authTab === 'login' && (
               <div className="flex justify-end pt-1">
                 <button

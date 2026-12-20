@@ -73,8 +73,37 @@ export function CompanySetupModal({
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [addressSuggestions, setAddressSuggestions] = useState<Array<{ label: string }>>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const searchTimeoutRef = useRef<any>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleAddressChange = (val: string) => {
+    setAddress(val);
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    if (val.trim().length < 3) {
+      setAddressSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+    searchTimeoutRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(val)}&limit=5`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const features = data?.features || [];
+        const suggestions = features.map((f: any) => ({
+          label: f.properties?.label || '',
+        }));
+        setAddressSuggestions(suggestions);
+        setShowSuggestions(suggestions.length > 0);
+      } catch {
+        setAddressSuggestions([]);
+        setShowSuggestions(false);
+      }
+    }, 300);
+  };
 
   const handleLogoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -133,6 +162,13 @@ export function CompanySetupModal({
     if (!cleanName) {
       setError("Le nom de votre entreprise est obligatoire pour accéder à l'application.");
       setStep(1);
+      return;
+    }
+
+    const cleanSiret = siret.replace(/\s+/g, '');
+    if (cleanSiret && (cleanSiret.length !== 14 || !/^\d{14}$/.test(cleanSiret))) {
+      setError('Le numéro SIRET doit comporter exactement 14 chiffres.');
+      setStep(2);
       return;
     }
 
@@ -340,19 +376,24 @@ export function CompanySetupModal({
 
                 <div>
                   <label htmlFor="setup-siret" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                    Numéro SIRET
+                    Numéro SIRET (14 chiffres)
                   </label>
                   <input
                     id="setup-siret"
                     type="text"
+                    maxLength={14}
                     value={siret}
-                    onChange={(e) => setSiret(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\D/g, '').slice(0, 14);
+                      setSiret(val);
+                    }}
                     placeholder="14 chiffres"
                     className="w-full h-11 px-4 rounded-2xl bg-[#FAF8F5] border border-[#E6E0D4] text-sm text-[#0B172C] placeholder:text-[#718096] focus:bg-white focus:border-[#0B172C] focus:outline-none tabular-nums transition-colors"
                   />
+                  <p className="text-[10.5px] text-[#718096] mt-1 tabular-nums">{siret.length}/14 chiffres</p>
                 </div>
 
-                <div>
+                <div className="relative">
                   <label htmlFor="setup-address" className="block text-xs font-bold text-[#0B172C] mb-1.5">
                     Adresse professionnelle
                   </label>
@@ -360,10 +401,32 @@ export function CompanySetupModal({
                     id="setup-address"
                     type="text"
                     value={address}
-                    onChange={(e) => setAddress(e.target.value)}
+                    onChange={(e) => handleAddressChange(e.target.value)}
+                    onFocus={() => {
+                      if (addressSuggestions.length > 0) setShowSuggestions(true);
+                    }}
                     placeholder="Numéro, rue, code postal, ville"
                     className="w-full h-11 px-4 rounded-2xl bg-[#FAF8F5] border border-[#E6E0D4] text-sm text-[#0B172C] placeholder:text-[#718096] focus:bg-white focus:border-[#0B172C] focus:outline-none transition-colors"
                   />
+                  {showSuggestions && addressSuggestions.length > 0 && (
+                    <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-[#E6E0D4] rounded-2xl shadow-lg z-50 overflow-hidden max-h-48 overflow-y-auto">
+                      {addressSuggestions.map((s, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => {
+                            setAddress(s.label);
+                            setShowSuggestions(false);
+                            setAddressSuggestions([]);
+                          }}
+                          className="w-full text-left px-4 py-2.5 hover:bg-[#FAF8F5] text-xs font-medium text-[#0B172C] border-b border-[#E6E0D4] last:border-b-0 transition-colors cursor-pointer flex items-center gap-2"
+                        >
+                          <MapPin className="w-3.5 h-3.5 text-[#E85D3F] shrink-0" />
+                          <span className="truncate">{s.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

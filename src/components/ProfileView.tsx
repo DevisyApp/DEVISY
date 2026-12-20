@@ -24,14 +24,17 @@ import { formatMoney } from '../lib/format.ts';
 import { processCompanyLogoFile, validateLogoFile, createGeneratedLogoDataUrl } from '../lib/logoUpload.ts';
 import { SignaturePad } from './SignaturePad.tsx';
 import { QuoteA4Sheet } from './QuoteA4Sheet.tsx';
+import { formatTrialCounterText, getTrialQuotaState, TRIAL_NOTICE_TEXT } from '../lib/trial.ts';
 import type { ArtisanProfile, DefaultService, QuoteTemplate } from '../types.ts';
 
 interface ProfileViewProps {
   profile: ArtisanProfile;
   defaultServices: DefaultService[];
   userEmail: string;
+  quotesCount?: number;
   onProfileUpdated: (profile: ArtisanProfile) => void;
   onServicesUpdated: (services: DefaultService[]) => void;
+  onOpenSubscription?: () => void;
   onToast: (message: string, type?: 'success' | 'error' | 'info') => void;
   onTriggerInstall?: () => void;
 }
@@ -43,7 +46,7 @@ const PDF_TEMPLATES: { id: QuoteTemplate; name: string; desc: string; badge: str
   { id: 'premium', name: 'Élégant / Premium', desc: 'Détails raffinés, encadrés soignés et style haut de gamme', badge: 'Élégant' },
   { id: 'technique', name: 'Bleu Technique', desc: 'Cyan / Bleu océan pour installations pro', badge: 'Technique' },
   { id: 'compact', name: 'Compact 1 page', desc: 'Optimisé pour tenir sur une seule page A4', badge: 'Compact' },
-  { id: 'neo', name: 'Néo Devisy', desc: 'Style signature avec accent orange Devisy', badge: 'Signature' },
+  { id: 'neo', name: 'Néo Ardictevo', desc: 'Style signature avec accent orange Ardictevo', badge: 'Signature' },
 ];
 
 function getWireframeHeaderBg(id: QuoteTemplate) {
@@ -66,8 +69,10 @@ export function ProfileView({
   profile,
   defaultServices,
   userEmail,
+  quotesCount = 0,
   onProfileUpdated,
   onServicesUpdated,
+  onOpenSubscription,
   onToast,
   onTriggerInstall,
 }: ProfileViewProps) {
@@ -234,7 +239,7 @@ export function ProfileView({
     }
 
     const recipient = 'contact@zagdigital.fr';
-    const subjectEncoded = encodeURIComponent(`[Support Devisy] ${contactSubject.trim()}`);
+    const subjectEncoded = encodeURIComponent(`[Support Ardictevo] ${contactSubject.trim()}`);
     const bodyEncoded = encodeURIComponent(
       `Nom : ${contactName.trim()}\nE-mail : ${contactEmail.trim()}\n\nMessage :\n${contactMessage.trim()}`
     );
@@ -325,7 +330,7 @@ export function ProfileView({
                 <Download className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h4 className="text-xs font-bold text-[#0B172C]">Application mobile Devisy</h4>
+                <h4 className="text-xs font-bold text-[#0B172C]">Application mobile Ardictevo</h4>
                 <p className="text-[11px] text-[#4A5568] truncate">Accès direct sur votre écran d&apos;accueil.</p>
               </div>
             </div>
@@ -411,30 +416,64 @@ export function ProfileView({
           data-tutorial="company-form"
           className="space-y-4 pb-6 sm:pb-8"
         >
-          {(form.subscriptionStatus === 'active' || form.subscriptionStatus === 'trialing') && (
-            <div className="bg-white border border-[#E6E0D4] rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 flex items-center justify-between gap-3 shadow-xs">
-              <div className="space-y-0.5 min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                  <h4 className="text-xs sm:text-sm font-bold text-[#0B172C]">
-                    {form.subscriptionStatus === 'trialing' ? 'Essai gratuit actif' : 'Abonnement Devisy Pro Actif'}
-                  </h4>
+          {(() => {
+            const trialQuota = getTrialQuotaState(form, quotesCount);
+            if (trialQuota.isSubscribed) {
+              return (
+                <div className="bg-white border border-[#E6E0D4] rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 flex items-center justify-between gap-3 shadow-xs">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                      <h4 className="text-xs sm:text-sm font-bold text-[#0B172C]">
+                        {form.subscriptionStatus === 'trialing' ? 'Accès Pro temporaire actif' : 'Abonnement Ardictevo Pro Actif'}
+                      </h4>
+                    </div>
+                    <p className="text-[10px] sm:text-[11px] text-[#718096]">
+                      {form.subscriptionStatus === 'trialing'
+                        ? 'Votre accès promotionnel illimité est en cours.'
+                        : 'Abonnement actif et renouvelé automatiquement.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowCancelModal(true)}
+                    className="text-[11px] sm:text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline transition-colors cursor-pointer py-1 shrink-0 whitespace-nowrap"
+                  >
+                    Résilier mon abonnement
+                  </button>
                 </div>
-                <p className="text-[10px] sm:text-[11px] text-[#718096]">
-                  {form.subscriptionStatus === 'trialing'
-                    ? 'Votre période d’essai gratuit est en cours.'
-                    : 'Abonnement actif et renouvelé automatiquement.'}
-                </p>
+              );
+            }
+
+            return (
+              <div className="bg-[#FFF1ED] border border-[#FAD8CF] rounded-2xl sm:rounded-[24px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs sm:text-sm font-extrabold text-[#0B172C]">
+                      {formatTrialCounterText(trialQuota.used, trialQuota.limit)}
+                    </span>
+                    {trialQuota.limitReached && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 border border-rose-200">
+                        Limite atteinte
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-[#4A5568] leading-relaxed">
+                    {TRIAL_NOTICE_TEXT}
+                  </p>
+                </div>
+                {onOpenSubscription && (
+                  <button
+                    type="button"
+                    onClick={onOpenSubscription}
+                    className="px-4 py-2.5 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+                  >
+                    Voir les offres Pro
+                  </button>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => setShowCancelModal(true)}
-                className="text-[11px] sm:text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline transition-colors cursor-pointer py-1 shrink-0 whitespace-nowrap"
-              >
-                Résilier mon abonnement
-              </button>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Desktop Version (hidden on mobile, preserves 100% original PC layout) */}
           <div className="hidden sm:block">
@@ -1275,7 +1314,7 @@ export function ProfileView({
 
                 <div className="space-y-2 pt-1">
                   {[
-                    "Je n’utilise pas assez Devisy",
+                    "Je n’utilise pas assez Ardictevo",
                     "Le prix est trop élevé",
                     "Il me manque une fonctionnalité",
                     "J’ai rencontré un problème technique",

@@ -2,17 +2,25 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Loader2, Mic, Sparkles, Square, X } from 'lucide-react';
 import { api } from '../lib/api.ts';
+import { generateClientRequestId } from '../lib/trial.ts';
 import type { Client, Quote } from '../types.ts';
 
 interface VoiceGeneratorModalProps {
   onClose: () => void;
   onManualCreate: () => void;
-  onQuoteGenerated: (result: { draftQuote: Quote; client: Client | null; clientCreated: boolean }) => void;
+  onTrialLimitReached?: () => void;
+  onQuoteGenerated: (result: {
+    draftQuote: Quote;
+    client: Client | null;
+    clientCreated: boolean;
+    clientRequestId: string;
+  }) => Promise<void> | void;
 }
 
 export function VoiceGeneratorModal({
   onClose,
   onManualCreate,
+  onTrialLimitReached,
   onQuoteGenerated,
 }: VoiceGeneratorModalProps) {
   const [transcript, setTranscript] = useState('');
@@ -21,6 +29,11 @@ export function VoiceGeneratorModal({
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
   const recognitionRef = useRef<any>(null);
+  const cachedDraftRef = useRef<{
+    text: string;
+    clientRequestId: string;
+    result: { draftQuote: Quote; client: Client | null; clientCreated: boolean };
+  } | null>(null);
 
   const stopRecognition = () => {
     if (recognitionRef.current) {
@@ -129,10 +142,31 @@ export function VoiceGeneratorModal({
     setError('');
 
     try {
-      const result = await api.generateQuoteWithAI(textToAnalyze);
-      onQuoteGenerated(result);
+      const cached =
+        cachedDraftRef.current?.text === textToAnalyze ? cachedDraftRef.current : null;
+      const result = cached ? cached.result : await api.generateQuoteWithAI(textToAnalyze);
+      const clientRequestId = cached?.clientRequestId || generateClientRequestId();
+
+      cachedDraftRef.current = { text: textToAnalyze, clientRequestId, result };
+      await onQuoteGenerated({ ...result, clientRequestId });
     } catch (err: any) {
-      setError(err?.message || "Erreur lors de la génération IA du devis.");
+      if (err?.code === 'TRIAL_LIMIT_REACHED') {
+        onTrialLimitReached?.();
+      }
+      const message = String(err?.message || '').toLowerCase();
+      const isTemp =
+        err?.status === 503 ||
+        err?.status === 429 ||
+        err?.code === 'AI_UNAVAILABLE' ||
+        message.includes('503') ||
+        message.includes('unavailable') ||
+        message.includes('high demand') ||
+        message.includes('try again later');
+
+      const errorMessage = isTemp
+        ? "Le service de dictée est temporairement indisponible. Votre dictée a été conservée. Réessayez dans quelques instants."
+        : `${err?.message || "Erreur lors de la génération ou de l'enregistrement du devis."} Vos informations dictées ont été conservées.`;
+      setError(errorMessage);
     } finally {
       setGenerating(false);
     }
@@ -224,8 +258,25 @@ export function VoiceGeneratorModal({
         </div>
 
         {error && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 leading-relaxed">
-            {error}
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 leading-relaxed space-y-2.5">
+            <p className="font-medium">{error}</p>
+            <div>
+              <button
+                type="button"
+                disabled={generating}
+                onClick={handleGenerate}
+                className="px-3.5 py-1.5 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] text-white font-bold text-xs shadow-sm transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+              >
+                {generating ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Nouvelle tentative...</span>
+                  </>
+                ) : (
+                  <span>Réessayer</span>
+                )}
+              </button>
+            </div>
           </div>
         )}
 

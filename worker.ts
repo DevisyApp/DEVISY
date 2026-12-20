@@ -1,3 +1,9 @@
+import {
+  FREE_TRIAL_QUOTE_LIMIT,
+  TRIAL_LIMIT_REACHED_MESSAGE,
+  hasActiveSubscription,
+} from './src/lib/trial.ts';
+
 interface Env {
   ASSETS: { fetch: (req: Request) => Promise<Response> };
   STRIPE_WEBHOOK_SECRET: string;
@@ -117,6 +123,20 @@ async function allocateQuoteNumber(env: Env, uid: string): Promise<string> {
   return `DEV-${year}-${String(seq).padStart(3, '0')}`;
 }
 
+const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{16,128}$/;
+const SAFE_SIGNATURE_DATA_URL_RE =
+  /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/;
+
+function generateShareToken(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  let binary = '';
+  for (const b of bytes) {
+    binary += String.fromCharCode(b);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
 function toQuote(row: any) {
   return {
     id: row.id,
@@ -140,6 +160,16 @@ function toQuote(row: any) {
     clientSignature: row.client_signature || '',
     clientSignedAt: row.client_signed_at || '',
     quoteTemplate: row.quote_template || 'classique',
+    shareToken: typeof row.share_token === 'string' ? row.share_token : '',
+  };
+}
+
+function toPublicQuote(row: any) {
+  const q = toQuote(row);
+  return {
+    ...q,
+    id: 0,
+    shareToken: '',
   };
 }
 
@@ -230,6 +260,211 @@ export default {
       }
     }
 
+    // 1b. Routes publiques consultation / signature client par jeton aléatoire
+    if (url.pathname === '/api/public/quotes' && request.method === 'GET') {
+      try {
+        if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+          return new Response(JSON.stringify({ error: 'Configuration serveur manquante.' }), {
+            status: 503,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        const token = (url.searchParams.get('token') || '').trim();
+        if (!SHARE_TOKEN_RE.test(token)) {
+          return new Response(JSON.stringify({ error: 'Lien de devis invalide.' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+          });
+        }
+
+        const qRes = await supabaseRest(
+          env,
+          `quotes?share_token=eq.${encodeURIComponent(token)}&select=*`,
+        );
+        if (!qRes.ok) {
+          const errText = await qRes.text();
+          if (errText.includes('share_token')) {
+            return new Response(
+              JSON.stringify({
+                error:
+                  'La colonne share_token est manquante dans Supabase. Exécutez la migration SQL puis réessayez.',
+              }),
+              { status: 500, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } },
+            );
+          }
+          return new Response(JSON.stringify({ error: 'Erreur lors du chargement du devis.' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+          });
+        }
+
+        const qRows = (await qRes.json()) as any[];
+        const row = qRows[0];
+        if (!row) {
+          return new Response(JSON.stringify({ error: 'Lien de devis introuvable ou expiré.' }), {
+            status: 404,
+            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+          });
+        }
+
+        const [userRes, clientRes] = await Promise.all([
+          supabaseRest(
+            env,
+            `users?uid=eq.${encodeURIComponent(row.user_uid)}&select=company_name,initials,siret,address,phone,contact_email,signature_data_url,logo_data_url,default_quote_template`,
+          ),
+          row.client_id
+            ? supabaseRest(
+                env,
+                `clients?id=eq.${Number(row.client_id)}&user_uid=eq.${encodeURIComponent(row.user_uid)}&select=id,name,phone,email,address`,
+              )
+            : Promise.resolve(null),
+        ]);
+
+        const userRows = userRes.ok ? ((await userRes.json()) as any[]) : [];
+        const u = userRows[0] || {};
+        const clientRows =
+          clientRes && clientRes.ok ? ((await clientRes.json()) as any[]) : [];
+        const c = clientRows[0] || null;
+
+        return new Response(
+          JSON.stringify({
+            quote: toPublicQuote(row),
+            profile: {
+              companyName: u.company_name || '',
+              initials: u.initials || '',
+              siret: u.siret || '',
+              address: u.address || '',
+              phone: u.phone || '',
+              email: u.contact_email || '',
+              signatureDataUrl: u.signature_data_url || '',
+              logoDataUrl: u.logo_data_url || '',
+              defaultQuoteTemplate: u.default_quote_template || 'classique',
+            },
+            client: c
+              ? {
+                  id: c.id,
+                  name: c.name,
+                  phone: c.phone || '',
+                  email: c.email || '',
+                  address: c.address || '',
+                }
+              : null,
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+          },
+        );
+      } catch (err: any) {
+        return new Response(
+          JSON.stringify({ error: err?.message || 'Erreur lors du chargement du devis.' }),
+          {
+            status: 500,
+            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+          },
+        );
+      }
+    }
+
+    if (url.pathname === '/api/public/quotes/sign' && request.method === 'POST') {
+      try {
+        if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+          return new Response(JSON.stringify({ error: 'Configuration serveur manquante.' }), {
+            status: 503,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        const body = (await request.json()) as any;
+        const token = typeof body?.token === 'string' ? body.token.trim() : '';
+        const sig =
+          typeof body?.signatureDataUrl === 'string' ? body.signatureDataUrl.trim() : '';
+
+        if (!SHARE_TOKEN_RE.test(token)) {
+          return new Response(JSON.stringify({ error: 'Lien de signature invalide.' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (!sig || sig.length > 2_500_000 || !SAFE_SIGNATURE_DATA_URL_RE.test(sig)) {
+          return new Response(JSON.stringify({ error: 'Signature invalide ou vide.' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        const qRes = await supabaseRest(
+          env,
+          `quotes?share_token=eq.${encodeURIComponent(token)}&select=*`,
+        );
+        const qRows = qRes.ok ? ((await qRes.json()) as any[]) : [];
+        const row = qRows[0];
+        if (!row) {
+          return new Response(JSON.stringify({ error: 'Lien de devis introuvable ou expiré.' }), {
+            status: 404,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        if (row.client_signature && row.status === 'Accepté') {
+          return new Response(
+            JSON.stringify({ error: 'Ce devis a déjà été accepté et signé.' }),
+            {
+              status: 409,
+              headers: { 'Content-Type': 'application/json' },
+            },
+          );
+        }
+
+        const todayISO = new Date().toISOString().split('T')[0];
+        const patchRes = await supabaseRest(
+          env,
+          `quotes?share_token=eq.${encodeURIComponent(token)}`,
+          {
+            method: 'PATCH',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify({
+              client_signature: sig,
+              client_signed_at: todayISO,
+              status: 'Accepté',
+            }),
+          },
+        );
+
+        if (!patchRes.ok) {
+          const errText = await patchRes.text();
+          return new Response(
+            JSON.stringify({ error: `Impossible d'enregistrer la signature: ${errText}` }),
+            {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            },
+          );
+        }
+
+        const updatedRows = (await patchRes.json()) as any[];
+        if (!updatedRows[0]) {
+          return new Response(JSON.stringify({ error: 'Devis introuvable.' }), {
+            status: 404,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        return new Response(JSON.stringify({ quote: toPublicQuote(updatedRows[0]) }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        });
+      } catch (err: any) {
+        return new Response(
+          JSON.stringify({ error: err?.message || "Erreur lors de l'enregistrement de la signature." }),
+          {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+    }
+
     // AUTHENTICATED API ROUTES
     if (url.pathname.startsWith('/api/')) {
       const supaUser = await getAuthenticatedUser(request, env);
@@ -266,6 +501,21 @@ export default {
             u = freshRows[0];
           }
 
+          const [clientsRes, servicesRes, quotesRes] = await Promise.all([
+            supabaseRest(env, `clients?user_uid=eq.${encodeURIComponent(uid)}&order=id.desc`),
+            supabaseRest(env, `default_services?user_uid=eq.${encodeURIComponent(uid)}&order=id.desc`),
+            supabaseRest(env, `quotes?user_uid=eq.${encodeURIComponent(uid)}&order=id.desc`),
+          ]);
+
+          const clients = clientsRes.ok ? await clientsRes.json() : [];
+          const defaultServices = servicesRes.ok ? await servicesRes.json() : [];
+          const quoteRows = quotesRes.ok ? ((await quotesRes.json()) as any[]) : [];
+          const quotes = quoteRows.map(toQuote);
+          const freeQuotesUsed =
+            u && u.free_quotes_used !== undefined && u.free_quotes_used !== null
+              ? Math.max(0, Number(u.free_quotes_used) || 0)
+              : quoteRows.length;
+
           const profile = u
             ? {
                 companyName: u.company_name || '',
@@ -284,6 +534,8 @@ export default {
                 theme: u.theme === 'light' ? 'light' : 'dark',
                 subscriptionStatus: u.subscription_status || 'free',
                 trialEndsAt: u.trial_ends_at || null,
+                freeQuotesUsed,
+                freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
               }
             : {
                 companyName: '',
@@ -302,18 +554,9 @@ export default {
                 theme: 'dark',
                 subscriptionStatus: 'free',
                 trialEndsAt: null,
+                freeQuotesUsed,
+                freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
               };
-
-          const [clientsRes, servicesRes, quotesRes] = await Promise.all([
-            supabaseRest(env, `clients?user_uid=eq.${encodeURIComponent(uid)}&order=id.desc`),
-            supabaseRest(env, `default_services?user_uid=eq.${encodeURIComponent(uid)}&order=id.desc`),
-            supabaseRest(env, `quotes?user_uid=eq.${encodeURIComponent(uid)}&order=id.desc`),
-          ]);
-
-          const clients = clientsRes.ok ? await clientsRes.json() : [];
-          const defaultServices = servicesRes.ok ? await servicesRes.json() : [];
-          const quoteRows = quotesRes.ok ? ((await quotesRes.json()) as any[]) : [];
-          const quotes = quoteRows.map(toQuote);
 
           return new Response(
             JSON.stringify({
@@ -397,6 +640,10 @@ export default {
             theme: u.theme === 'light' ? 'light' : 'dark',
             subscriptionStatus: u.subscription_status || 'free',
             trialEndsAt: u.trial_ends_at || null,
+            ...(u.free_quotes_used !== undefined && u.free_quotes_used !== null
+              ? { freeQuotesUsed: Math.max(0, Number(u.free_quotes_used) || 0) }
+              : {}),
+            freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
           };
           return new Response(JSON.stringify(profile), {
             status: 200,
@@ -660,7 +907,9 @@ export default {
       if (url.pathname === '/api/quotes' && request.method === 'POST') {
         try {
           const body = (await request.json()) as any;
-          const quoteNumber = await allocateQuoteNumber(env, uid);
+          const rawReqId = typeof body.clientRequestId === 'string' ? body.clientRequestId.trim() : '';
+          const clientRequestId = /^[A-Za-z0-9_-]{8,128}$/.test(rawReqId) ? rawReqId : '';
+
           const lines = Array.isArray(body.lines) ? body.lines : [];
           const photos = Array.isArray(body.photos) ? body.photos : [];
           const vatRate = Number.isFinite(Number(body.vatRate)) ? Number(body.vatRate) : 10;
@@ -679,29 +928,203 @@ export default {
           const netHT = Math.max(0, totalHT - discountAmt + extraFee);
           const effectiveVat = Boolean(body.isSubcontracting) ? 0 : vatRate;
           const totalTTC = Number((netHT * (1 + effectiveVat / 100)).toFixed(2));
+          const depositPercent = Number.isFinite(Number(body.depositPercent))
+            ? Math.min(100, Math.max(0, Number(body.depositPercent)))
+            : 30;
+          const validUntil = String(body.validUntil || new Date().toISOString().split('T')[0]);
+          const createdAt = String(body.createdAt || new Date().toISOString().split('T')[0]);
+          const title = String(body.title || 'Devis de prestation');
+          const clientId = body.clientId ? Number(body.clientId) : null;
+          const status = body.status || 'Brouillon';
+          const paymentTerms = String(body.paymentTerms || '').trim();
+          const isSubcontracting = Boolean(body.isSubcontracting);
+          const includePhotosInPdf = Boolean(body.includePhotosInPdf);
+          const clientSignature = typeof body.clientSignature === 'string' ? body.clientSignature : '';
+          const clientSignedAt = typeof body.clientSignedAt === 'string' ? body.clientSignedAt : '';
+          const quoteTemplate = body.quoteTemplate || 'classique';
 
+          // Chemin principal atomique : RPC PostgreSQL (transaction + FOR UPDATE + idempotence)
+          const rpcRes = await supabaseRest(env, 'rpc/create_quote_with_trial', {
+            method: 'POST',
+            body: JSON.stringify({
+              p_uid: uid,
+              p_title: title,
+              p_client_id: clientId,
+              p_status: status,
+              p_vat_rate: effectiveVat,
+              p_valid_until: validUntil,
+              p_created_at: createdAt,
+              p_total_ht: Number(netHT.toFixed(2)),
+              p_total_ttc: totalTTC,
+              p_deposit_percent: depositPercent,
+              p_discount_percent: discountPct,
+              p_payment_terms: paymentTerms,
+              p_extra_fee: extraFee,
+              p_is_subcontracting: isSubcontracting,
+              p_include_photos_in_pdf: includePhotosInPdf,
+              p_lines: lines,
+              p_photos: photos,
+              p_client_signature: clientSignature,
+              p_client_signed_at: clientSignedAt,
+              p_quote_template: quoteTemplate,
+              p_client_request_id: clientRequestId || null,
+            }),
+          });
+
+          if (rpcRes.ok) {
+            const rpcData = (await rpcRes.json()) as any;
+            const row = rpcData?.quote || rpcData;
+            const used = Number.isFinite(Number(rpcData?.free_quotes_used))
+              ? Number(rpcData.free_quotes_used)
+              : undefined;
+            return new Response(
+              JSON.stringify({
+                ...toQuote(row),
+                ...(used !== undefined ? { freeQuotesUsed: used } : {}),
+                freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
+              }),
+              {
+                status: 201,
+                headers: { 'Content-Type': 'application/json' },
+              },
+            );
+          }
+
+          const rpcErrText = await rpcRes.text();
+          if (rpcErrText.includes('TRIAL_LIMIT_REACHED')) {
+            return new Response(
+              JSON.stringify({
+                error: TRIAL_LIMIT_REACHED_MESSAGE,
+                code: 'TRIAL_LIMIT_REACHED',
+                freeQuotesUsed: FREE_TRIAL_QUOTE_LIMIT,
+                freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
+              }),
+              { status: 403, headers: { 'Content-Type': 'application/json' } },
+            );
+          }
+
+          const isMissingRpc =
+            rpcRes.status === 404 ||
+            rpcErrText.includes('PGRST202') ||
+            rpcErrText.includes('create_quote_with_trial');
+          if (!isMissingRpc) {
+            return new Response(JSON.stringify({ error: `Erreur création devis: ${rpcErrText}` }), {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+
+          // Repli sécurisé si la fonction SQL RPC n'est pas encore installée dans Supabase
+          const userRes = await supabaseRest(
+            env,
+            `users?uid=eq.${encodeURIComponent(uid)}&select=uid,subscription_status,trial_ends_at,free_quotes_used,next_quote_seq`,
+          );
+          const userRows = userRes.ok ? ((await userRes.json()) as any[]) : [];
+          const u = userRows[0];
+          const isSubscribed = hasActiveSubscription({
+            subscriptionStatus: u?.subscription_status,
+            trialEndsAt: u?.trial_ends_at || null,
+          });
+          const hasFreeCountCol = u && u.free_quotes_used !== undefined && u.free_quotes_used !== null;
+          let reservedFrom: number | null = null;
+          let nextFreeUsed = 0;
+
+          if (hasFreeCountCol) {
+            const currentUsed = Math.max(0, Number(u.free_quotes_used) || 0);
+            if (!isSubscribed && currentUsed >= FREE_TRIAL_QUOTE_LIMIT) {
+              return new Response(
+                JSON.stringify({
+                  error: TRIAL_LIMIT_REACHED_MESSAGE,
+                  code: 'TRIAL_LIMIT_REACHED',
+                  freeQuotesUsed: currentUsed,
+                  freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
+                }),
+                { status: 403, headers: { 'Content-Type': 'application/json' } },
+              );
+            }
+            if (!isSubscribed) {
+              const reserveRes = await supabaseRest(
+                env,
+                `users?uid=eq.${encodeURIComponent(uid)}&free_quotes_used=eq.${currentUsed}`,
+                {
+                  method: 'PATCH',
+                  headers: { Prefer: 'return=representation' },
+                  body: JSON.stringify({ free_quotes_used: currentUsed + 1 }),
+                },
+              );
+              const reservedRows = reserveRes.ok ? ((await reserveRes.json()) as any[]) : [];
+              if (!reservedRows[0]) {
+                const recheckRes = await supabaseRest(
+                  env,
+                  `users?uid=eq.${encodeURIComponent(uid)}&select=free_quotes_used`,
+                );
+                const recheckRows = recheckRes.ok ? ((await recheckRes.json()) as any[]) : [];
+                const latestUsed = Number(recheckRows[0]?.free_quotes_used ?? currentUsed);
+                if (latestUsed >= FREE_TRIAL_QUOTE_LIMIT) {
+                  return new Response(
+                    JSON.stringify({
+                      error: TRIAL_LIMIT_REACHED_MESSAGE,
+                      code: 'TRIAL_LIMIT_REACHED',
+                      freeQuotesUsed: latestUsed,
+                      freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
+                    }),
+                    { status: 403, headers: { 'Content-Type': 'application/json' } },
+                  );
+                }
+                return new Response(
+                  JSON.stringify({ error: 'Création simultanée détectée, veuillez réessayer.' }),
+                  { status: 409, headers: { 'Content-Type': 'application/json' } },
+                );
+              }
+              reservedFrom = currentUsed;
+              nextFreeUsed = currentUsed + 1;
+            } else {
+              nextFreeUsed = currentUsed;
+            }
+          } else {
+            const countRes = await supabaseRest(
+              env,
+              `quotes?user_uid=eq.${encodeURIComponent(uid)}&select=id`,
+            );
+            const countRows = countRes.ok ? ((await countRes.json()) as any[]) : [];
+            const currentCount = countRows.length;
+            if (!isSubscribed && currentCount >= FREE_TRIAL_QUOTE_LIMIT) {
+              return new Response(
+                JSON.stringify({
+                  error: TRIAL_LIMIT_REACHED_MESSAGE,
+                  code: 'TRIAL_LIMIT_REACHED',
+                  freeQuotesUsed: currentCount,
+                  freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
+                }),
+                { status: 403, headers: { 'Content-Type': 'application/json' } },
+              );
+            }
+            nextFreeUsed = isSubscribed ? 0 : currentCount + 1;
+          }
+
+          const quoteNumber = await allocateQuoteNumber(env, uid);
           const payload = {
             user_uid: uid,
             number: quoteNumber,
-            title: String(body.title || 'Devis de prestation'),
-            client_id: body.clientId ? Number(body.clientId) : null,
-            status: body.status || 'Brouillon',
+            title,
+            client_id: clientId,
+            status,
             vat_rate: effectiveVat,
-            valid_until: String(body.validUntil || new Date().toISOString().split('T')[0]),
-            created_at: String(body.createdAt || new Date().toISOString().split('T')[0]),
+            valid_until: validUntil,
+            created_at: createdAt,
             total_ht: Number(netHT.toFixed(2)),
             total_ttc: totalTTC,
-            deposit_percent: Math.min(100, Math.max(0, Number(body.depositPercent) || 30)),
+            deposit_percent: depositPercent,
             discount_percent: discountPct,
-            payment_terms: String(body.paymentTerms || '').trim(),
+            payment_terms: paymentTerms,
             extra_fee: extraFee,
-            is_subcontracting: Boolean(body.isSubcontracting),
-            include_photos_in_pdf: Boolean(body.includePhotosInPdf),
+            is_subcontracting: isSubcontracting,
+            include_photos_in_pdf: includePhotosInPdf,
             lines,
             photos,
-            client_signature: typeof body.clientSignature === 'string' ? body.clientSignature : '',
-            client_signed_at: typeof body.clientSignedAt === 'string' ? body.clientSignedAt : '',
-            quote_template: body.quoteTemplate || 'classique',
+            client_signature: clientSignature,
+            client_signed_at: clientSignedAt,
+            quote_template: quoteTemplate,
           };
 
           const insRes = await supabaseRest(env, 'quotes', {
@@ -711,6 +1134,16 @@ export default {
           });
 
           if (!insRes.ok) {
+            if (reservedFrom !== null) {
+              await supabaseRest(
+                env,
+                `users?uid=eq.${encodeURIComponent(uid)}&free_quotes_used=eq.${reservedFrom + 1}`,
+                {
+                  method: 'PATCH',
+                  body: JSON.stringify({ free_quotes_used: reservedFrom }),
+                },
+              ).catch(() => {});
+            }
             const errText = await insRes.text();
             return new Response(JSON.stringify({ error: `Erreur création devis: ${errText}` }), {
               status: 500,
@@ -719,10 +1152,17 @@ export default {
           }
 
           const rows = (await insRes.json()) as any[];
-          return new Response(JSON.stringify(toQuote(rows[0])), {
-            status: 201,
-            headers: { 'Content-Type': 'application/json' },
-          });
+          return new Response(
+            JSON.stringify({
+              ...toQuote(rows[0]),
+              freeQuotesUsed: nextFreeUsed,
+              freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
+            }),
+            {
+              status: 201,
+              headers: { 'Content-Type': 'application/json' },
+            },
+          );
         } catch (err: any) {
           return new Response(JSON.stringify({ error: err?.message || 'Erreur création devis' }), {
             status: 500,
@@ -821,6 +1261,91 @@ export default {
         }
       }
 
+      const shareLinkMatch = url.pathname.match(/^\/api\/quotes\/(\d+)\/share-link$/);
+      if (shareLinkMatch && request.method === 'POST') {
+        try {
+          const qId = parseInt(shareLinkMatch[1], 10);
+          const quoteRes = await supabaseRest(
+            env,
+            `quotes?id=eq.${qId}&user_uid=eq.${encodeURIComponent(uid)}&select=id,share_token`,
+          );
+
+          if (!quoteRes.ok) {
+            const errText = await quoteRes.text();
+            if (errText.includes('share_token')) {
+              return new Response(
+                JSON.stringify({
+                  error:
+                    'La colonne share_token est manquante dans Supabase. Exécutez la migration SQL puis réessayez.',
+                }),
+                { status: 500, headers: { 'Content-Type': 'application/json' } },
+              );
+            }
+            return new Response(JSON.stringify({ error: `Erreur lien de signature: ${errText}` }), {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+
+          const rows = (await quoteRes.json()) as any[];
+          const row = rows[0];
+          if (!row) {
+            return new Response(JSON.stringify({ error: 'Devis introuvable ou non autorisé.' }), {
+              status: 404,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+
+          if (typeof row.share_token === 'string' && SHARE_TOKEN_RE.test(row.share_token)) {
+            return new Response(JSON.stringify({ shareToken: row.share_token }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+
+          const shareToken = generateShareToken();
+          const patchRes = await supabaseRest(
+            env,
+            `quotes?id=eq.${qId}&user_uid=eq.${encodeURIComponent(uid)}`,
+            {
+              method: 'PATCH',
+              headers: { Prefer: 'return=representation' },
+              body: JSON.stringify({ share_token: shareToken }),
+            },
+          );
+
+          if (!patchRes.ok) {
+            const errText = await patchRes.text();
+            if (errText.includes('share_token')) {
+              return new Response(
+                JSON.stringify({
+                  error:
+                    'La colonne share_token est manquante dans Supabase. Exécutez la migration SQL puis réessayez.',
+                }),
+                { status: 500, headers: { 'Content-Type': 'application/json' } },
+              );
+            }
+            return new Response(
+              JSON.stringify({ error: `Impossible de sauvegarder le lien: ${errText}` }),
+              { status: 500, headers: { 'Content-Type': 'application/json' } },
+            );
+          }
+
+          return new Response(JSON.stringify({ shareToken }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        } catch (err: any) {
+          return new Response(
+            JSON.stringify({ error: err?.message || 'Erreur lors de la création du lien.' }),
+            {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            },
+          );
+        }
+      }
+
       if (url.pathname === '/api/quotes/batch-status' && request.method === 'POST') {
         try {
           const body = (await request.json()) as any;
@@ -881,6 +1406,34 @@ export default {
           ]);
           const userRows = userRes.ok ? ((await userRes.json()) as any[]) : [];
           const u = userRows[0] || {};
+          const isSubscribed = hasActiveSubscription({
+            subscriptionStatus: u.subscription_status,
+            trialEndsAt: u.trial_ends_at || null,
+          });
+          if (!isSubscribed) {
+            let currentUsed = 0;
+            if (u.free_quotes_used !== undefined && u.free_quotes_used !== null) {
+              currentUsed = Math.max(0, Number(u.free_quotes_used) || 0);
+            } else {
+              const countRes = await supabaseRest(
+                env,
+                `quotes?user_uid=eq.${encodeURIComponent(uid)}&select=id`,
+              );
+              const countRows = countRes.ok ? ((await countRes.json()) as any[]) : [];
+              currentUsed = countRows.length;
+            }
+            if (currentUsed >= FREE_TRIAL_QUOTE_LIMIT) {
+              return new Response(
+                JSON.stringify({
+                  error: TRIAL_LIMIT_REACHED_MESSAGE,
+                  code: 'TRIAL_LIMIT_REACHED',
+                  freeQuotesUsed: currentUsed,
+                  freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
+                }),
+                { status: 403, headers: { 'Content-Type': 'application/json' } },
+              );
+            }
+          }
           const profile = {
             companyName: u.company_name || '',
             defaultVat: Number(u.default_vat ?? 10),

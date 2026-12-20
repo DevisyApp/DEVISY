@@ -184,194 +184,89 @@ export function QuoteA4Sheet({ quote, profile, client }: QuoteA4SheetProps) {
       )}
 
       <div className={`relative z-10 ${isCompact ? 'p-3 space-y-2.5' : 'p-4 sm:p-5 space-y-4'}`}>
-        {/* En-tête A4 : Rendu distinct selon le modèle choisi */}
-        {activeTemplate === 'minimaliste' ? (
-          /* --- MINIMALISTE LAYOUT --- */
-          <div className="space-y-4">
-            <div className="flex items-start justify-between border-b border-neutral-300 pb-3">
-              <div className="space-y-0.5">
-                <p className="text-[13px] font-bold text-neutral-900">{profile.companyName || 'Entreprise'}</p>
-                <p className="text-[9px] text-neutral-500">{profile.address} {profile.siret ? `• SIRET ${profile.siret}` : ''}</p>
-              </div>
-              <div className="text-right">
-                <p className="text-[13px] font-mono font-bold text-neutral-900">DEVIS {quote.number}</p>
-                <p className="text-[9px] text-neutral-500 font-mono">Date : {formatDateNumeric(quote.createdAt)}</p>
-              </div>
-            </div>
-
-            <div className="flex justify-between items-start pt-1">
-              <div className="text-[9.5px] text-neutral-600">
-                <span className="text-[8px] font-bold tracking-widest text-neutral-400 block mb-0.5 uppercase">Client</span>
-                <p className="font-bold text-neutral-900">{client?.name || 'Client à préciser'}</p>
-                {client?.address && <p>{client.address}</p>}
-              </div>
-              <div className="text-right text-[9.5px] text-neutral-500 font-mono">
-                <p>Valide jusqu&apos;au : {formatDateNumeric(quote.validUntil)}</p>
-              </div>
-            </div>
-          </div>
-        ) : activeTemplate === 'moderne' ? (
-          /* --- MODERNE LAYOUT --- */
-          <div className="space-y-3.5">
-            <div className="bg-slate-900 text-white rounded-xl p-3.5 flex items-center justify-between shadow-xs">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-orange-500 text-white font-extrabold flex items-center justify-center text-xs">
-                  {profile.initials || 'ZP'}
+        {/* En-tête A4 aligné sur la mise en page du PDF généré */}
+        <div className="grid grid-cols-12 gap-3 items-start">
+          {/* Haut gauche : Infos entreprise */}
+          <div className="col-span-6 min-w-0 space-y-1">
+            <div className="flex items-center gap-2">
+              {profile.logoDataUrl ? (
+                <div className="w-14 h-9 rounded-md border border-[#E2E8F0] bg-white p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+                  <img
+                    src={profile.logoDataUrl}
+                    alt={profile.companyName || 'Logo'}
+                    className="w-full h-full object-contain"
+                  />
                 </div>
-                <div>
-                  <p className="text-xs font-extrabold">{profile.companyName || 'Entreprise'}</p>
-                  <p className="text-[9px] text-slate-300">{profile.siret ? `SIRET : ${profile.siret}` : ''}</p>
+              ) : (
+                <div
+                  className={`w-7 h-7 rounded-md ${cfg.primaryBg} text-white flex items-center justify-center text-[10px] font-extrabold shrink-0 shadow-sm`}
+                >
+                  {(
+                    profile.initials ||
+                    (profile.companyName || '')
+                      .trim()
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((w) => w[0])
+                      .join('') ||
+                    'ME'
+                  ).toUpperCase()}
                 </div>
-              </div>
-              <div className="text-right">
-                <p className="text-xs font-mono font-bold text-amber-400">N° {quote.number}</p>
-                <p className="text-[9px] text-slate-300">{formatDateNumeric(quote.createdAt)}</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
-                <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5">Émetteur</span>
-                <p className="text-[9.5px] text-slate-700">{profile.address || 'Adresse pro'}</p>
-                <p className="text-[9.5px] text-slate-700">{profile.phone} • {profile.email}</p>
-              </div>
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
-                <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5">Client</span>
-                <p className="text-[10px] font-bold text-slate-900">{client?.name || 'Client à préciser'}</p>
-                <p className="text-[9px] text-slate-600">{client?.address} {client?.phone ? `• ${client.phone}` : ''}</p>
-              </div>
-            </div>
-          </div>
-        ) : activeTemplate === 'premium' ? (
-          /* --- PREMIUM / ÉLÉGANT LAYOUT --- */
-          <div className="space-y-3.5 border-2 border-indigo-950/20 bg-indigo-50/20 rounded-2xl p-4">
-            <div className="flex items-start justify-between border-b border-indigo-950/10 pb-3">
-              <div className="space-y-1">
-                <div className="inline-block px-2.5 py-0.5 rounded bg-indigo-950 text-white text-[9px] font-bold uppercase tracking-wider">
-                  Devis officiel
-                </div>
-                <p className="text-sm font-extrabold text-indigo-950">{profile.companyName || 'Entreprise'}</p>
-                <p className="text-[9px] text-indigo-900/70">{profile.address} • SIRET : {profile.siret}</p>
-              </div>
-              <div className="text-right">
-                <p className="text-sm font-black text-indigo-950">{quote.number}</p>
-                <p className="text-[9px] text-indigo-900/70">Émis le {formatDateNumeric(quote.createdAt)}</p>
-              </div>
-            </div>
-
-            <div className="bg-white border border-indigo-200 rounded-xl p-3 flex justify-between items-center">
-              <div>
-                <span className="text-[8px] font-bold text-indigo-400 uppercase tracking-wider block">Destinataire</span>
-                <p className="text-xs font-bold text-indigo-950">{client?.name || 'Client à préciser'}</p>
-                <p className="text-[9px] text-slate-600">{client?.address} {client?.email ? `• ${client.email}` : ''}</p>
-              </div>
-              <div className="text-right text-[9px] font-medium text-indigo-900">
-                <span>Validité : {formatDateNumeric(quote.validUntil)}</span>
-              </div>
-            </div>
-          </div>
-        ) : (
-          /* --- CLASSIQUE (DEFAULTS) --- */
-          <div className="grid grid-cols-12 gap-3 items-start">
-            {/* Haut gauche : Infos entreprise */}
-            <div className="col-span-6 min-w-0 space-y-1">
-              <div className="flex items-center gap-2">
-                {profile.logoDataUrl ? (
-                  <div className="w-14 h-9 rounded-md border border-[#E2E8F0] bg-white p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                    <img
-                      src={profile.logoDataUrl}
-                      alt={profile.companyName || 'Logo'}
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
-                ) : (
-                  <div
-                    className={`w-7 h-7 rounded-md ${cfg.primaryBg} text-white flex items-center justify-center text-[10px] font-extrabold shrink-0 shadow-sm`}
-                  >
-                    {(
-                      profile.initials ||
-                      (profile.companyName || '')
-                        .trim()
-                        .split(/\s+/)
-                        .filter(Boolean)
-                        .slice(0, 2)
-                        .map((w) => w[0])
-                        .join('') ||
-                      'ME'
-                    ).toUpperCase()}
-                  </div>
-                )}
-                <p className="text-[12px] sm:text-[13px] font-extrabold text-[#0F172A] leading-tight break-words">
-                  {profile.companyName || 'Entreprise'}
-                </p>
-              </div>
-              <div className="text-[9.5px] sm:text-[10px] text-[#475569] leading-[1.35] space-y-0.5 break-words">
-                {profile.address && <p>{profile.address}</p>}
-                {profile.siret && <p>SIRET : {profile.siret}</p>}
-                {profile.phone && <p>Tél : {profile.phone}</p>}
-                {profile.email && <p className="break-all">{profile.email}</p>}
-              </div>
-            </div>
-
-            {/* Haut droite : Devis N°, Date et Bloc Client */}
-            <div className="col-span-6 min-w-0 flex flex-col items-end">
-              <p
-                className={`text-[13px] sm:text-[14px] font-extrabold ${cfg.primaryText} tracking-tight text-right leading-tight`}
-              >
-                Devis N° {quote.number}
+              )}
+              <p className="text-[12px] sm:text-[13px] font-extrabold text-[#0F172A] leading-tight break-words">
+                {profile.companyName || 'Entreprise'}
               </p>
-              <div className="text-[9.5px] text-[#475569] text-right leading-snug mt-0.5 tabular-nums">
-                <p>Date : {formatDateNumeric(quote.createdAt)}</p>
-                <p>Valable jusqu&apos;au : {formatDateNumeric(quote.validUntil)}</p>
-              </div>
+            </div>
+            <div className="text-[9.5px] sm:text-[10px] text-[#475569] leading-[1.35] space-y-0.5 break-words">
+              {profile.address && <p>{profile.address}</p>}
+              {profile.siret && <p>SIRET : {profile.siret}</p>}
+              {profile.phone && <p>Tél : {profile.phone}</p>}
+              {profile.email && <p className="break-all">{profile.email}</p>}
+            </div>
+          </div>
 
-              <div className={`w-full mt-2 ${cfg.accentBg} border ${cfg.borderCol} rounded-md p-2 text-left`}>
-                <p className={`text-[8px] font-bold tracking-wide ${cfg.primaryText}`}>CLIENT</p>
-                <p className="text-[10.5px] font-bold text-[#0F172A] leading-snug mt-0.5 break-words">
-                  {client?.name || 'Client à préciser'}
+          {/* Haut droite : Devis N°, Date et Bloc Client */}
+          <div className="col-span-6 min-w-0 flex flex-col items-end">
+            <p
+              className={`text-[13px] sm:text-[14px] font-extrabold ${cfg.primaryText} tracking-tight text-right leading-tight`}
+            >
+              Devis N° {quote.number}
+            </p>
+            <div className="text-[9.5px] text-[#475569] text-right leading-snug mt-0.5 tabular-nums">
+              <p>Date : {formatDateNumeric(quote.createdAt)}</p>
+              <p>Valable jusqu&apos;au : {formatDateNumeric(quote.validUntil)}</p>
+            </div>
+
+            <div className={`w-full mt-2 ${cfg.accentBg} border ${cfg.borderCol} rounded-md p-2 text-left`}>
+              <p className={`text-[8px] font-bold tracking-wide ${cfg.primaryText}`}>CLIENT</p>
+              <p className="text-[10.5px] font-bold text-[#0F172A] leading-snug mt-0.5 break-words">
+                {client?.name || 'Client à préciser'}
+              </p>
+              {client?.address && (
+                <p className="text-[9px] text-[#475569] leading-snug mt-0.5 break-words">
+                  {client.address}
                 </p>
-                {client?.address && (
-                  <p className="text-[9px] text-[#475569] leading-snug mt-0.5 break-words">
-                    {client.address}
-                  </p>
-                )}
-                {client?.phone && (
-                  <p className="text-[9px] text-[#475569] leading-snug">Tél : {client.phone}</p>
-                )}
-                {client?.email && (
-                  <p className="text-[9px] text-[#475569] leading-snug break-all">{client.email}</p>
-                )}
-              </div>
+              )}
+              {client?.phone && (
+                <p className="text-[9px] text-[#475569] leading-snug">Tél : {client.phone}</p>
+              )}
+              {client?.email && (
+                <p className="text-[9px] text-[#475569] leading-snug break-all">{client.email}</p>
+              )}
             </div>
           </div>
-        )}
+        </div>
 
-        {/* Objet de la prestation (distinct par template) */}
-        {activeTemplate === 'minimaliste' ? (
-          <div className="border-y border-neutral-300 py-1.5 px-2 bg-neutral-50 flex items-baseline gap-2">
-            <span className="text-[8px] font-mono font-bold text-neutral-400">OBJET</span>
-            <span className="text-[10px] font-bold text-neutral-900">{quote.title || 'Objet de la prestation'}</span>
+        {/* Ligne de séparation et Bandeau Objet */}
+        <div className={`border-t-2 ${cfg.borderCol} pt-2`}>
+          <div className={`${cfg.accentBg} border ${cfg.borderCol} rounded-md px-2.5 py-1.5 flex items-baseline gap-1.5`}>
+            <span className={`text-[8.5px] font-bold ${cfg.primaryText} shrink-0`}>OBJET :</span>
+            <span className="text-[10.5px] font-bold text-[#0F172A] leading-snug break-words">
+              {quote.title || 'Objet de la prestation'}
+            </span>
           </div>
-        ) : activeTemplate === 'moderne' ? (
-          <div className="bg-slate-900 text-white rounded-xl px-3 py-2 flex items-baseline gap-2 shadow-xs">
-            <span className="text-[8.5px] font-bold text-amber-400 tracking-wider">OBJET :</span>
-            <span className="text-[10.5px] font-bold text-white">{quote.title || 'Objet de la prestation'}</span>
-          </div>
-        ) : activeTemplate === 'premium' ? (
-          <div className="bg-indigo-950 text-white rounded-xl px-3.5 py-2 flex items-baseline gap-2">
-            <span className="text-[8.5px] font-bold text-indigo-300 uppercase tracking-widest">Prestation</span>
-            <span className="text-[10.5px] font-bold text-white">{quote.title || 'Objet de la prestation'}</span>
-          </div>
-        ) : (
-          <div className={`border-t-2 ${String(activeTemplate) === 'artisanal' ? 'border-[#B45309]' : String(activeTemplate) === 'moderne' ? 'border-slate-900' : String(activeTemplate) === 'industriel' ? 'border-[#334155]' : String(activeTemplate) === 'premium' ? 'border-[#312E81]' : 'border-[#2563EB]'} pt-2`}>
-            <div className={`${cfg.accentBg} border ${cfg.borderCol} rounded-md px-2.5 py-1.5 flex items-baseline gap-1.5`}>
-              <span className={`text-[8.5px] font-bold ${cfg.primaryText} shrink-0`}>OBJET :</span>
-              <span className="text-[10.5px] font-bold text-[#0F172A] leading-snug break-words">
-                {quote.title || 'Objet de la prestation'}
-              </span>
-            </div>
-          </div>
-        )}
+        </div>
 
         {/* Tableau central : Désignation | Qté | Unité | P.U. HT | Total HT */}
         <div className={`border ${cfg.borderCol} rounded-md overflow-hidden`}>
@@ -484,7 +379,7 @@ export function QuoteA4Sheet({ quote, profile, client }: QuoteA4SheetProps) {
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 text-[#64748B]">
-                  <span>Solde de la prestation</span>
+                  <span>Solde fin de travaux</span>
                   <span className="tabular-nums whitespace-nowrap">
                     {formatMoneySpaced(remainingAmount)}
                   </span>

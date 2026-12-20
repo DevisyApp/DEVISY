@@ -39,6 +39,36 @@ export interface GeneratedQuoteAIResult {
   acomptePourcent: number;
 }
 
+async function generateWithRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
+  let attempt = 0;
+  while (true) {
+    try {
+      return await fn();
+    } catch (err: any) {
+      attempt++;
+      const message = String(err?.message || err || '').toLowerCase();
+      const status = Number(err?.status || err?.statusCode || err?.code || 0);
+      const isTemporary =
+        status === 503 ||
+        status === 429 ||
+        message.includes('503') ||
+        message.includes('unavailable') ||
+        message.includes('high demand') ||
+        message.includes('overloaded') ||
+        message.includes('try again later') ||
+        message.includes('rate limit') ||
+        message.includes('resource_exhausted');
+
+      if (isTemporary && attempt <= maxRetries) {
+        const delay = attempt * 1500;
+        await new Promise((r) => setTimeout(r, delay));
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
 export async function generateStructuredQuoteFromSpeech(params: {
   text: string;
   profile: ArtisanProfile;
@@ -88,55 +118,57 @@ ${servicesContext}
 CLIENTS EXISTANTS :
 ${clientsContext}`;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
-    contents: `Texte dicté par l'artisan :\n"""\n${params.text.trim()}\n"""`,
-    config: {
-      systemInstruction,
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        required: ['client', 'objet', 'lignes', 'tva', 'acomptePourcent'],
-        properties: {
-          client: {
-            type: Type.OBJECT,
-            required: ['nom', 'adresse', 'telephone', 'email'],
-            properties: {
-              nom: { type: Type.STRING, description: 'Nom complet du client extrait ou chaîne vide' },
-              adresse: { type: Type.STRING, description: 'Adresse du client extraite ou chaîne vide' },
-              telephone: { type: Type.STRING, description: 'Téléphone du client si mentionné ou chaîne vide' },
-              email: { type: Type.STRING, description: 'Email du client si mentionné ou chaîne vide' },
-            },
-          },
-          objet: {
-            type: Type.STRING,
-            description: 'Titre professionnel très court du projet ou de la prestation (maximum 5 mots, jamais le texte brut)',
-          },
-          lignes: {
-            type: Type.ARRAY,
-            items: {
+  const response = await generateWithRetry(async () => {
+    return await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: `Texte dicté par l'artisan :\n"""\n${params.text.trim()}\n"""`,
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          required: ['client', 'objet', 'lignes', 'tva', 'acomptePourcent'],
+          properties: {
+            client: {
               type: Type.OBJECT,
-              required: ['designation', 'quantite', 'unite', 'prixUnitaireHT'],
+              required: ['nom', 'adresse', 'telephone', 'email'],
               properties: {
-                designation: { type: Type.STRING, description: 'Intitulé court et professionnel de la ligne' },
-                quantite: { type: Type.NUMBER, description: 'Quantité ou nombre d heures' },
-                unite: { type: Type.STRING, description: 'Unité : u, h, forfait, m² ou ml' },
-                prixUnitaireHT: { type: Type.NUMBER, description: 'Prix unitaire HT en euros' },
+                nom: { type: Type.STRING, description: 'Nom complet du client extrait ou chaîne vide' },
+                adresse: { type: Type.STRING, description: 'Adresse du client extraite ou chaîne vide' },
+                telephone: { type: Type.STRING, description: 'Téléphone du client si mentionné ou chaîne vide' },
+                email: { type: Type.STRING, description: 'Email du client si mentionné ou chaîne vide' },
               },
             },
-          },
-          tva: {
-            type: Type.NUMBER,
-            description: 'Taux de TVA : 0, 5.5, 10 ou 20',
-          },
-          acomptePourcent: {
-            type: Type.NUMBER,
-            description: 'Pourcentage d acompte (par défaut 30)',
+            objet: {
+              type: Type.STRING,
+              description: 'Titre professionnel très court du projet ou de la prestation (maximum 5 mots, jamais le texte brut)',
+            },
+            lignes: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                required: ['designation', 'quantite', 'unite', 'prixUnitaireHT'],
+                properties: {
+                  designation: { type: Type.STRING, description: 'Intitulé court et professionnel de la ligne' },
+                  quantite: { type: Type.NUMBER, description: 'Quantité ou nombre d heures' },
+                  unite: { type: Type.STRING, description: 'Unité : u, h, forfait, m² ou ml' },
+                  prixUnitaireHT: { type: Type.NUMBER, description: 'Prix unitaire HT en euros' },
+                },
+              },
+            },
+            tva: {
+              type: Type.NUMBER,
+              description: 'Taux de TVA : 0, 5.5, 10 ou 20',
+            },
+            acomptePourcent: {
+              type: Type.NUMBER,
+              description: 'Pourcentage d acompte (par défaut 30)',
+            },
           },
         },
       },
-    },
-  });
+    });
+  }, 2);
 
   const rawJson = (response.text ?? '').trim();
   if (!rawJson) {

@@ -1,7 +1,7 @@
 {
-  "name": "Devisy – Créez vos devis à la voix",
-  "short_name": "Devisy",
-  "description": "Devisy aide les artisans et indépendants à créer des devis clairs et professionnels, notamment grâce à la dictée vocale.",
+  "name": "Ardictevo – Créez vos devis à la voix",
+  "short_name": "Ardictevo",
+  "description": "Ardictevo aide les artisans et indépendants à créer des devis clairs et professionnels, notamment grâce à la dictée vocale.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F8FAFC",
@@ -14,7 +14,7 @@
       "purpose": "any maskable"
     },
     {
-      "src": "/assets/aistudio/IMG_3601_9c967dc6.png",
+      "src": "/assets/aistudio/IMG_3698_9386ef0c.png",
       "sizes": "2048x2048",
       "type": "image/png",
       "purpose": "any"

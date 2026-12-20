@@ -57,7 +57,7 @@ export function TutorialModal({ onClose, onStartVoice }: TutorialModalProps) {
               2
             </span>
             <div>
-              <p className="font-bold text-[#0B172C] text-[13.5px]">Devisy structure les lignes</p>
+              <p className="font-bold text-[#0B172C] text-[13.5px]">Ardictevo structure les lignes</p>
               <p className="text-xs text-[#4A5568] mt-0.5 leading-relaxed">
                 L&apos;IA extrait le client, un objet court professionnel, et sépare fournitures, heures de main-d&apos;œuvre et déplacement selon vos tarifs du Profil.
               </p>

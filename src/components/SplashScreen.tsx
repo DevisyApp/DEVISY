@@ -5,7 +5,7 @@ interface SplashScreenProps {
   onFinish: () => void;
 }
 
-const TITLE_TEXT = 'DEVISY';
+const TITLE_TEXT = 'ARDICTEVO';
 const SUBTITLE_TEXT = 'Vos devis pros en 30 secondes.';
 
 export function SplashScreen({ onFinish }: SplashScreenProps) {
@@ -78,8 +78,8 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
 
           {/* Logo with spring bounce & rotation */}
           <motion.img
-            src="/assets/aistudio/IMG_3601_9c967dc6.png"
-            alt="DEVISY Logo"
+            src="/assets/aistudio/IMG_3698_9386ef0c.png"
+            alt="ARDICTEVO Logo"
             initial={{ scale: 0.5, rotate: -8, opacity: 0 }}
             animate={{ scale: 1, rotate: 0, opacity: 1 }}
             transition={{

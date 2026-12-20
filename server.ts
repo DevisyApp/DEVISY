@@ -17,6 +17,7 @@ import {
   deleteQuoteRecord,
   ensureUserAndBootstrap,
   findOrCreateClientFromAI,
+  TrialLimitReachedError,
   updateClientRecord,
   updateDefaultServiceRecord,
   updateQuoteRecord,
@@ -25,7 +26,12 @@ import {
   recordCancellationFeedback,
   getAllCancellationFeedbacks,
 } from './src/db/queries.ts';
+import { createPool } from './src/db/index.ts';
 import { generateStructuredQuoteFromSpeech } from './src/lib/gemini.ts';
+import {
+  getTrialQuotaState,
+  TRIAL_LIMIT_REACHED_MESSAGE,
+} from './src/lib/trial.ts';
 import type { QuoteStatus } from './src/types.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -60,6 +66,51 @@ function getValidUntilISO(): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{16,128}$/;
+const SAFE_SIG_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/;
+
+function generateShareToken(): string {
+  return crypto.randomBytes(24).toString('base64url');
+}
+
+async function ensureShareTokenColumn() {
+  try {
+    const pool = createPool();
+    await pool.query('ALTER TABLE quotes ADD COLUMN IF NOT EXISTS share_token text;');
+    await pool.query(
+      'CREATE UNIQUE INDEX IF NOT EXISTS quotes_share_token_idx ON quotes (share_token) WHERE share_token IS NOT NULL;',
+    );
+  } catch (err: any) {
+    console.warn('Non-blocking DDL schema migration warning (ensureShareTokenColumn):', err?.message || err);
+  }
+}
+
+function mapPublicQuoteRow(row: any) {
+  return {
+    id: 0,
+    number: row.number,
+    title: row.title,
+    clientId: row.client_id ?? null,
+    status: row.status || 'Brouillon',
+    vatRate: Number(row.vat_rate) || 0,
+    validUntil: row.valid_until || '',
+    createdAt: row.created_at || '',
+    totalHT: Number(row.total_ht) || 0,
+    totalTTC: Number(row.total_ttc) || 0,
+    depositPercent: Number(row.deposit_percent) || 0,
+    discountPercent: Number(row.discount_percent) || 0,
+    paymentTerms: row.payment_terms || '',
+    extraFee: Number(row.extra_fee) || 0,
+    isSubcontracting: Boolean(row.is_subcontracting),
+    includePhotosInPdf: Boolean(row.include_photos_in_pdf),
+    lines: Array.isArray(row.lines) ? row.lines : [],
+    photos: Array.isArray(row.photos) ? row.photos : [],
+    clientSignature: row.client_signature || '',
+    clientSignedAt: row.client_signed_at || '',
+    quoteTemplate: row.quote_template || 'classique',
+  };
 }
 
 function verifyStripeSignature(
@@ -468,33 +519,52 @@ async function startServer() {
             .toFixed(2),
         );
       }
+      const discountPct = Math.min(100, Math.max(0, Number(body.discountPercent) || 0));
+      const discountAmt = totalHT * (discountPct / 100);
+      const extraFee = Math.max(0, Number(body.extraFee) || 0);
+      const netHT = Math.max(0, totalHT - discountAmt + extraFee);
+      const effectiveVat = Boolean(body.isSubcontracting) ? 0 : vatRate;
       const totalTTC =
         lines.length > 0
-          ? Number((totalHT * (1 + vatRate / 100)).toFixed(2))
-          : Number(body.totalTTC) || Number((totalHT * (1 + vatRate / 100)).toFixed(2));
+          ? Number((netHT * (1 + effectiveVat / 100)).toFixed(2))
+          : Number(body.totalTTC) || Number((netHT * (1 + effectiveVat / 100)).toFixed(2));
 
       const created = await createQuoteRecord(uid, {
         title: String(body.title || 'Nouveau devis'),
         clientId: body.clientId ? Number(body.clientId) : null,
         status: parseStatus(body.status),
-        vatRate,
+        vatRate: effectiveVat,
         validUntil: String(body.validUntil || getValidUntilISO()),
         createdAt: String(body.createdAt || getTodayISO()),
-        totalHT,
+        totalHT: Number(netHT.toFixed(2)),
         totalTTC,
         depositPercent:
           body.depositPercent !== undefined && body.depositPercent !== ''
             ? Number(body.depositPercent)
             : 30,
+        discountPercent: discountPct,
+        paymentTerms: typeof body.paymentTerms === 'string' ? body.paymentTerms : '',
+        extraFee,
+        isSubcontracting: Boolean(body.isSubcontracting),
         includePhotosInPdf: Boolean(body.includePhotosInPdf),
         lines,
         photos,
         clientSignature: typeof body.clientSignature === 'string' ? body.clientSignature : '',
         clientSignedAt: typeof body.clientSignedAt === 'string' ? body.clientSignedAt : '',
         quoteTemplate: body.quoteTemplate,
+        clientRequestId: typeof body.clientRequestId === 'string' ? body.clientRequestId : undefined,
       });
       res.status(201).json(created);
     } catch (err: any) {
+      if (err instanceof TrialLimitReachedError) {
+        res.status(403).json({
+          error: err.message,
+          code: err.code,
+          freeQuotesUsed: err.used,
+          freeQuotesLimit: err.limit,
+        });
+        return;
+      }
       res.status(500).json({ error: err?.message || 'Erreur création devis.' });
     }
   });
@@ -584,6 +654,144 @@ async function startServer() {
     }
   });
 
+  // Créer ou récupérer le lien unique sécurisé de signature client
+  app.post('/api/quotes/:id/share-link', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const uid = req.user!.uid;
+      const id = parseInt(req.params.id, 10);
+      if (Number.isNaN(id)) {
+        res.status(400).json({ error: 'Identifiant invalide.' });
+        return;
+      }
+
+      await ensureShareTokenColumn();
+      const pool = createPool();
+      const existing = await pool.query(
+        'SELECT id, share_token FROM quotes WHERE id = $1 AND user_uid = $2 LIMIT 1',
+        [id, uid],
+      );
+      const row = existing.rows[0];
+      if (!row) {
+        res.status(404).json({ error: 'Devis introuvable ou non autorisé.' });
+        return;
+      }
+
+      if (typeof row.share_token === 'string' && SHARE_TOKEN_RE.test(row.share_token)) {
+        res.json({ shareToken: row.share_token });
+        return;
+      }
+
+      const shareToken = generateShareToken();
+      await pool.query(
+        'UPDATE quotes SET share_token = $1 WHERE id = $2 AND user_uid = $3',
+        [shareToken, id, uid],
+      );
+      res.json({ shareToken });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || 'Erreur lors de la création du lien.' });
+    }
+  });
+
+  // Consultation publique et signature client par jeton aléatoire
+  app.get('/api/public/quotes', async (req, res) => {
+    try {
+      const token = typeof req.query.token === 'string' ? req.query.token.trim() : '';
+      if (!SHARE_TOKEN_RE.test(token)) {
+        res.status(400).json({ error: 'Lien de devis invalide.' });
+        return;
+      }
+
+      await ensureShareTokenColumn();
+      const pool = createPool();
+      const qRes = await pool.query('SELECT * FROM quotes WHERE share_token = $1 LIMIT 1', [token]);
+      const row = qRes.rows[0];
+      if (!row) {
+        res.status(404).json({ error: 'Lien de devis introuvable ou expiré.' });
+        return;
+      }
+
+      const [userRes, clientRes] = await Promise.all([
+        pool.query(
+          'SELECT company_name, initials, siret, address, phone, contact_email, signature_data_url, logo_data_url FROM users WHERE uid = $1 LIMIT 1',
+          [row.user_uid],
+        ),
+        row.client_id
+          ? pool.query(
+              'SELECT id, name, phone, email, address FROM clients WHERE id = $1 AND user_uid = $2 LIMIT 1',
+              [row.client_id, row.user_uid],
+            )
+          : Promise.resolve({ rows: [] as any[] }),
+      ]);
+
+      const u = userRes.rows[0] || {};
+      const c = clientRes.rows[0] || null;
+
+      res.json({
+        quote: mapPublicQuoteRow(row),
+        profile: {
+          companyName: u.company_name || '',
+          initials: u.initials || '',
+          siret: u.siret || '',
+          address: u.address || '',
+          phone: u.phone || '',
+          email: u.contact_email || '',
+          signatureDataUrl: u.signature_data_url || '',
+          logoDataUrl: u.logo_data_url || '',
+        },
+        client: c
+          ? {
+              id: c.id,
+              name: c.name,
+              phone: c.phone || '',
+              email: c.email || '',
+              address: c.address || '',
+            }
+          : null,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || 'Erreur lors du chargement du devis.' });
+    }
+  });
+
+  app.post('/api/public/quotes/sign', async (req, res) => {
+    try {
+      const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+      const sig = typeof req.body?.signatureDataUrl === 'string' ? req.body.signatureDataUrl.trim() : '';
+
+      if (!SHARE_TOKEN_RE.test(token)) {
+        res.status(400).json({ error: 'Lien de signature invalide.' });
+        return;
+      }
+      if (!sig || sig.length > 2_500_000 || !SAFE_SIG_RE.test(sig)) {
+        res.status(400).json({ error: 'Signature invalide ou vide.' });
+        return;
+      }
+
+      await ensureShareTokenColumn();
+      const pool = createPool();
+      const qRes = await pool.query('SELECT * FROM quotes WHERE share_token = $1 LIMIT 1', [token]);
+      const row = qRes.rows[0];
+      if (!row) {
+        res.status(404).json({ error: 'Lien de devis introuvable ou expiré.' });
+        return;
+      }
+      if (row.client_signature && row.status === 'Accepté') {
+        res.status(409).json({ error: 'Ce devis a déjà été accepté et signé.' });
+        return;
+      }
+
+      const todayISO = getTodayISO();
+      const upd = await pool.query(
+        'UPDATE quotes SET client_signature = $1, client_signed_at = $2, status = $3 WHERE share_token = $4 RETURNING *',
+        [sig, todayISO, 'Accepté', token],
+      );
+
+      res.json({ quote: mapPublicQuoteRow(upd.rows[0]) });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || "Erreur lors de l'enregistrement de la signature." });
+    }
+  });
+
 
 
   // Génération IA Gemini d'un devis structuré en JSON depuis la dictée vocale / texte
@@ -599,6 +807,16 @@ async function startServer() {
       }
 
       const bootstrap = await ensureUserAndBootstrap(uid, email);
+      const quota = getTrialQuotaState(bootstrap.profile, bootstrap.quotes.length);
+      if (!quota.canCreateQuote) {
+        res.status(403).json({
+          error: TRIAL_LIMIT_REACHED_MESSAGE,
+          code: 'TRIAL_LIMIT_REACHED',
+          freeQuotesUsed: quota.used,
+          freeQuotesLimit: quota.limit,
+        });
+        return;
+      }
 
       const aiResult = await generateStructuredQuoteFromSpeech({
         text,
@@ -635,8 +853,22 @@ async function startServer() {
       });
     } catch (err: any) {
       console.error('POST /api/generate-quote error:', err);
-      const msg = err?.message || "Erreur lors de l'analyse par l'IA Gemini.";
-      res.status(500).json({ error: msg });
+      const message = String(err?.message || err || '').toLowerCase();
+      const status = Number(err?.status || err?.statusCode || err?.code || 0);
+      const isTemp =
+        status === 503 ||
+        status === 429 ||
+        message.includes('503') ||
+        message.includes('unavailable') ||
+        message.includes('high demand') ||
+        message.includes('overloaded') ||
+        message.includes('try again later');
+
+      const errorMsg = isTemp
+        ? "Le service de dictée est temporairement indisponible. Votre dictée a été conservée. Réessayez dans quelques instants."
+        : (err?.message || "Erreur lors de l'analyse par l'IA Gemini.");
+
+      res.status(isTemp ? 503 : 500).json({ error: errorMsg, code: isTemp ? 'AI_UNAVAILABLE' : undefined });
     }
   });
 

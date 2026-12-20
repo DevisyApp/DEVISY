@@ -5,7 +5,8 @@ import {
   Check,
   Copy,
   Download,
-  FileText,
+  ExternalLink,
+  Link2,
   Loader2,
   Mail,
   Maximize2,
@@ -15,11 +16,14 @@ import {
   PenTool,
   Printer,
   Share2,
+  Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
 import { api } from '../lib/api.ts';
 import { formatDateFr, formatMoneySpaced, getStatusStyle } from '../lib/format.ts';
 import { createQuotePdfBlob, exportQuoteToPdf } from '../lib/pdf.ts';
+import { buildClientSignatureUrl } from '../lib/quoteShare.ts';
 import { QuoteA4Sheet } from './QuoteA4Sheet.tsx';
 import type { ArtisanProfile, Client, Quote, QuoteStatus, QuoteTemplate } from '../types.ts';
 
@@ -113,6 +117,7 @@ export function QuotePreviewView({
   quote,
   profile,
   client,
+  justGeneratedByAI,
   onBack,
   onEdit,
   onDuplicate,
@@ -120,19 +125,28 @@ export function QuotePreviewView({
   onQuoteUpdated,
   onToast,
 }: QuotePreviewViewProps) {
-  const isLight = true;
-
   const [messageMode, setMessageMode] = useState<MessageMode>('short');
   const [messageText, setMessageText] = useState<string>(() =>
     buildMessageTemplate('short', quote, profile, client),
   );
   const [copied, setCopied] = useState(false);
   const [sharingPdf, setSharingPdf] = useState(false);
+  const [creatingShareLink, setCreatingShareLink] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [shareError, setShareError] = useState('');
   const [activeTemplate, setActiveTemplate] = useState<QuoteTemplate>(
     quote.quoteTemplate || 'classique',
   );
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [showFullscreen, setShowFullscreen] = useState(false);
+
+  const clientSignatureUrl = useMemo(
+    () =>
+      quote.shareToken
+        ? buildClientSignatureUrl(window.location.origin, quote.shareToken)
+        : '',
+    [quote.shareToken],
+  );
 
   const pdfDataUrl = useMemo(() => {
     try {
@@ -252,6 +266,10 @@ export function QuotePreviewView({
         totalHT: quote.totalHT,
         totalTTC: quote.totalTTC,
         depositPercent: quote.depositPercent,
+        discountPercent: quote.discountPercent,
+        paymentTerms: quote.paymentTerms,
+        extraFee: quote.extraFee,
+        isSubcontracting: quote.isSubcontracting,
         includePhotosInPdf: quote.includePhotosInPdf,
         lines: quote.lines,
         photos: quote.photos,
@@ -262,6 +280,47 @@ export function QuotePreviewView({
       onQuoteUpdated(updated);
     } catch (err: any) {
       onToast(err?.message || 'Erreur lors du changement de modèle.', 'error');
+    }
+  };
+
+  const handleCreateOrCopySignatureLink = async () => {
+    if (creatingShareLink) return;
+    setShareError('');
+
+    if (clientSignatureUrl) {
+      try {
+        await navigator.clipboard.writeText(clientSignatureUrl);
+        setLinkCopied(true);
+        onToast('Lien de signature client copié.', 'info');
+        setTimeout(() => setLinkCopied(false), 2000);
+      } catch {
+        onToast('Sélectionnez le lien ci-dessous pour le copier.', 'info');
+      }
+      return;
+    }
+
+    setCreatingShareLink(true);
+    try {
+      const { shareToken } = await api.createQuoteShareLink(quote.id);
+      const updatedQuote: Quote = { ...quote, shareToken };
+      onQuoteUpdated(updatedQuote);
+      const createdUrl = buildClientSignatureUrl(window.location.origin, shareToken);
+      if (createdUrl) {
+        try {
+          await navigator.clipboard.writeText(createdUrl);
+          setLinkCopied(true);
+          onToast('Lien de signature client créé et copié.', 'info');
+          setTimeout(() => setLinkCopied(false), 2000);
+        } catch {
+          onToast('Lien de signature créé ! Appuyez sur « Copier le lien » pour le copier.', 'info');
+        }
+      }
+    } catch (err: any) {
+      const msg = err?.message || 'Impossible de créer le lien de signature client.';
+      setShareError(msg);
+      onToast(msg, 'error');
+    } finally {
+      setCreatingShareLink(false);
     }
   };
 
@@ -395,25 +454,40 @@ export function QuotePreviewView({
           <button
             type="button"
             onClick={() => onDelete(quote.id)}
+            aria-label="Supprimer le devis"
             className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-bold text-rose-700 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
           >
+            <Trash2 className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Supprimer</span>
           </button>
           <button
             type="button"
             onClick={onEdit}
-            className="px-4 py-2 rounded-xl bg-[#0B172C] hover:bg-[#142544] text-white text-xs font-bold shadow-xs transition-all inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 sm:px-4 py-2 rounded-xl bg-[#0B172C] hover:bg-[#142544] text-white text-xs font-bold shadow-xs transition-all inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Pencil className="w-3.5 h-3.5" />
-            <span>Modifier</span>
+            <span>Modifier le devis</span>
           </button>
         </div>
       </header>
 
-      {/* Corps responsive : Actions à gauche, Aperçu A4 à droite sur desktop */}
+      {justGeneratedByAI && (
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pt-4">
+          <div className="bg-[#FFF1ED] border border-[#FAD8CF] rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Sparkles className="w-4 h-4 text-[#E85D3F] shrink-0" />
+              <p className="text-xs font-semibold text-[#0B172C]">
+                Devis enregistré en brouillon à partir de votre dictée. Vérifiez le PDF avant envoi ou ajustez-le via « Modifier le devis ».
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Corps responsive : sur mobile PDF + actions principales d'abord ; sur ordinateur actions à gauche et aperçu PDF large à droite */}
       <div className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-5 sm:py-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Colonne Contrôles & Partage */}
-        <div className="lg:col-span-5 space-y-4">
+        <div className="order-2 lg:order-1 lg:col-span-5 space-y-4">
           {/* Statut du devis */}
           <div className="bg-white border border-[#E6E0D4] rounded-2xl p-4 shadow-[0_6px_20px_-14px_rgba(11,23,44,0.08)]">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#718096] mb-2.5">
@@ -440,6 +514,10 @@ export function QuotePreviewView({
                           totalHT: quote.totalHT,
                           totalTTC: quote.totalTTC,
                           depositPercent: quote.depositPercent,
+                          discountPercent: quote.discountPercent,
+                          paymentTerms: quote.paymentTerms,
+                          extraFee: quote.extraFee,
+                          isSubcontracting: quote.isSubcontracting,
                           includePhotosInPdf: quote.includePhotosInPdf,
                           lines: quote.lines,
                           photos: quote.photos,
@@ -507,7 +585,7 @@ export function QuotePreviewView({
             <span>{isSpeaking ? 'Arrêter la lecture' : 'Écouter le résumé (Mains-libres)'}</span>
           </button>
 
-          {/* Boutons "Télécharger en PDF" & "Imprimer" */}
+          {/* Boutons "Télécharger le PDF" & "Imprimer" */}
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
@@ -515,7 +593,7 @@ export function QuotePreviewView({
               className="h-12 rounded-2xl bg-[#E85D3F] hover:bg-[#D24B2E] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow-[0_8px_20px_-6px_rgba(232,93,63,0.45)] transition-all cursor-pointer"
             >
               <Download className="w-4 h-4 stroke-[2.5]" />
-              <span>Télécharger PDF</span>
+              <span>Télécharger le PDF</span>
             </button>
             <button
               type="button"
@@ -527,51 +605,97 @@ export function QuotePreviewView({
             </button>
           </div>
 
-          {/* Bouton "Faire signer sur place" */}
-          <button
-            type="button"
-            onClick={onEdit}
-            className="w-full h-11 rounded-2xl bg-white hover:bg-[#F2EDE4] border border-[#E6E0D4] text-[#0B172C] text-xs font-bold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer"
-          >
-            <PenTool className="w-4 h-4 text-[#E85D3F]" />
-            <span>Faire signer sur place</span>
-          </button>
+          {/* Boutons "Modifier le devis" & "Faire signer sur place" */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={onEdit}
+              className="h-11 rounded-2xl bg-white hover:bg-[#F2EDE4] border border-[#E6E0D4] text-[#0B172C] text-xs font-bold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer"
+            >
+              <Pencil className="w-4 h-4 text-[#E85D3F]" />
+              <span>Modifier le devis</span>
+            </button>
+            <button
+              type="button"
+              onClick={onEdit}
+              className="h-11 rounded-2xl bg-white hover:bg-[#F2EDE4] border border-[#E6E0D4] text-[#0B172C] text-xs font-bold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer"
+            >
+              <PenTool className="w-4 h-4 text-[#E85D3F]" />
+              <span>Signer sur place</span>
+            </button>
+          </div>
 
-          {/* Lien client pour consultation et signature à distance */}
+          {/* Lien client sécurisé pour consultation et signature à distance */}
           <div className="bg-[#FFF1ED] border border-[#FAD8CF] rounded-2xl p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#0B172C]">Lien client (Consultation &amp; Signature)</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/80 text-[#C84326] border border-[#FAD8CF]">
-                À distance
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#0B172C]">
+                Lien de signature client
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/80 text-[#C84326] border border-[#FAD8CF] shrink-0">
+                Lien unique sécurisé
               </span>
             </div>
             <p className="text-[11px] text-[#4A5568]">
-              Partagez ce lien à votre client pour qu&apos;il puisse consulter, accepter et signer le devis en ligne.
+              Créez et partagez un lien unique pour que votre client consulte ce devis et le signe en ligne.
             </p>
-            <div className="flex items-center gap-2 pt-0.5">
-              <input
-                type="text"
-                readOnly
-                value={`${window.location.origin}${window.location.pathname}?quote=${quote.id}`}
-                className="flex-1 h-10 px-3 rounded-xl bg-white border border-[#FAD8CF] text-xs text-[#0B172C] select-all focus:outline-none"
-              />
+
+            {clientSignatureUrl ? (
+              <div className="space-y-2 pt-0.5">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    readOnly
+                    aria-label="Lien unique de signature client"
+                    value={clientSignatureUrl}
+                    className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-white border border-[#FAD8CF] text-xs text-[#0B172C] select-all focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCreateOrCopySignatureLink}
+                    className="px-3.5 h-10 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    {linkCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{linkCopied ? 'Copié' : 'Copier le lien'}</span>
+                  </button>
+                </div>
+                <div className="flex justify-end">
+                  <a
+                    href={clientSignatureUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C84326] hover:underline"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>Ouvrir la page client</span>
+                  </a>
+                </div>
+              </div>
+            ) : (
               <button
                 type="button"
-                onClick={async () => {
-                  const link = `${window.location.origin}${window.location.pathname}?quote=${quote.id}`;
-                  try {
-                    await navigator.clipboard.writeText(link);
-                    onToast('Lien client copié avec succès.', 'info');
-                  } catch {
-                    onToast('Copie du lien non supportée.', 'error');
-                  }
-                }}
-                className="px-4 h-10 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+                disabled={creatingShareLink}
+                onClick={handleCreateOrCopySignatureLink}
+                className="w-full h-11 px-4 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] disabled:opacity-60 text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Copy className="w-3.5 h-3.5" />
-                <span>Copier</span>
+                {creatingShareLink ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Création du lien sécurisé...</span>
+                  </>
+                ) : (
+                  <>
+                    <Link2 className="w-4 h-4" />
+                    <span>Créer et copier le lien de signature</span>
+                  </>
+                )}
               </button>
-            </div>
+            )}
+
+            {shareError && (
+              <p className="text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                {shareError}
+              </p>
+            )}
           </div>
 
           {/* Format du message & Partage */}
@@ -684,10 +808,51 @@ export function QuotePreviewView({
         </div>
 
         {/* Colonne Aperçu PDF officiel */}
-        <div className="lg:col-span-7 lg:sticky lg:top-20 space-y-2.5">
+        <div className="order-1 lg:order-2 lg:col-span-7 lg:sticky lg:top-20 space-y-3">
+          {/* Actions principales rapides sur téléphone */}
+          <div className="lg:hidden grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#E85D3F] hover:bg-[#D24B2E] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-[0_8px_20px_-6px_rgba(232,93,63,0.45)] cursor-pointer"
+            >
+              <Download className="w-4 h-4 shrink-0" />
+              <span>Télécharger le PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={onEdit}
+              className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-white hover:bg-[#F2EDE4] border border-[#E6E0D4] text-[#0B172C] text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Pencil className="w-4 h-4 text-[#E85D3F] shrink-0" />
+              <span>Modifier le devis</span>
+            </button>
+            <button
+              type="button"
+              disabled={creatingShareLink}
+              onClick={handleCreateOrCopySignatureLink}
+              className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#0B172C] hover:bg-[#142544] disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {creatingShareLink ? (
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              ) : linkCopied ? (
+                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+              ) : (
+                <Link2 className="w-4 h-4 text-[#FFA38F] shrink-0" />
+              )}
+              <span>
+                {clientSignatureUrl
+                  ? linkCopied
+                    ? 'Lien copié !'
+                    : 'Copier lien signature'
+                  : 'Créer lien signature'}
+              </span>
+            </button>
+          </div>
+
           <div className="flex items-center justify-between px-1">
             <span className="text-xs font-bold uppercase tracking-wider text-[#718096]">
-              Aperçu officiel du PDF
+              Aperçu officiel A4
             </span>
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-[#718096]">
@@ -696,14 +861,16 @@ export function QuotePreviewView({
               <button
                 type="button"
                 onClick={() => setShowFullscreen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-[#F2EDE4] border border-[#E6E0D4] text-xs font-bold text-[#0B172C] transition-colors cursor-pointer shadow-2xs"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-[#F2EDE4] border border-[#E6E0D4] text-xs font-bold text-[#0B172C] transition-colors cursor-pointer shadow-2xs"
               >
                 <Maximize2 className="w-3.5 h-3.5 text-[#E85D3F]" />
                 <span>Plein écran</span>
               </button>
             </div>
           </div>
-          <div className="w-full bg-white border border-[#E6E0D4] rounded-2xl overflow-hidden shadow-md h-[720px] lg:h-[800px] relative">
+
+          {/* Desktop : lecteur PDF réel généré par jsPDF */}
+          <div className="hidden md:block w-full bg-white border border-[#E6E0D4] rounded-2xl overflow-hidden shadow-md h-[720px] lg:h-[800px] relative">
             {pdfDataUrl ? (
               <iframe
                 src={`${pdfDataUrl}#toolbar=0&view=FitH`}
@@ -715,6 +882,15 @@ export function QuotePreviewView({
                 Génération de l&apos;aperçu PDF...
               </div>
             )}
+          </div>
+
+          {/* Mobile : rendu A4 fidèle (évite les iframes PDF vides/bloquées sur iOS/Android) */}
+          <div className="block md:hidden">
+            <QuoteA4Sheet
+              quote={{ ...quote, quoteTemplate: activeTemplate }}
+              profile={profile}
+              client={client}
+            />
           </div>
         </div>
       </div>

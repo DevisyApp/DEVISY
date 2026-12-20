@@ -53,6 +53,15 @@ import { CompanySetupModal } from './components/CompanySetupModal.tsx';
 import { SubscriptionPage } from './components/SubscriptionPage.tsx';
 import { InstallGuideModal } from './components/InstallGuideModal.tsx';
 import { QuoteCreationModeModal } from './components/QuoteCreationModeModal.tsx';
+import { PublicQuoteSignView } from './components/PublicQuoteSignView.tsx';
+import { extractShareTokenFromSearch } from './lib/quoteShare.ts';
+import { saveDictatedQuoteAsDraft } from './lib/voiceFlow.ts';
+import {
+  formatTrialCounterText,
+  generateClientRequestId,
+  getTrialQuotaState,
+  TRIAL_NOTICE_TEXT,
+} from './lib/trial.ts';
 import type {
   ArtisanProfile,
   Client,
@@ -145,6 +154,9 @@ function cleanAuthUrlParams() {
 
 export default function App() {
   const shouldReduceMotion = useReducedMotion();
+  const [publicSignToken] = useState<string>(() =>
+    extractShareTokenFromSearch(window.location.search),
+  );
   const initialAuthCallback = useMemo(() => parseAuthCallbackFromUrl(), []);
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -152,6 +164,7 @@ export default function App() {
   const [dataLoading, setDataLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [showSplash, setShowSplash] = useState<boolean>(() => {
+    if (extractShareTokenFromSearch(window.location.search)) return false;
     const params = new URLSearchParams(window.location.search);
     if (params.get('payment') === 'success') return false;
     if (initialAuthCallback.isCallback || Boolean(initialAuthCallback.authError)) return false;
@@ -211,6 +224,8 @@ export default function App() {
 
   const [bootstrapLoaded, setBootstrapLoaded] = useState(false);
   const [showPaymentSuccessModal, setShowPaymentSuccessModal] = useState(false);
+  const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
+  const [subscriptionLimitReachedMode, setSubscriptionLimitReachedMode] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showIosInstructions, setShowIosInstructions] = useState(false);
   const [showIosInstructionsHome, setShowIosInstructionsHome] = useState(false);
@@ -533,18 +548,44 @@ export default function App() {
     return map;
   }, [clients]);
 
+  const trialQuota = useMemo(
+    () => getTrialQuotaState(profile, quotes.length),
+    [profile, quotes.length],
+  );
+
   const isSubscribed = useMemo(() => {
     if (!authUser) return false;
     if (!PAYMENT_GATE_ENABLED) return true;
-    if (!profile) return false;
-    const status = profile.subscriptionStatus;
-    if (status === 'active') return true;
-    if (status === 'trialing') {
-      if (!profile.trialEndsAt) return false;
-      return new Date(profile.trialEndsAt).getTime() > Date.now();
+    return trialQuota.isSubscribed;
+  }, [authUser, trialQuota.isSubscribed]);
+
+  const openSubscriptionModal = (limitReached = false) => {
+    setSubscriptionLimitReachedMode(limitReached);
+    setShowSubscriptionModal(true);
+  };
+
+  const canCreateNewQuote = () => {
+    if (!trialQuota.isSubscribed && trialQuota.limitReached) {
+      openSubscriptionModal(true);
+      return false;
     }
-    return false;
-  }, [authUser, profile]);
+    return true;
+  };
+
+  const syncFreeQuotesUsedAfterCreate = (created: Quote) => {
+    setProfile((prev) => {
+      if (trialQuota.isSubscribed) return prev;
+      const nextUsed =
+        typeof created.freeQuotesUsed === 'number'
+          ? created.freeQuotesUsed
+          : Math.max(0, Number(prev.freeQuotesUsed ?? quotes.length) || 0) + 1;
+      return {
+        ...prev,
+        freeQuotesUsed: nextUsed,
+        freeQuotesLimit: created.freeQuotesLimit ?? prev.freeQuotesLimit ?? trialQuota.limit,
+      };
+    });
+  };
 
   const previewQuote = useMemo(() => {
     if (!previewQuoteState) return null;
@@ -649,6 +690,7 @@ export default function App() {
   };
 
   const handleDuplicateQuote = async (q: Quote) => {
+    if (!canCreateNewQuote()) return;
     try {
       const nextSeq = quotes.length > 0 ? Math.max(...quotes.map((item) => parseQuoteNumberSeq(item.number))) + 1 : 1;
       const newNumber = `DEV-${new Date().getFullYear()}-${String(nextSeq).padStart(3, '0')}`;
@@ -663,16 +705,22 @@ export default function App() {
         totalTTC: q.totalTTC,
         depositPercent: q.depositPercent,
         discountPercent: q.discountPercent,
+        isSubcontracting: q.isSubcontracting,
         includePhotosInPdf: q.includePhotosInPdf,
         lines: q.lines,
         photos: q.photos,
         quoteTemplate: q.quoteTemplate,
+        clientRequestId: generateClientRequestId(),
       };
       const created = await api.createQuote(payload);
       setQuotes((prev) => [created, ...prev]);
+      syncFreeQuotesUsedAfterCreate(created);
       showToast('Devis dupliqué avec succès.');
       setPreviewQuoteState({ quoteId: created.id });
     } catch (err: any) {
+      if (err?.code === 'TRIAL_LIMIT_REACHED') {
+        openSubscriptionModal(true);
+      }
       showToast(err?.message || 'Erreur lors de la duplication du devis.', 'error');
     }
   };
@@ -690,6 +738,10 @@ export default function App() {
       showToast(err?.message || 'Impossible de supprimer le devis.', 'error');
     }
   };
+
+  if (publicSignToken) {
+    return <PublicQuoteSignView token={publicSignToken} />;
+  }
 
   if (showSplash) {
     return <SplashScreen onFinish={() => setShowSplash(false)} />;
@@ -717,11 +769,20 @@ export default function App() {
     return <AuthGate loading={true} />;
   }
 
-  if (authUser && !isSubscribed) {
+  if (authUser && showSubscriptionModal) {
     return (
       <SubscriptionPage
         user={{ id: authUser.id, email: authUser.email }}
+        limitReached={subscriptionLimitReachedMode || trialQuota.limitReached}
+        freeQuotesUsed={trialQuota.used}
+        freeQuotesLimit={trialQuota.limit}
+        onClose={() => {
+          setShowSubscriptionModal(false);
+          setSubscriptionLimitReachedMode(false);
+        }}
         onSubscribed={(updatedProfile) => {
+          setShowSubscriptionModal(false);
+          setSubscriptionLimitReachedMode(false);
           if (updatedProfile) {
             setProfile(updatedProfile);
             setBootstrapLoaded(true);
@@ -753,7 +814,7 @@ export default function App() {
           <div className="space-y-2">
             <h2 className="text-xl font-extrabold text-[#0B172C] tracking-tight">Abonnement activé</h2>
             <p className="text-xs sm:text-sm text-[#4A5568] leading-relaxed">
-              Votre espace est prêt. Installez Devisy sur votre téléphone pour créer vos devis en un geste en déplacement.
+              Votre espace est prêt. Installez Ardictevo sur votre téléphone pour créer vos devis en un geste en déplacement.
             </p>
           </div>
 
@@ -837,7 +898,7 @@ export default function App() {
     );
   }
 
-  if (authUser && isSubscribed && bootstrapLoaded && !profile.companyName.trim()) {
+  if (authUser && bootstrapLoaded && !profile.companyName.trim()) {
     return (
       <CompanySetupModal
         profile={profile}
@@ -920,21 +981,13 @@ export default function App() {
                 }}
               >
                 <motion.img
-                  src="/assets/aistudio/IMG_3601_9c967dc6.png"
-                  alt="Devisy"
+                  src="/assets/aistudio/IMG_3698_9386ef0c.png"
+                  alt="Ardictevo"
                   initial={shouldReduceMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: shouldReduceMotion ? 0 : 0.5, ease: 'easeOut' }}
-                  className="w-10 h-10 object-contain select-none"
+                  className="w-12 h-12 object-contain select-none group-hover:scale-105 transition-transform"
                 />
-                <div className="flex flex-col">
-                  <span className="text-[15px] font-extrabold tracking-tight text-[#0B172C] group-hover:text-[#E85D3F] transition-colors leading-none">
-                    DEVISY
-                  </span>
-                  <span className="text-[10px] font-semibold text-[#E85D3F] tracking-wide mt-1 leading-none">
-                    Indépendants & Pro
-                  </span>
-                </div>
               </div>
 
               <nav
@@ -976,7 +1029,11 @@ export default function App() {
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setShowCreationModeModal(true)}
+                  onClick={() => {
+                    if (canCreateNewQuote()) {
+                      setShowCreationModeModal(true);
+                    }
+                  }}
                   className="px-4 py-2.5 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(232,93,63,0.45)] flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
                 >
                   <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -1016,20 +1073,15 @@ export default function App() {
                 /* ==================== ÉCRAN ACCUEIL ==================== */
                 <div className="max-w-5xl mx-auto space-y-7 sm:space-y-8">
                   {/* En-tête mobile / tablette uniquement */}
-                  <div className="text-center space-y-1.5 pb-1 md:hidden">
-                    <div className="flex items-center justify-center gap-2.5">
-                      <motion.img
-                        src="/assets/aistudio/IMG_3601_9c967dc6.png"
-                        alt="Devisy"
-                        initial={shouldReduceMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: -10 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: shouldReduceMotion ? 0 : 0.5, ease: 'easeOut' }}
-                        className="w-7 h-7 object-contain select-none"
-                      />
-                      <span className="text-xl font-black tracking-wider text-[#0B172C]">
-                        DEVISY
-                      </span>
-                    </div>
+                  <div className="text-center space-y-1.5 pb-1 md:hidden flex flex-col items-center">
+                    <motion.img
+                      src="/assets/aistudio/IMG_3698_9386ef0c.png"
+                      alt="Ardictevo"
+                      initial={shouldReduceMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: -10 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.5, ease: 'easeOut' }}
+                      className="w-11 h-11 object-contain select-none mb-1"
+                    />
                     <p className="text-xs font-semibold text-[#718096]">
                       Logiciel de devis professionnel pour artisans
                     </p>
@@ -1055,7 +1107,11 @@ export default function App() {
                       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
                         <button
                           type="button"
-                          onClick={() => setShowCreationModeModal(true)}
+                          onClick={() => {
+                            if (canCreateNewQuote()) {
+                              setShowCreationModeModal(true);
+                            }
+                          }}
                           className="h-13 px-7 rounded-2xl bg-[#E85D3F] hover:bg-[#D24B2E] text-white font-extrabold text-sm shadow-[0_12px_30px_-8px_rgba(232,93,63,0.6)] transition-all flex items-center justify-center gap-2.5 cursor-pointer active:scale-[0.98]"
                         >
                           <Plus className="w-5 h-5 stroke-[2.5]" />
@@ -1065,6 +1121,52 @@ export default function App() {
                     </div>
                   </div>
 
+                  {/* COMPTEUR D'ESSAI GRATUIT VISIBLE */}
+                  {!trialQuota.isSubscribed && (
+                    <div
+                      className={`rounded-[24px] p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_8px_24px_-12px_rgba(11,23,44,0.08)] ${
+                        trialQuota.limitReached
+                          ? 'bg-[#FFF1ED] border-[#E85D3F]/50'
+                          : 'bg-white border-[#E6E0D4]'
+                      }`}
+                    >
+                      <div className="space-y-2 flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-3 flex-wrap">
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FFF1ED] border border-[#FAD8CF] text-[#C84326] text-xs font-extrabold tabular-nums">
+                              {formatTrialCounterText(trialQuota.used, trialQuota.limit)}
+                            </span>
+                            {trialQuota.limitReached && (
+                              <span className="text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
+                                Essai terminé
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-[#F2EDE4] overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              trialQuota.limitReached ? 'bg-rose-500' : 'bg-[#E85D3F]'
+                            }`}
+                            style={{
+                              width: `${Math.min(100, Math.round((trialQuota.used / trialQuota.limit) * 100))}%`,
+                            }}
+                          />
+                        </div>
+                        <p className="text-xs text-[#4A5568] leading-relaxed font-medium">
+                          {TRIAL_NOTICE_TEXT}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openSubscriptionModal(trialQuota.limitReached)}
+                        className="px-4 py-2.5 rounded-xl bg-[#0B172C] hover:bg-[#142544] text-white text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                      >
+                        {trialQuota.limitReached ? 'Choisir un abonnement' : 'Voir les offres Pro'}
+                      </button>
+                    </div>
+                  )}
+
                   {/* FLAGSHIP VOICE ASSISTANT & PROFILE GRID */}
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
                     {/* Assistant Voix (Flagship Feature) */}
@@ -1072,7 +1174,11 @@ export default function App() {
                       data-tour="step-1"
                       whileHover={{ y: -3 }}
                       whileTap={{ scale: 0.99 }}
-                      onClick={() => setShowCreationModeModal(true)}
+                      onClick={() => {
+                        if (canCreateNewQuote()) {
+                          setShowCreationModeModal(true);
+                        }
+                      }}
                       className="md:col-span-7 relative overflow-hidden rounded-[28px] bg-white border border-[#E6E0D4] p-6 sm:p-7 shadow-[0_14px_40px_-12px_rgba(11,23,44,0.1)] hover:border-[#E85D3F]/50 transition-all cursor-pointer group flex flex-col justify-between space-y-4"
                     >
                       <div className="absolute top-0 right-0 w-48 h-48 bg-[#FFF1ED] rounded-full blur-2xl pointer-events-none group-hover:bg-[#E85D3F]/10 transition-colors" />
@@ -1302,7 +1408,11 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setShowCreationModeModal(true)}
+                        onClick={() => {
+                          if (canCreateNewQuote()) {
+                            setShowCreationModeModal(true);
+                          }
+                        }}
                         className="inline-flex items-center gap-1.5 px-4 min-h-[42px] rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] text-xs font-bold text-white shadow-[0_6px_16px_-4px_rgba(232,93,63,0.4)] whitespace-nowrap cursor-pointer transition-colors"
                       >
                         <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -1310,6 +1420,21 @@ export default function App() {
                       </button>
                     </div>
                   </header>
+
+                  {!trialQuota.isSubscribed && (
+                    <div className="bg-white border border-[#E6E0D4] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <span className="font-bold text-[#0B172C] tabular-nums">
+                        {formatTrialCounterText(trialQuota.used, trialQuota.limit)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openSubscriptionModal(trialQuota.limitReached)}
+                        className="font-bold text-[#E85D3F] hover:underline cursor-pointer"
+                      >
+                        {trialQuota.limitReached ? 'Passer à Ardictevo Pro ➔' : 'Voir les offres ➔'}
+                      </button>
+                    </div>
+                  )}
 
                   {/* Search & Filters */}
                   <div className="space-y-3">
@@ -1570,13 +1695,15 @@ export default function App() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setEditorState({
-                                    mode: 'create',
-                                    quote: null,
-                                    prefillClientId: c.id,
-                                  })
-                                }
+                                onClick={() => {
+                                  if (canCreateNewQuote()) {
+                                    setEditorState({
+                                      mode: 'create',
+                                      quote: null,
+                                      prefillClientId: c.id,
+                                    });
+                                  }
+                                }}
                                 className="min-h-[40px] px-4 rounded-xl bg-[#FFF1ED] hover:bg-[#FAD8CF]/70 border border-[#FAD8CF] text-xs font-bold text-[#C84326] whitespace-nowrap cursor-pointer transition-colors"
                               >
                                 + Devis
@@ -1593,8 +1720,10 @@ export default function App() {
                   profile={profile}
                   defaultServices={defaultServices}
                   userEmail={authUser.email || ''}
+                  quotesCount={quotes.length}
                   onProfileUpdated={(updated) => setProfile(updated)}
                   onServicesUpdated={(updated) => setDefaultServices(updated)}
+                  onOpenSubscription={() => openSubscriptionModal(trialQuota.limitReached)}
                   onToast={showToast}
                   onTriggerInstall={async () => {
                     if (deferredPrompt) {
@@ -1658,9 +1787,21 @@ export default function App() {
         {showCreationModeModal && (
           <QuoteCreationModeModal
             onClose={() => setShowCreationModeModal(false)}
-            onSelectVoice={() => setShowVoiceModal(true)}
-            onSelectDictation={() => setShowVoiceModal(true)}
-            onSelectManual={() => setEditorState({ mode: 'create', quote: null })}
+            onSelectVoice={() => {
+              if (canCreateNewQuote()) {
+                setShowVoiceModal(true);
+              }
+            }}
+            onSelectDictation={() => {
+              if (canCreateNewQuote()) {
+                setShowVoiceModal(true);
+              }
+            }}
+            onSelectManual={() => {
+              if (canCreateNewQuote()) {
+                setEditorState({ mode: 'create', quote: null });
+              }
+            }}
           />
         )}
 
@@ -1669,9 +1810,15 @@ export default function App() {
             onClose={() => setShowVoiceModal(false)}
             onManualCreate={() => {
               setShowVoiceModal(false);
-              setEditorState({ mode: 'create', quote: null });
+              if (canCreateNewQuote()) {
+                setEditorState({ mode: 'create', quote: null });
+              }
             }}
-            onQuoteGenerated={({ draftQuote, client: resolvedClient, clientCreated }) => {
+            onTrialLimitReached={() => {
+              setShowVoiceModal(false);
+              openSubscriptionModal(true);
+            }}
+            onQuoteGenerated={async ({ draftQuote, client: resolvedClient, clientCreated, clientRequestId }) => {
               if (!draftQuote) return;
               if (resolvedClient) {
                 setClients((prev) => {
@@ -1682,17 +1829,24 @@ export default function App() {
                   return [resolvedClient, ...(prev || []).filter(Boolean)];
                 });
               }
-              setShowVoiceModal(false);
-              setEditorState({
-                mode: 'create',
-                quote: draftQuote,
-                prefillClientId: resolvedClient?.id || null,
-                justGeneratedByAI: true,
+              const created = await saveDictatedQuoteAsDraft({
+                result: { draftQuote, client: resolvedClient, clientCreated },
+                profile,
+                clientRequestId,
+                createQuote: api.createQuote,
               });
+              setQuotes((prev) => {
+                const exists = prev.some((q) => q.id === created.id);
+                if (exists) return prev.map((q) => (q.id === created.id ? created : q));
+                return [created, ...prev];
+              });
+              syncFreeQuotesUsedAfterCreate(created);
+              setShowVoiceModal(false);
+              openQuotePreview(created.id, true);
               showToast(
                 clientCreated
-                  ? "Devis structuré par l'IA et client associé. Vérifiez et validez pour créer."
-                  : "Devis structuré par l'IA. Vérifiez et validez pour créer.",
+                  ? `Devis ${created.number} enregistré en brouillon et client associé.`
+                  : `Devis ${created.number} enregistré en brouillon.`,
               );
             }}
           />
@@ -1708,6 +1862,10 @@ export default function App() {
             clients={clients}
             defaultServices={defaultServices}
             onClose={() => setEditorState(null)}
+            onTrialLimitReached={() => {
+              setEditorState(null);
+              openSubscriptionModal(true);
+            }}
             onSaved={(saved, keepOpen) => {
               const wasCreate = editorState.mode === 'create';
               setQuotes((prev) => {
@@ -1715,6 +1873,9 @@ export default function App() {
                 if (exists) return prev.map((q) => (q.id === saved.id ? saved : q));
                 return [saved, ...prev];
               });
+              if (wasCreate) {
+                syncFreeQuotesUsedAfterCreate(saved);
+              }
               if (!keepOpen) {
                 setEditorState(null);
                 if (wasCreate) {

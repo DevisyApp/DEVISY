@@ -1,5 +1,5 @@
 {
-  "name": "Zagaroli Plomberie — Devis Artisan",
+  "name": "Ardictevo — Devis Artisan",
   "description": "Application web mobile-first de gestion de devis, dictée vocale, clients et export PDF pour artisans du bâtiment.",
   "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
