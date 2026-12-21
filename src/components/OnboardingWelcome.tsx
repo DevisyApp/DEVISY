@@ -47,20 +47,12 @@ export function OnboardingWelcome({ onComplete }: OnboardingWelcomeProps) {
       <div className="w-full max-w-md min-h-screen sm:min-h-[640px] bg-white sm:rounded-[32px] sm:border sm:border-[#E6E0D4] sm:shadow-[0_20px_50px_-15px_rgba(11,23,44,0.12)] flex flex-col justify-between px-6 py-8 sm:p-8 relative overflow-hidden">
         {/* En-tête / Logo */}
         <header className="flex items-center justify-between pb-4 border-b border-[#E6E0D4]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white border border-[#E6E0D4] flex items-center justify-center shadow-xs overflow-hidden p-1">
-              <img
-                src="/assets/aistudio/IMG_3698_9386ef0c.png"
-                alt="ARDICTEVO"
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-base font-black tracking-wider text-[#0B172C]">ARDICTEVO</span>
-              <span className="text-[10px] font-bold text-[#C84326] uppercase tracking-widest leading-none">
-                Espace Artisan
-              </span>
-            </div>
+          <div className="w-14 h-14 rounded-2xl bg-white border border-[#E6E0D4] flex items-center justify-center shadow-xs overflow-hidden p-1.5">
+            <img
+              src="/assets/aistudio/IMG_3698_9386ef0c.png"
+              alt="Ardictevo"
+              className="w-full h-full object-contain"
+            />
           </div>
           <button
             type="button"

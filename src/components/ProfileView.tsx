@@ -117,6 +117,15 @@ export function ProfileView({
   const [genShape, setGenShape] = useState<'circle' | 'square' | 'pill'>('square');
 
   const [previewingTemplate, setPreviewingTemplate] = useState<QuoteTemplate | null>(null);
+  const [userFeedback, setUserFeedback] = useState<{ id: number; reason: string; comment: string; createdAt: string } | null | undefined>(undefined);
+  const [confirmDeleteComment, setConfirmDeleteComment] = useState(false);
+  const [deletingComment, setDeletingComment] = useState(false);
+
+  useEffect(() => {
+    api.getUserFeedback()
+      .then((res) => setUserFeedback(res.feedback))
+      .catch(() => setUserFeedback(null));
+  }, []);
 
   // Formulaire ajout / édition de prestation par défaut
   const [editingServiceId, setEditingServiceId] = useState<number | null>(null);
@@ -1651,6 +1660,72 @@ export function ProfileView({
           )}
         </form>
       </div>
+
+      {/* Suppression du commentaire de l'utilisateur (si existant) */}
+      {userFeedback && (
+        <div className={`${cardCls} border rounded-[24px] p-5 sm:p-6 space-y-3 mt-4 sm:mt-8 bg-[#FAF8F5]`}>
+          <div className="space-y-1">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#718096]">
+              Votre commentaire enregistré
+            </h3>
+            <p className="text-sm font-semibold text-[#0B172C]">
+              {userFeedback.comment || userFeedback.reason}
+            </p>
+            <p className="text-[11px] text-[#718096]">
+              Motif : {userFeedback.reason}
+            </p>
+          </div>
+
+          <div className="pt-2">
+            {!confirmDeleteComment ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteComment(true)}
+                className="text-xs font-semibold text-rose-600 hover:text-rose-700 underline cursor-pointer transition-colors"
+              >
+                Supprimer mon commentaire
+              </button>
+            ) : (
+              <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-3">
+                <p className="text-xs font-bold text-rose-950">
+                  La suppression est définitive. Voulez-vous vraiment supprimer votre commentaire ?
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={deletingComment}
+                    onClick={() => setConfirmDeleteComment(false)}
+                    className="px-3.5 py-2 rounded-xl bg-white border border-[#E6E0D4] text-xs font-bold text-[#0B172C] hover:bg-[#F2EDE4] cursor-pointer transition-colors"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingComment}
+                    onClick={async () => {
+                      setDeletingComment(true);
+                      try {
+                        await api.deleteUserFeedback();
+                        setUserFeedback(null);
+                        onToast('Votre commentaire a été supprimé avec succès.');
+                      } catch (err: any) {
+                        onToast(err?.message || 'Erreur lors de la suppression du commentaire.', 'error');
+                      } finally {
+                        setDeletingComment(false);
+                        setConfirmDeleteComment(false);
+                      }
+                    }}
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white shadow-xs cursor-pointer transition-colors flex items-center gap-1.5"
+                  >
+                    {deletingComment && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>Supprimer</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

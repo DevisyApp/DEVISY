@@ -257,15 +257,14 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
     <div className="min-h-screen bg-[#FAF8F5] flex flex-col items-center justify-center px-4 py-8 sm:py-12 selection:bg-[#FFF1ED] text-[#0B172C] font-sans">
       <div className="w-full max-w-md bg-white border border-[#E6E0D4] rounded-[30px] p-6 sm:p-8 shadow-[0_20px_50px_-15px_rgba(11,23,44,0.12)] space-y-6">
         {/* Top Header Logo */}
-        <div className="flex items-center justify-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-white border border-[#E6E0D4] p-1 flex items-center justify-center shadow-xs">
+        <div className="flex items-center justify-center">
+          <div className="w-14 h-14 rounded-2xl bg-white border border-[#E6E0D4] p-1.5 flex items-center justify-center shadow-xs">
             <img
               src="/assets/aistudio/IMG_3698_9386ef0c.png"
-              alt="ARDICTEVO"
+              alt="Ardictevo"
               className="w-full h-full object-contain"
             />
           </div>
-          <span className="text-lg font-black tracking-[0.18em] text-[#0B172C]">ARDICTEVO</span>
         </div>
 
         {/* Title & Subtitle */}

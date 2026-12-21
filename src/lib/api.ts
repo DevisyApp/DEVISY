@@ -93,6 +93,14 @@ export const api = {
   getCancellationFeedbacks: () =>
     apiFetch<{ feedbacks: any[] }>('/api/admin/cancellations'),
 
+  getUserFeedback: () =>
+    apiFetch<{ feedback: { id: number; reason: string; comment: string; createdAt: string } | null }>('/api/user/feedback'),
+
+  deleteUserFeedback: () =>
+    apiFetch<{ ok: boolean }>('/api/user/feedback', {
+      method: 'DELETE',
+    }),
+
   updateProfile: (profile: ArtisanProfile) =>
     apiFetch<ArtisanProfile>('/api/profile', {
       method: 'PUT',

@@ -25,6 +25,8 @@ import {
   updateUserProfile,
   recordCancellationFeedback,
   getAllCancellationFeedbacks,
+  getUserCancellationFeedback,
+  deleteUserCancellationFeedback,
 } from './src/db/queries.ts';
 import { createPool } from './src/db/index.ts';
 import { generateStructuredQuoteFromSpeech } from './src/lib/gemini.ts';
@@ -313,6 +315,30 @@ async function startServer() {
     } catch (err: any) {
       console.error('GET /api/admin/cancellations error:', err);
       res.status(500).json({ error: 'Erreur lors du chargement des motifs de résiliation.' });
+    }
+  });
+
+  // Récupérer le commentaire/feedback de l'utilisateur connecté
+  app.get('/api/user/feedback', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const uid = req.user!.uid;
+      const feedback = await getUserCancellationFeedback(uid);
+      res.json({ feedback });
+    } catch (err: any) {
+      console.error('GET /api/user/feedback error:', err);
+      res.status(500).json({ error: err?.message || 'Erreur lors du chargement du commentaire.' });
+    }
+  });
+
+  // Supprimer son propre commentaire de résiliation
+  app.delete('/api/user/feedback', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const uid = req.user!.uid;
+      await deleteUserCancellationFeedback(uid);
+      res.json({ ok: true });
+    } catch (err: any) {
+      console.error('DELETE /api/user/feedback error:', err);
+      res.status(500).json({ error: err?.message || 'Erreur lors de la suppression du commentaire.' });
     }
   });
 

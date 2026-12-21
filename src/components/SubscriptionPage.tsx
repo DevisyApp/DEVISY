@@ -102,14 +102,13 @@ export function SubscriptionPage({
               <span className="sm:hidden">Retour</span>
             </button>
           )}
-          <div className="w-10 h-10 rounded-xl bg-white border border-[#E6E0D4] p-1 flex items-center justify-center shadow-xs">
+          <div className="w-14 h-14 rounded-2xl bg-white border border-[#E6E0D4] p-1.5 flex items-center justify-center shadow-xs">
             <img
               src="/assets/aistudio/IMG_3698_9386ef0c.png"
-              alt="ARDICTEVO"
+              alt="Ardictevo"
               className="w-full h-full object-contain"
             />
           </div>
-          <span className="text-base font-black tracking-[0.12em] text-[#0B172C]">ARDICTEVO</span>
         </div>
         <div className="flex items-center gap-2">
           <div className="hidden sm:flex items-center gap-1.5 bg-[#FFF1ED] border border-[#FAD8CF] px-3 py-1.5 rounded-full text-xs font-bold text-[#C84326]">

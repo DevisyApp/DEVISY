@@ -5,4 +5,4 @@ Disallow: /profile/
 Disallow: /clients/
 Disallow: /api/
 
-Sitemap: https://devisy.online/sitemap.xml
+Sitemap: https://ardictevo.fr/sitemap.xml

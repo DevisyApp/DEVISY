@@ -1,6 +1,6 @@
 {
-  "name": "Ardictevo — Devis Artisan",
-  "description": "Application web mobile-first de gestion de devis, dictée vocale, clients et export PDF pour artisans du bâtiment.",
+  "name": "Ardictevo",
+  "description": "Application web de création de devis par dictée vocale, gestion clients et export PDF pour indépendants et professionnels.",
   "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

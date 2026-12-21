@@ -947,3 +947,34 @@ export async function getAllCancellationFeedbacks() {
     return [];
   }
 }
+
+export async function getUserCancellationFeedback(userUid: string) {
+  try {
+    const rows = await db
+      .select()
+      .from(cancellationFeedback)
+      .where(eq(cancellationFeedback.userUid, userUid))
+      .orderBy(desc(cancellationFeedback.createdAt))
+      .limit(1);
+    return rows[0] ? {
+      id: rows[0].id,
+      reason: rows[0].reason,
+      comment: rows[0].comment,
+      createdAt: rows[0].createdAt.toISOString(),
+    } : null;
+  } catch (err) {
+    console.error('Failed to get user cancellation feedback:', err);
+    return null;
+  }
+}
+
+export async function deleteUserCancellationFeedback(userUid: string) {
+  try {
+    await db
+      .delete(cancellationFeedback)
+      .where(eq(cancellationFeedback.userUid, userUid));
+  } catch (err) {
+    console.error('Failed to delete user cancellation feedback:', err);
+    throw new Error('Impossible de supprimer le commentaire.');
+  }
+}

@@ -986,7 +986,7 @@ export default function App() {
                   initial={shouldReduceMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: shouldReduceMotion ? 0 : 0.5, ease: 'easeOut' }}
-                  className="w-12 h-12 object-contain select-none group-hover:scale-105 transition-transform"
+                  className="w-14 h-14 object-contain select-none group-hover:scale-105 transition-transform"
                 />
               </div>
 
@@ -1042,7 +1042,7 @@ export default function App() {
               </div>
             </header>
 
-            <main className="flex-1 px-4 sm:px-6 lg:px-10 pt-4 sm:pt-7 pb-10 overflow-x-hidden">
+            <main className="flex-1 px-4 sm:px-6 lg:px-10 pt-3 sm:pt-7 pb-24 md:pb-8 overflow-x-hidden">
               {dataLoading ? (
                 <div className="py-24 flex flex-col items-center justify-center text-[#718096]">
                   <Loader2 className="w-8 h-8 animate-spin text-[#E85D3F] mb-3" />
@@ -1071,7 +1071,7 @@ export default function App() {
                 </div>
               ) : activeTab === 'home' ? (
                 /* ==================== ÉCRAN ACCUEIL ==================== */
-                <div className="max-w-5xl mx-auto space-y-7 sm:space-y-8">
+                <div className="max-w-5xl mx-auto space-y-5 sm:space-y-8">
                   {/* En-tête mobile / tablette uniquement */}
                   <div className="text-center space-y-1.5 pb-1 md:hidden flex flex-col items-center">
                     <motion.img
@@ -1080,7 +1080,7 @@ export default function App() {
                       initial={shouldReduceMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: -10 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ duration: shouldReduceMotion ? 0 : 0.5, ease: 'easeOut' }}
-                      className="w-11 h-11 object-contain select-none mb-1"
+                      className="w-14 h-14 object-contain select-none mb-1"
                     />
                     <p className="text-xs font-semibold text-[#718096]">
                       Logiciel de devis professionnel pour artisans
@@ -1749,7 +1749,7 @@ export default function App() {
             {/* Barre de navigation inférieure (Bottom Navigation Bar - Mobile uniquement) */}
             <nav
               aria-label="Navigation principale"
-              className="fixed bottom-3 left-3 right-3 max-w-[calc(28rem-1.5rem)] mx-auto bg-white/95 backdrop-blur-xl rounded-2xl shadow-[0_14px_34px_-10px_rgba(11,23,44,0.18)] border border-[#E6E0D4] z-30 px-2 py-1.5 flex items-center justify-around pointer-events-auto md:hidden"
+              className="fixed bottom-3 left-3 right-3 max-w-[calc(28rem-1.5rem)] mx-auto bg-white/95 backdrop-blur-xl rounded-2xl shadow-[0_14px_34px_-10px_rgba(11,23,44,0.18)] border border-[#E6E0D4] z-30 px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around pointer-events-auto md:hidden"
             >
               {[
                 { id: 'home', label: 'Accueil', Icon: Home },
