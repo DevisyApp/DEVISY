@@ -510,6 +510,7 @@ export default {
           const clients = clientsRes.ok ? await clientsRes.json() : [];
           const defaultServices = servicesRes.ok ? await servicesRes.json() : [];
           const quoteRows = quotesRes.ok ? ((await quotesRes.json()) as any[]) : [];
+          console.log('[Worker Bootstrap] Loaded quotes count for user:', quoteRows.length);
           const quotes = quoteRows.map(toQuote);
           const freeQuotesUsed = quoteRows.length;
 

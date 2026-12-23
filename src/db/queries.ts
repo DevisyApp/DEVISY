@@ -232,6 +232,8 @@ export async function ensureUserAndBootstrap(
       db.select().from(quotes).where(eq(quotes.userUid, uid)).orderBy(desc(quotes.id)),
     ]);
 
+    console.log('[Bootstrap] Loaded quotes count for user:', quoteRows.length);
+
     return {
       profile: toProfile(userRow),
       defaultServices: serviceRows.map(toService),
