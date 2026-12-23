@@ -484,7 +484,7 @@ export function QuotePreviewView({
       </header>
 
       {justGeneratedByAI && (
-        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pt-4">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-4">
           <div className="bg-[#FFF1ED] border border-[#FAD8CF] rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <Sparkles className="w-4 h-4 text-[#E85D3F] shrink-0" />
@@ -497,7 +497,7 @@ export function QuotePreviewView({
       )}
 
       {/* Corps responsive : sur mobile PDF + actions principales d'abord ; sur ordinateur actions à gauche et aperçu PDF large à droite */}
-      <div className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-5 sm:py-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-5 sm:py-7 grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
         {/* Colonne Contrôles & Partage */}
         <div className="order-2 lg:order-1 lg:col-span-5 space-y-4">
           {/* Statut du devis */}
@@ -882,7 +882,7 @@ export function QuotePreviewView({
           </div>
 
           {/* Desktop : lecteur PDF réel généré par jsPDF */}
-          <div className="hidden md:block w-full bg-white border border-[#E6E0D4] rounded-2xl overflow-hidden shadow-md h-[720px] lg:h-[800px] relative">
+          <div className="hidden md:block w-full bg-white border border-[#E6E0D4] rounded-2xl overflow-hidden shadow-md h-[720px] lg:h-[calc(100vh-148px)] lg:min-h-[700px] lg:max-h-[960px] relative">
             {pdfDataUrl ? (
               <iframe
                 src={`${pdfDataUrl}#toolbar=0&view=FitH`}

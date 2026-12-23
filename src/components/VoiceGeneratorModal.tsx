@@ -128,6 +128,17 @@ export function VoiceGeneratorModal({
     };
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !generating) {
+        stopRecognition();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [generating, onClose]);
+
   const combinedText = [transcript, interim].filter(Boolean).join(' ').trim();
 
   const handleGenerate = async () => {
@@ -186,7 +197,7 @@ export function VoiceGeneratorModal({
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-md bg-white sm:border border-[#E6E0D4] rounded-t-[28px] sm:rounded-[28px] p-6 space-y-5 shadow-[0_24px_60px_-15px_rgba(11,23,44,0.3)] text-[#0B172C]"
+        className="w-full max-w-md md:max-w-xl bg-white sm:border border-[#E6E0D4] rounded-t-[28px] sm:rounded-[28px] p-6 md:p-7 space-y-5 shadow-[0_24px_60px_-15px_rgba(11,23,44,0.3)] text-[#0B172C]"
       >
         <div className="flex items-center justify-between">
           <div>

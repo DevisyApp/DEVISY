@@ -272,7 +272,7 @@ export function ProfileView({
   const subTabContainerCls = 'bg-[#F2EDE4] border-[#E6E0D4]';
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 px-4 sm:px-6 pt-5 pb-28">
+    <div className="max-w-5xl lg:max-w-[1360px] mx-auto space-y-6 px-4 sm:px-6 md:px-0 pt-5 md:pt-1 pb-28 md:pb-12">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[24px] sm:text-[28px] font-extrabold text-[#0B172C] tracking-tight">
@@ -484,187 +484,197 @@ export function ProfileView({
             );
           })()}
 
-          {/* Desktop Version (hidden on mobile, preserves 100% original PC layout) */}
+          {/* Desktop Version (hidden on mobile, optimized 2-column grid on PC) */}
           <div className="hidden sm:block">
-            <div className={`${cardCls} border rounded-[24px] p-5 sm:p-6 space-y-5`}>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="col-span-2">
-                  <label htmlFor="prof-company" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                    Nom de l&apos;entreprise
-                  </label>
-                  <input
-                    id="prof-company"
-                    type="text"
-                    required
-                    value={form.companyName}
-                    onChange={(e) => setForm({ ...form, companyName: e.target.value })}
-                    placeholder="Nom de votre entreprise"
-                    className={`w-full h-11 px-3.5 rounded-xl border text-sm font-medium ${inputCls} focus:outline-none`}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="prof-initials" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                    Initiales
-                  </label>
-                  <input
-                    id="prof-initials"
-                    type="text"
-                    maxLength={3}
-                    value={form.initials}
-                    onChange={(e) => setForm({ ...form, initials: e.target.value.toUpperCase() })}
-                    placeholder="EX"
-                    className={`w-full h-11 px-3 rounded-xl border text-sm font-bold text-center uppercase ${inputCls} focus:outline-none`}
-                  />
-                </div>
-              </div>
+            <div className={`${cardCls} border rounded-[24px] p-5 sm:p-6 lg:p-8`}>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+                {/* Colonne gauche : Identité & Coordonnées */}
+                <div className="lg:col-span-7 space-y-5">
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="col-span-2">
+                      <label htmlFor="prof-company" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                        Nom de l&apos;entreprise
+                      </label>
+                      <input
+                        id="prof-company"
+                        type="text"
+                        required
+                        value={form.companyName}
+                        onChange={(e) => setForm({ ...form, companyName: e.target.value })}
+                        placeholder="Nom de votre entreprise"
+                        className={`w-full h-11 px-3.5 rounded-xl border text-sm font-medium ${inputCls} focus:outline-none`}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="prof-initials" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                        Initiales
+                      </label>
+                      <input
+                        id="prof-initials"
+                        type="text"
+                        maxLength={3}
+                        value={form.initials}
+                        onChange={(e) => setForm({ ...form, initials: e.target.value.toUpperCase() })}
+                        placeholder="EX"
+                        className={`w-full h-11 px-3 rounded-xl border text-sm font-bold text-center uppercase ${inputCls} focus:outline-none`}
+                      />
+                    </div>
+                  </div>
 
-              {/* Tarifs de base */}
-              <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-[#FFF1ED] border border-[#FAD8CF]">
-                <div>
-                  <label htmlFor="prof-hourly" className="block text-xs font-bold text-[#C84326] mb-1.5">
-                    Taux horaire (€/h)
-                  </label>
-                  <input
-                    id="prof-hourly"
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    required
-                    value={form.hourlyRate}
-                    onChange={(e) => setForm({ ...form, hourlyRate: parseFloat(e.target.value) || 0 })}
-                    className="w-full h-10 px-3 rounded-xl bg-white border border-[#E6E0D4] text-sm font-bold text-[#0B172C] tabular-nums focus:outline-none focus:border-[#0B172C]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="prof-travel" className="block text-xs font-bold text-[#C84326] mb-1.5">
-                    Forfait déplacement (€)
-                  </label>
-                  <input
-                    id="prof-travel"
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    required
-                    value={form.travelFee}
-                    onChange={(e) => setForm({ ...form, travelFee: parseFloat(e.target.value) || 0 })}
-                    className="w-full h-10 px-3 rounded-xl bg-white border border-[#E6E0D4] text-sm font-bold text-[#0B172C] tabular-nums focus:outline-none focus:border-[#0B172C]"
-                  />
-                </div>
-              </div>
+                  <div>
+                    <label htmlFor="prof-siret" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                      Numéro SIRET
+                    </label>
+                    <input
+                      id="prof-siret"
+                      type="text"
+                      value={form.siret}
+                      onChange={(e) => setForm({ ...form, siret: e.target.value })}
+                      placeholder="Ex : 123 456 789 00010"
+                      className={`w-full h-11 px-3.5 rounded-xl border text-sm tabular-nums ${inputCls} focus:outline-none`}
+                    />
+                  </div>
 
-              <div>
-                <label htmlFor="prof-siret" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                  Numéro SIRET
-                </label>
-                <input
-                  id="prof-siret"
-                  type="text"
-                  value={form.siret}
-                  onChange={(e) => setForm({ ...form, siret: e.target.value })}
-                  placeholder="Ex : 123 456 789 00010"
-                  className={`w-full h-11 px-3.5 rounded-xl border text-sm tabular-nums ${inputCls} focus:outline-none`}
-                />
-              </div>
+                  <div>
+                    <label htmlFor="prof-address" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                      Adresse professionnelle
+                    </label>
+                    <input
+                      id="prof-address"
+                      type="text"
+                      value={form.address}
+                      onChange={(e) => setForm({ ...form, address: e.target.value })}
+                      className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
+                    />
+                  </div>
 
-              <div>
-                <label htmlFor="prof-address" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                  Adresse professionnelle
-                </label>
-                <input
-                  id="prof-address"
-                  type="text"
-                  value={form.address}
-                  onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="prof-phone" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                    Téléphone
-                  </label>
-                  <input
-                    id="prof-phone"
-                    type="tel"
-                    value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    className={`w-full h-11 px-3.5 rounded-xl border text-sm tabular-nums ${inputCls} focus:outline-none`}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="prof-email" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                    Email pro
-                  </label>
-                  <input
-                    id="prof-email"
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="prof-vat" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                    TVA par défaut
-                  </label>
-                  <div className="relative">
-                    <select
-                      id="prof-vat"
-                      value={String(form.defaultVat)}
-                      onChange={(e) => setForm({ ...form, defaultVat: parseFloat(e.target.value) })}
-                      className={`custom-select w-full h-11 px-3.5 pr-9 rounded-xl border text-sm ${inputCls} focus:outline-none`}
-                    >
-                      <option value="0">0 % (Franchise)</option>
-                      <option value="5.5">5,5 %</option>
-                      <option value="10">10 %</option>
-                      <option value="20">20 %</option>
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-[#718096] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="prof-phone" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                        Téléphone
+                      </label>
+                      <input
+                        id="prof-phone"
+                        type="tel"
+                        value={form.phone}
+                        onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                        className={`w-full h-11 px-3.5 rounded-xl border text-sm tabular-nums ${inputCls} focus:outline-none`}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="prof-email" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                        Email pro
+                      </label>
+                      <input
+                        id="prof-email"
+                        type="email"
+                        value={form.email}
+                        onChange={(e) => setForm({ ...form, email: e.target.value })}
+                        className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
+                      />
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <label htmlFor="prof-deposit" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-                    Acompte (%)
-                  </label>
-                  <input
-                    id="prof-deposit"
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={form.defaultDeposit}
-                    onChange={(e) =>
-                      setForm({ ...form, defaultDeposit: parseFloat(e.target.value) || 0 })
-                    }
-                    className={`w-full h-11 px-3.5 rounded-xl border text-sm tabular-nums ${inputCls} focus:outline-none`}
-                  />
+
+                {/* Colonne droite : Tarifs par défaut, TVA & Signature */}
+                <div className="lg:col-span-5 space-y-5 lg:pl-6 lg:border-l lg:border-[#E6E0D4]">
+                  {/* Tarifs de base */}
+                  <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-[#FFF1ED] border border-[#FAD8CF]">
+                    <div>
+                      <label htmlFor="prof-hourly" className="block text-xs font-bold text-[#C84326] mb-1.5">
+                        Taux horaire (€/h)
+                      </label>
+                      <input
+                        id="prof-hourly"
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        required
+                        value={form.hourlyRate}
+                        onChange={(e) => setForm({ ...form, hourlyRate: parseFloat(e.target.value) || 0 })}
+                        className="w-full h-10 px-3 rounded-xl bg-white border border-[#E6E0D4] text-sm font-bold text-[#0B172C] tabular-nums focus:outline-none focus:border-[#0B172C]"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="prof-travel" className="block text-xs font-bold text-[#C84326] mb-1.5">
+                        Forfait déplacement (€)
+                      </label>
+                      <input
+                        id="prof-travel"
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        required
+                        value={form.travelFee}
+                        onChange={(e) => setForm({ ...form, travelFee: parseFloat(e.target.value) || 0 })}
+                        className="w-full h-10 px-3 rounded-xl bg-white border border-[#E6E0D4] text-sm font-bold text-[#0B172C] tabular-nums focus:outline-none focus:border-[#0B172C]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="prof-vat" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                        TVA par défaut
+                      </label>
+                      <div className="relative">
+                        <select
+                          id="prof-vat"
+                          value={String(form.defaultVat)}
+                          onChange={(e) => setForm({ ...form, defaultVat: parseFloat(e.target.value) })}
+                          className={`custom-select w-full h-11 px-3.5 pr-9 rounded-xl border text-sm ${inputCls} focus:outline-none`}
+                        >
+                          <option value="0">0 % (Franchise)</option>
+                          <option value="5.5">5,5 %</option>
+                          <option value="10">10 %</option>
+                          <option value="20">20 %</option>
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-[#718096] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="prof-deposit" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                        Acompte (%)
+                      </label>
+                      <input
+                        id="prof-deposit"
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={form.defaultDeposit}
+                        onChange={(e) =>
+                          setForm({ ...form, defaultDeposit: parseFloat(e.target.value) || 0 })
+                        }
+                        className={`w-full h-11 px-3.5 rounded-xl border text-sm tabular-nums ${inputCls} focus:outline-none`}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Signature / Cachet de l'entreprise */}
+                  <div className="pt-4 border-t border-[#E6E0D4]">
+                    <SignaturePad
+                      label="Signature / Cachet de l'entreprise"
+                      value={form.signatureDataUrl || ''}
+                      onChange={(url) => setForm({ ...form, signatureDataUrl: url })}
+                      allowImageImport
+                      height={136}
+                      placeholder="Dessinez votre signature ou importez votre cachet"
+                      helperText="Enregistrée par défaut et affichée automatiquement dans le bloc Entreprise de vos devis PDF."
+                    />
+                  </div>
                 </div>
               </div>
 
-              {/* Signature / Cachet de l'entreprise */}
-              <div className="pt-4 border-t border-[#E6E0D4]">
-                <SignaturePad
-                  label="Signature / Cachet de l'entreprise"
-                  value={form.signatureDataUrl || ''}
-                  onChange={(url) => setForm({ ...form, signatureDataUrl: url })}
-                  allowImageImport
-                  height={136}
-                  placeholder="Dessinez votre signature ou importez votre cachet"
-                  helperText="Enregistrée par défaut et affichée automatiquement dans le bloc Entreprise de vos devis PDF."
-                />
+              <div className="mt-6 pt-5 border-t border-[#E6E0D4] flex justify-end">
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="w-full lg:w-auto lg:min-w-[260px] h-12 px-7 rounded-2xl bg-[#0B172C] hover:bg-[#142544] disabled:opacity-60 active:scale-[0.985] text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgba(11,23,44,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  {savingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  <span>Enregistrer le profil</span>
+                </button>
               </div>
-
-              <button
-                type="submit"
-                disabled={savingProfile}
-                className="w-full h-12 rounded-2xl bg-[#0B172C] hover:bg-[#142544] disabled:opacity-60 active:scale-[0.985] text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgba(11,23,44,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {savingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                <span>Enregistrer le profil</span>
-              </button>
             </div>
           </div>
 
@@ -862,134 +872,139 @@ export function ProfileView({
               </div>
             )}
 
-            {/* Current Logo Preview & Upload */}
-            <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E6E0D4] space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#0B172C]">Logo actuel</span>
-                {form.logoDataUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setForm((prev) => ({ ...prev, logoDataUrl: '' }))}
-                    className="text-xs text-rose-600 hover:text-rose-700 font-semibold inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Supprimer le logo</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                <div className="w-20 h-20 rounded-2xl bg-white border border-[#E6E0D4] p-2 flex items-center justify-center overflow-hidden shrink-0">
-                  {form.logoDataUrl ? (
-                    <img
-                      src={form.logoDataUrl}
-                      alt="Logo entreprise"
-                      className="w-full h-full object-contain p-2"
-                    />
-                  ) : (
-                    <div className="text-center text-[#718096] text-[10px] font-medium">
-                      Aucun logo
-                    </div>
+            {/* Current Logo & Express Logo Creator (side-by-side on desktop) */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-5 items-stretch">
+              {/* Current Logo Preview & Upload */}
+              <div className="p-4 lg:p-5 rounded-2xl bg-[#FAF8F5] border border-[#E6E0D4] space-y-3 flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#0B172C]">Logo actuel</span>
+                  {form.logoDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setForm((prev) => ({ ...prev, logoDataUrl: '' }))}
+                      className="text-xs text-rose-600 hover:text-rose-700 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Supprimer le logo</span>
+                    </button>
                   )}
                 </div>
-                <div className="flex-1 space-y-2.5 w-full">
-                  <p className="text-xs text-[#4A5568]">
-                    Format recommandé : PNG transparent ou SVG vectoriel. Poids maximum autorisé : <strong className="text-[#0B172C]">2 Mo</strong>.
+
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                  <div className="w-20 h-20 rounded-2xl bg-white border border-[#E6E0D4] p-2 flex items-center justify-center overflow-hidden shrink-0">
+                    {form.logoDataUrl ? (
+                      <img
+                        src={form.logoDataUrl}
+                        alt="Logo entreprise"
+                        className="w-full h-full object-contain p-2"
+                      />
+                    ) : (
+                      <div className="text-center text-[#718096] text-[10px] font-medium">
+                        Aucun logo
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-2.5 w-full">
+                    <p className="text-xs text-[#4A5568]">
+                      Format recommandé : PNG transparent ou SVG vectoriel. Poids maximum autorisé : <strong className="text-[#0B172C]">2 Mo</strong>.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={uploadingLogo}
+                      onClick={() => logoInputRef.current?.click()}
+                      className="h-auto min-h-[44px] py-2.5 px-4 w-full sm:w-auto rounded-xl bg-white hover:bg-[#F2EDE4] border border-[#E6E0D4] text-xs font-bold text-[#0B172C] inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    >
+                      {uploadingLogo ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Upload className="w-4 h-4 text-[#E85D3F] shrink-0" />}
+                      <span className="text-center leading-tight">
+                        Importer un logo <span className="text-[10px] text-[#718096] font-normal block sm:inline sm:ml-1">(Max 2 Mo)</span>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml"
+                  onChange={handleLogoUpload}
+                  className="hidden"
+                />
+              </div>
+
+              {/* Instant Logo Creator Tool */}
+              <div className="p-4 lg:p-5 rounded-2xl bg-[#FFF1ED] border border-[#FAD8CF] space-y-3.5 flex flex-col justify-between">
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#E85D3F]" />
+                    <h4 className="text-xs font-bold text-[#0B172C]">Créateur de logo express</h4>
+                  </div>
+                  <p className="text-[11px] text-[#4A5568]">
+                    Vous n&apos;avez pas de fichier logo ? Créez instantanément un logo vectoriel propre, sans pixelisation ni déformation.
                   </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#0B172C] mb-1">Initiales / Texte</label>
+                      <input
+                        type="text"
+                        maxLength={3}
+                        value={genInitials}
+                        onChange={(e) => setGenInitials(e.target.value.toUpperCase())}
+                        className="w-full h-10 px-3 rounded-xl border border-[#E6E0D4] text-xs font-bold bg-white text-[#0B172C] uppercase focus:outline-none focus:border-[#0B172C]"
+                        placeholder="ZP"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#0B172C] mb-1">Forme</label>
+                      <select
+                        value={genShape}
+                        onChange={(e: any) => setGenShape(e.target.value)}
+                        className="w-full h-10 px-3 rounded-xl border border-[#E6E0D4] text-xs bg-white text-[#0B172C] font-medium focus:outline-none focus:border-[#0B172C]"
+                      >
+                        <option value="square">Carré arrondi</option>
+                        <option value="circle">Cercle parfait</option>
+                        <option value="pill">Pilule</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#0B172C] mb-1">Couleur de fond</label>
+                      <div className="flex items-center gap-1.5 h-10">
+                        {['#0B172C', '#E85D3F', '#1E3A8A', '#047857', '#B45309', '#334155'].map((color) => (
+                          <button
+                            key={color}
+                            type="button"
+                            onClick={() => setGenColor(color)}
+                            className={`w-7 h-7 rounded-lg border-2 transition-all cursor-pointer ${
+                              genColor === color ? 'border-[#E85D3F] ring-2 ring-[#E85D3F]/30 scale-110' : 'border-white'
+                            }`}
+                            style={{ backgroundColor: color }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <div
+                      className="w-10 h-10 rounded-xl flex items-center justify-center text-white text-xs font-bold shadow-xs"
+                      style={{
+                        backgroundColor: genColor,
+                        borderRadius: genShape === 'circle' ? '9999px' : genShape === 'pill' ? '12px' : '10px',
+                      }}
+                    >
+                      {genInitials || 'ZP'}
+                    </div>
+                    <span className="text-xs text-[#4A5568] font-medium">Aperçu direct</span>
+                  </div>
                   <button
                     type="button"
-                    disabled={uploadingLogo}
-                    onClick={() => logoInputRef.current?.click()}
-                    className="h-auto min-h-[44px] py-2.5 px-4 w-full sm:w-auto rounded-xl bg-white hover:bg-[#F2EDE4] border border-[#E6E0D4] text-xs font-bold text-[#0B172C] inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    onClick={handleApplyGeneratedLogo}
+                    className="h-10 px-4 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] text-xs font-bold text-white transition-colors cursor-pointer"
                   >
-                    {uploadingLogo ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Upload className="w-4 h-4 text-[#E85D3F] shrink-0" />}
-                    <span className="text-center leading-tight">
-                      Importer un logo <span className="text-[10px] text-[#718096] font-normal block sm:inline sm:ml-1">(Max 2 Mo)</span>
-                    </span>
+                    Appliquer ce logo
                   </button>
                 </div>
-              </div>
-              <input
-                ref={logoInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml"
-                onChange={handleLogoUpload}
-                className="hidden"
-              />
-            </div>
-
-            {/* Instant Logo Creator Tool */}
-            <div className="p-4 rounded-2xl bg-[#FFF1ED] border border-[#FAD8CF] space-y-3.5">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#E85D3F]" />
-                <h4 className="text-xs font-bold text-[#0B172C]">Créateur de logo express</h4>
-              </div>
-              <p className="text-[11px] text-[#4A5568]">
-                Vous n&apos;avez pas de fichier logo ? Créez instantanément un logo vectoriel propre, sans pixelisation ni déformation.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#0B172C] mb-1">Initiales / Texte</label>
-                  <input
-                    type="text"
-                    maxLength={3}
-                    value={genInitials}
-                    onChange={(e) => setGenInitials(e.target.value.toUpperCase())}
-                    className="w-full h-10 px-3 rounded-xl border border-[#E6E0D4] text-xs font-bold bg-white text-[#0B172C] uppercase focus:outline-none focus:border-[#0B172C]"
-                    placeholder="ZP"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#0B172C] mb-1">Forme</label>
-                  <select
-                    value={genShape}
-                    onChange={(e: any) => setGenShape(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-[#E6E0D4] text-xs bg-white text-[#0B172C] font-medium focus:outline-none focus:border-[#0B172C]"
-                  >
-                    <option value="square">Carré arrondi</option>
-                    <option value="circle">Cercle parfait</option>
-                    <option value="pill">Pilule</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#0B172C] mb-1">Couleur de fond</label>
-                  <div className="flex items-center gap-1.5 h-10">
-                    {['#0B172C', '#E85D3F', '#1E3A8A', '#047857', '#B45309', '#334155'].map((color) => (
-                      <button
-                        key={color}
-                        type="button"
-                        onClick={() => setGenColor(color)}
-                        className={`w-7 h-7 rounded-lg border-2 transition-all cursor-pointer ${
-                          genColor === color ? 'border-[#E85D3F] ring-2 ring-[#E85D3F]/30 scale-110' : 'border-white'
-                        }`}
-                        style={{ backgroundColor: color }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-2 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center text-white text-xs font-bold shadow-xs"
-                    style={{
-                      backgroundColor: genColor,
-                      borderRadius: genShape === 'circle' ? '9999px' : genShape === 'pill' ? '12px' : '10px',
-                    }}
-                  >
-                    {genInitials || 'ZP'}
-                  </div>
-                  <span className="text-xs text-[#4A5568] font-medium">Aperçu direct</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleApplyGeneratedLogo}
-                  className="h-10 px-4 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] text-xs font-bold text-white transition-colors cursor-pointer"
-                >
-                  Appliquer ce logo
-                </button>
               </div>
             </div>
 
@@ -1003,23 +1018,25 @@ export function ProfileView({
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={handleSaveProfile}
-              disabled={savingProfile}
-              className="w-full h-12 rounded-2xl bg-[#0B172C] hover:bg-[#142544] disabled:opacity-60 active:scale-[0.985] text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgba(11,23,44,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {savingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>Enregistrer le profil &amp; le logo</span>
-            </button>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handleSaveProfile}
+                disabled={savingProfile}
+                className="w-full lg:w-auto lg:min-w-[260px] h-12 px-7 rounded-2xl bg-[#0B172C] hover:bg-[#142544] disabled:opacity-60 active:scale-[0.985] text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgba(11,23,44,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {savingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                <span>Enregistrer le profil &amp; le logo</span>
+              </button>
+            </div>
           </div>
         </div>
       ) : subTab === 'rates' ? (
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Formulaire Ajout / Édition prestation par défaut */}
           <form
             onSubmit={handleSaveService}
-            className={`${cardCls} border rounded-[24px] p-5 space-y-3.5`}
+            className={`${cardCls} lg:col-span-5 lg:sticky lg:top-24 border rounded-[24px] p-5 space-y-3.5`}
           >
             <div className="flex items-center justify-between">
               <p className="text-sm font-extrabold text-[#0B172C]">
@@ -1095,7 +1112,7 @@ export function ProfileView({
           </form>
 
           {/* Liste des prestations enregistrées */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {defaultServices.length === 0 ? (
               <div className={`${cardCls} md:col-span-2 border rounded-[24px] p-8 text-center text-xs text-[#718096]`}>
                 Aucune prestation enregistrée. Ajoutez vos tarifs habituels pour les réutiliser en un clic.
@@ -1151,7 +1168,7 @@ export function ProfileView({
             </p>
           </div>
 
-          <div data-tutorial="templates-section" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div data-tutorial="templates-section" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 lg:gap-4">
             {PDF_TEMPLATES.map((tpl) => {
               const selected = (form.defaultQuoteTemplate || 'classique') === tpl.id;
               return (
@@ -1565,100 +1582,110 @@ export function ProfileView({
       )}
 
       {/* Formulaire de contact */}
-      <div className={`${cardCls} border rounded-[24px] p-5 sm:p-6 space-y-4 mt-4 sm:mt-8`}>
-        <div className="space-y-1">
-          <h3 className="text-base sm:text-lg font-extrabold text-[#0B172C]">
-            Besoin d’aide ? Contactez-nous
-          </h3>
-          <p className="text-xs sm:text-sm text-[#718096]">
-            Une question ou un problème ? Écrivez-nous, nous vous répondrons dès que possible.
-          </p>
-        </div>
+      <div className={`${cardCls} border rounded-[24px] p-5 sm:p-6 lg:p-8 mt-4 sm:mt-8`}>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
+          <div className="lg:col-span-4 space-y-2">
+            <h3 className="text-base sm:text-lg font-extrabold text-[#0B172C]">
+              Besoin d’aide ? Contactez-nous
+            </h3>
+            <p className="text-xs sm:text-sm text-[#718096] leading-relaxed">
+              Une question ou un problème ? Écrivez-nous, nous vous répondrons dès que possible.
+            </p>
+            <div className="hidden lg:block pt-3">
+              <a
+                href="mailto:contact@zagdigital.fr"
+                className="text-xs font-semibold text-[#E85D3F] hover:underline transition-colors"
+              >
+                contact@zagdigital.fr
+              </a>
+            </div>
+          </div>
 
-        <form onSubmit={handleContactSubmit} className="space-y-3.5 pt-2">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <form onSubmit={handleContactSubmit} className="lg:col-span-8 space-y-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="block text-xs font-bold text-[#0B172C] mb-1">Nom</label>
+                <input
+                  type="text"
+                  required
+                  value={contactName}
+                  onChange={(e) => setContactName(e.target.value)}
+                  placeholder="Votre nom ou entreprise"
+                  className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#0B172C] mb-1">Adresse e-mail</label>
+                <input
+                  type="email"
+                  required
+                  value={contactEmail}
+                  onChange={(e) => setContactEmail(e.target.value)}
+                  placeholder="votre@email.com"
+                  className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
+                />
+              </div>
+            </div>
+
             <div>
-              <label className="block text-xs font-bold text-[#0B172C] mb-1">Nom</label>
+              <label className="block text-xs font-bold text-[#0B172C] mb-1">Objet</label>
               <input
                 type="text"
                 required
-                value={contactName}
-                onChange={(e) => setContactName(e.target.value)}
-                placeholder="Votre nom ou entreprise"
+                value={contactSubject}
+                onChange={(e) => setContactSubject(e.target.value)}
+                placeholder="Ex : Question sur mon abonnement, aide devis..."
                 className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
               />
             </div>
+
             <div>
-              <label className="block text-xs font-bold text-[#0B172C] mb-1">Adresse e-mail</label>
-              <input
-                type="email"
+              <label className="block text-xs font-bold text-[#0B172C] mb-1">Votre message</label>
+              <textarea
                 required
-                value={contactEmail}
-                onChange={(e) => setContactEmail(e.target.value)}
-                placeholder="votre@email.com"
-                className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
+                rows={4}
+                value={contactMessage}
+                onChange={(e) => setContactMessage(e.target.value)}
+                placeholder="Décrivez votre demande en détail..."
+                className={`w-full p-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none resize-y`}
               />
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-bold text-[#0B172C] mb-1">Objet</label>
-            <input
-              type="text"
-              required
-              value={contactSubject}
-              onChange={(e) => setContactSubject(e.target.value)}
-              placeholder="Ex : Question sur mon abonnement, aide devis..."
-              className={`w-full h-11 px-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none`}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-[#0B172C] mb-1">Votre message</label>
-            <textarea
-              required
-              rows={4}
-              value={contactMessage}
-              onChange={(e) => setContactMessage(e.target.value)}
-              placeholder="Décrivez votre demande en détail..."
-              className={`w-full p-3.5 rounded-xl border text-sm ${inputCls} focus:outline-none resize-y`}
-            />
-          </div>
-
-          <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <button
-              type="submit"
-              className="w-full sm:w-auto h-12 px-6 rounded-2xl bg-[#E85D3F] hover:bg-[#D24B2E] active:scale-[0.985] text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgba(232,93,63,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>Envoyer un message</span>
-            </button>
-            <a
-              href="mailto:contact@zagdigital.fr"
-              className="text-xs text-[#718096] hover:text-[#0B172C] underline transition-colors"
-            >
-              Écrire à contact@zagdigital.fr
-            </a>
-          </div>
-
-          {contactNotice && (
-            <div className="p-3.5 rounded-xl bg-[#FFF1ED] border border-[#FAD8CF] text-xs text-[#0B172C] space-y-1 mt-3">
-              <p className="font-bold flex items-center gap-1.5">
-                <span>Application de messagerie ouverte</span>
-              </p>
-              <p className="text-[11px] text-[#4A5568]">
-                Votre client mail a été sollicité avec votre message prérempli à <strong className="text-[#0B172C]">contact@zagdigital.fr</strong>. Appuyez sur <strong className="text-[#0B172C]">« Envoyer »</strong> dans votre application pour transmettre votre message.
-              </p>
-              <p className="pt-1">
-                <a
-                  href="mailto:contact@zagdigital.fr"
-                  className="text-xs text-[#E85D3F] font-bold hover:underline"
-                >
-                  Lien de secours : Écrire à contact@zagdigital.fr
-                </a>
-              </p>
+            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <button
+                type="submit"
+                className="w-full sm:w-auto h-12 px-6 rounded-2xl bg-[#E85D3F] hover:bg-[#D24B2E] active:scale-[0.985] text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgba(232,93,63,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>Envoyer un message</span>
+              </button>
+              <a
+                href="mailto:contact@zagdigital.fr"
+                className="text-xs text-[#718096] hover:text-[#0B172C] underline transition-colors lg:hidden"
+              >
+                Écrire à contact@zagdigital.fr
+              </a>
             </div>
-          )}
-        </form>
+
+            {contactNotice && (
+              <div className="p-3.5 rounded-xl bg-[#FFF1ED] border border-[#FAD8CF] text-xs text-[#0B172C] space-y-1 mt-3">
+                <p className="font-bold flex items-center gap-1.5">
+                  <span>Application de messagerie ouverte</span>
+                </p>
+                <p className="text-[11px] text-[#4A5568]">
+                  Votre client mail a été sollicité avec votre message prérempli à <strong className="text-[#0B172C]">contact@zagdigital.fr</strong>. Appuyez sur <strong className="text-[#0B172C]">« Envoyer »</strong> dans votre application pour transmettre votre message.
+                </p>
+                <p className="pt-1">
+                  <a
+                    href="mailto:contact@zagdigital.fr"
+                    className="text-xs text-[#E85D3F] font-bold hover:underline"
+                  >
+                    Lien de secours : Écrire à contact@zagdigital.fr
+                  </a>
+                </p>
+              </div>
+            )}
+          </form>
+        </div>
       </div>
 
       {/* Suppression du commentaire de l'utilisateur (si existant) */}

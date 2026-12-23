@@ -811,7 +811,7 @@ export default function App() {
         <motion.div
           initial={{ opacity: 0, scale: 0.96, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          className="bg-white border border-[#E6E0D4] rounded-[28px] p-6 sm:p-8 max-w-sm w-full text-center shadow-[0_24px_60px_-15px_rgba(11,23,44,0.14)] space-y-5"
+          className="bg-white border border-[#E6E0D4] rounded-[28px] p-6 sm:p-8 md:p-10 max-w-sm md:max-w-lg w-full text-center shadow-[0_24px_60px_-15px_rgba(11,23,44,0.14)] space-y-5"
         >
           <div className="w-16 h-16 rounded-2xl bg-[#FFF1ED] text-[#E85D3F] border border-[#FAD8CF] flex items-center justify-center mx-auto shadow-xs">
             <Sparkles className="w-8 h-8" />
@@ -922,9 +922,9 @@ export default function App() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.28 }}
-        className="max-w-7xl mx-auto min-h-screen bg-[#FAF8F5] text-[#0B172C] relative flex flex-col pb-24 md:pb-8"
+        className="max-w-[1440px] mx-auto min-h-screen bg-[#FAF8F5] text-[#0B172C] relative flex flex-col pb-24 md:pb-10"
       >
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-2rem)] max-w-sm pointer-events-none flex flex-col gap-2">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-2rem)] max-w-sm md:max-w-md pointer-events-none flex flex-col gap-2">
           <AnimatePresence>
             {toasts.map((t) => (
               <motion.div
@@ -977,9 +977,10 @@ export default function App() {
         ) : (
           <>
             {/* Barre de navigation supérieure (Desktop Header) */}
-            <header className="hidden md:flex items-center justify-between px-6 lg:px-10 h-[72px] bg-[#FAF8F5]/90 backdrop-blur-xl border-b border-[#E6E0D4] sticky top-0 z-40">
-              <div
-                className="flex items-center gap-3 cursor-pointer group"
+            <header className="hidden md:flex items-center justify-between gap-3 lg:gap-6 px-6 lg:px-10 h-[76px] bg-[#FAF8F5]/95 backdrop-blur-xl border-b border-[#E6E0D4] sticky top-0 z-40">
+              <button
+                type="button"
+                className="flex items-center gap-3 cursor-pointer group shrink-0 bg-transparent border-0 p-0 text-left"
                 onClick={() => {
                   setActiveTab('home');
                   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -991,13 +992,16 @@ export default function App() {
                   initial={shouldReduceMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: shouldReduceMotion ? 0 : 0.5, ease: 'easeOut' }}
-                  className="w-14 h-14 object-contain select-none group-hover:scale-105 transition-transform"
+                  className="w-12 h-12 object-contain select-none group-hover:scale-105 transition-transform"
                 />
-              </div>
+                <span className="hidden lg:inline-block text-base font-black tracking-[0.14em] text-[#0B172C] whitespace-nowrap">
+                  ARDICTEVO
+                </span>
+              </button>
 
               <nav
                 aria-label="Navigation principale"
-                className="flex items-center gap-1 bg-[#F2EDE4] p-1 rounded-2xl border border-[#E6E0D4]"
+                className="flex items-center gap-1 lg:gap-1.5 bg-[#F2EDE4] p-1 rounded-2xl border border-[#E6E0D4]"
               >
                 {[
                   { id: 'home', label: 'Accueil', Icon: Home },
@@ -1018,20 +1022,20 @@ export default function App() {
                         }
                         window.scrollTo({ top: 0, behavior: 'instant' });
                       }}
-                      className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                      className={`px-3 lg:px-5 py-2 rounded-xl text-xs lg:text-[13px] font-bold flex items-center gap-1.5 lg:gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                         active
                           ? 'bg-[#0B172C] text-white shadow-sm'
                           : 'text-[#4A5568] hover:text-[#0B172C] hover:bg-white/70'
                       }`}
                     >
-                      <Icon className="w-4 h-4" />
+                      <Icon className="w-4 h-4 shrink-0" />
                       <span>{label}</span>
                     </button>
                   );
                 })}
               </nav>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -1039,9 +1043,9 @@ export default function App() {
                       setShowCreationModeModal(true);
                     }
                   }}
-                  className="px-4 py-2.5 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(232,93,63,0.45)] flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
+                  className="px-4 lg:px-5 py-2.5 rounded-xl bg-[#E85D3F] hover:bg-[#D24B2E] text-xs lg:text-[13px] font-bold text-white shadow-[0_8px_20px_-6px_rgba(232,93,63,0.45)] flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98] whitespace-nowrap shrink-0"
                 >
-                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <Plus className="w-4 h-4 stroke-[2.5] shrink-0" />
                   <span>Nouveau devis</span>
                 </button>
               </div>
@@ -1076,7 +1080,7 @@ export default function App() {
                 </div>
               ) : activeTab === 'home' ? (
                 /* ==================== ÉCRAN ACCUEIL ==================== */
-                <div className="max-w-5xl mx-auto space-y-5 sm:space-y-8">
+                <div className="max-w-5xl lg:max-w-[1360px] mx-auto space-y-5 sm:space-y-8">
                   {/* En-tête mobile / tablette uniquement */}
                   <div className="text-center space-y-1.5 pb-1 md:hidden flex flex-col items-center">
                     <motion.img
@@ -1093,10 +1097,10 @@ export default function App() {
                   </div>
 
                   {/* HERO BANNER & MAIN ACTION */}
-                  <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-r from-[#0B172C] via-[#142544] to-[#1E3254] text-white p-6 sm:p-8 shadow-[0_24px_60px_-15px_rgba(11,23,44,0.35)] border border-[#1E3254]">
+                  <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-r from-[#0B172C] via-[#142544] to-[#1E3254] text-white p-6 sm:p-8 lg:p-9 shadow-[0_24px_60px_-15px_rgba(11,23,44,0.35)] border border-[#1E3254]">
                     <div className="absolute right-0 top-0 w-80 h-80 bg-[#E85D3F]/20 rounded-full blur-3xl pointer-events-none" />
                     <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-                      <div className="space-y-2 max-w-xl">
+                      <div className="space-y-2 max-w-2xl">
                         <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-xs font-bold text-amber-300">
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>Pour tous les pros</span>
@@ -1270,122 +1274,143 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* STATISTIQUES & ACTIVITÉ */}
-                  <div className="space-y-3">
-                    <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#718096]">
-                      Chiffres &amp; Activité
-                    </h2>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {/* En attente */}
-                      <div
-                        onClick={() => {
-                          setQuotesStatusFilter('Envoyé');
-                          setActiveTab('quotes');
-                        }}
-                        className="bg-white border border-[#E6E0D4] hover:border-[#E85D3F]/40 rounded-[28px] p-5 sm:p-6 shadow-[0_10px_30px_-12px_rgba(11,23,44,0.08)] space-y-4 cursor-pointer transition-all group"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-[#718096]">Devis en attente</span>
-                          <span className="w-2.5 h-2.5 rounded-full bg-[#E85D3F]" />
+                  {/* STATISTIQUES & PIPELINE (côte à côte sur grand écran PC, empilés sur mobile/tablette) */}
+                  <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 lg:gap-6 items-stretch">
+                    {/* STATISTIQUES & ACTIVITÉ */}
+                    <div className="xl:col-span-5 flex flex-col space-y-3">
+                      <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#718096]">
+                        Chiffres &amp; Activité
+                      </h2>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
+                        {/* En attente */}
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => {
+                            setQuotesStatusFilter('Envoyé');
+                            setActiveTab('quotes');
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setQuotesStatusFilter('Envoyé');
+                              setActiveTab('quotes');
+                            }
+                          }}
+                          className="bg-white border border-[#E6E0D4] hover:border-[#E85D3F]/40 rounded-[28px] p-5 sm:p-6 shadow-[0_10px_30px_-12px_rgba(11,23,44,0.08)] flex flex-col justify-between gap-4 cursor-pointer transition-all group"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-[#718096]">Devis en attente</span>
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#E85D3F]" />
+                          </div>
+                          <div className="flex items-end justify-between gap-3">
+                            <p className="text-2xl sm:text-3xl font-black text-[#0B172C] tracking-tight tabular-nums">
+                              {formatMoney(stats.pendingTotal, false)}
+                            </p>
+                            <span className="w-10 h-10 rounded-xl bg-[#FFF1ED] group-hover:bg-[#E85D3F] text-[#E85D3F] group-hover:text-white flex items-center justify-center transition-colors shrink-0">
+                              <ArrowUpRight className="w-5 h-5 stroke-[2.2]" />
+                            </span>
+                          </div>
                         </div>
-                        <div className="flex items-end justify-between gap-3">
-                          <p className="text-2xl sm:text-3xl font-black text-[#0B172C] tracking-tight tabular-nums">
-                            {formatMoney(stats.pendingTotal, false)}
-                          </p>
-                          <span className="w-10 h-10 rounded-xl bg-[#FFF1ED] group-hover:bg-[#E85D3F] text-[#E85D3F] group-hover:text-white flex items-center justify-center transition-colors shrink-0">
-                            <ArrowUpRight className="w-5 h-5 stroke-[2.2]" />
-                          </span>
-                        </div>
-                      </div>
 
-                      {/* Acceptés ce mois */}
-                      <div
-                        onClick={() => {
-                          setQuotesStatusFilter('Accepté');
-                          setActiveTab('quotes');
-                        }}
-                        className="bg-white border border-[#E6E0D4] hover:border-emerald-500/40 rounded-[28px] p-5 sm:p-6 shadow-[0_10px_30px_-12px_rgba(11,23,44,0.08)] space-y-4 cursor-pointer transition-all group"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-[#718096]">Devis acceptés ce mois</span>
-                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                        </div>
-                        <div className="flex items-end justify-between gap-3">
-                          <p className="text-2xl sm:text-3xl font-black text-[#0B172C] tracking-tight tabular-nums">
-                            {formatMoney(stats.acceptedTotal, false)}
-                          </p>
-                          <span className="w-10 h-10 rounded-xl bg-emerald-50 group-hover:bg-emerald-600 text-emerald-700 group-hover:text-white flex items-center justify-center transition-colors shrink-0">
-                            <ArrowDownRight className="w-5 h-5 stroke-[2.2]" />
-                          </span>
+                        {/* Acceptés ce mois */}
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => {
+                            setQuotesStatusFilter('Accepté');
+                            setActiveTab('quotes');
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setQuotesStatusFilter('Accepté');
+                              setActiveTab('quotes');
+                            }
+                          }}
+                          className="bg-white border border-[#E6E0D4] hover:border-emerald-500/40 rounded-[28px] p-5 sm:p-6 shadow-[0_10px_30px_-12px_rgba(11,23,44,0.08)] flex flex-col justify-between gap-4 cursor-pointer transition-all group"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-[#718096]">Devis acceptés ce mois</span>
+                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                          </div>
+                          <div className="flex items-end justify-between gap-3">
+                            <p className="text-2xl sm:text-3xl font-black text-[#0B172C] tracking-tight tabular-nums">
+                              {formatMoney(stats.acceptedTotal, false)}
+                            </p>
+                            <span className="w-10 h-10 rounded-xl bg-emerald-50 group-hover:bg-emerald-600 text-emerald-700 group-hover:text-white flex items-center justify-center transition-colors shrink-0">
+                              <ArrowDownRight className="w-5 h-5 stroke-[2.2]" />
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* PIPELINE & RECHERCHE RAPIDE */}
-                  <div data-tour="step-3" className="space-y-3">
-                    <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#718096]">
-                      Pipeline de devis ({quotes.length})
-                    </h2>
-                    <div className="bg-white border border-[#E6E0D4] rounded-[28px] p-5 sm:p-6 shadow-[0_10px_30px_-12px_rgba(11,23,44,0.08)] space-y-4">
-                      <div className="flex items-center gap-3">
-                        <div className="relative flex-1">
-                          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#718096]" />
-                          <input
-                            type="text"
-                            value={quotesSearch}
-                            onChange={(e) => {
-                              setQuotesSearch(e.target.value);
-                              setActiveTab('quotes');
-                            }}
-                            placeholder="Rechercher rapidement un client ou un devis..."
-                            className="w-full h-12 pl-11 pr-4 bg-[#FAF8F5] border border-[#E6E0D4] rounded-2xl text-sm font-medium text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:ring-2 focus:ring-[#E85D3F]/20 focus:border-[#E85D3F] transition-colors"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-                        {[
-                          { id: 'all', label: 'Tous', count: quotes.length },
-                          { id: 'Brouillon', label: 'Brouillons', count: quotes.filter(q => q.status === 'Brouillon').length },
-                          { id: 'Envoyé', label: 'Envoyés', count: quotes.filter(q => q.status === 'Envoyé').length },
-                          { id: 'Accepté', label: 'Acceptés', count: quotes.filter(q => q.status === 'Accepté').length },
-                          { id: 'Refusé', label: 'Refusés', count: quotes.filter(q => q.status === 'Refusé').length },
-                          { id: 'Expiré', label: 'Expirés', count: quotes.filter(q => q.status === 'Expiré').length },
-                        ].map((filter) => {
-                          const active = quotesStatusFilter === filter.id;
-                          return (
-                            <button
-                              key={filter.id}
-                              type="button"
-                              onClick={() => {
-                                setQuotesStatusFilter(filter.id as any);
+                    {/* PIPELINE & RECHERCHE RAPIDE */}
+                    <div data-tour="step-3" className="xl:col-span-7 flex flex-col space-y-3">
+                      <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#718096]">
+                        Pipeline de devis ({quotes.length})
+                      </h2>
+                      <div className="bg-white border border-[#E6E0D4] rounded-[28px] p-5 sm:p-6 shadow-[0_10px_30px_-12px_rgba(11,23,44,0.08)] space-y-4 flex-1 flex flex-col justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="relative flex-1">
+                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#718096]" />
+                            <input
+                              type="text"
+                              value={quotesSearch}
+                              onChange={(e) => {
+                                setQuotesSearch(e.target.value);
                                 setActiveTab('quotes');
                               }}
-                              className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
-                                active
-                                  ? 'bg-[#0B172C] text-white shadow-sm'
-                                  : 'bg-[#FAF8F5] border border-[#E6E0D4] text-[#4A5568] hover:text-[#0B172C]'
-                              }`}
-                            >
-                              <span>{filter.label}</span>
-                              <span
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
-                                  active ? 'bg-white/20 text-white' : 'bg-[#EAE3D7] text-[#4A5568]'
+                              placeholder="Rechercher rapidement un client ou un devis..."
+                              className="w-full h-12 pl-11 pr-4 bg-[#FAF8F5] border border-[#E6E0D4] rounded-2xl text-sm font-medium text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:ring-2 focus:ring-[#E85D3F]/20 focus:border-[#E85D3F] transition-colors"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 overflow-x-auto lg:flex-wrap lg:overflow-visible pb-1 lg:pb-0 scrollbar-none">
+                          {[
+                            { id: 'all', label: 'Tous', count: quotes.length },
+                            { id: 'Brouillon', label: 'Brouillons', count: quotes.filter(q => q.status === 'Brouillon').length },
+                            { id: 'Envoyé', label: 'Envoyés', count: quotes.filter(q => q.status === 'Envoyé').length },
+                            { id: 'Accepté', label: 'Acceptés', count: quotes.filter(q => q.status === 'Accepté').length },
+                            { id: 'Refusé', label: 'Refusés', count: quotes.filter(q => q.status === 'Refusé').length },
+                            { id: 'Expiré', label: 'Expirés', count: quotes.filter(q => q.status === 'Expiré').length },
+                          ].map((filter) => {
+                            const active = quotesStatusFilter === filter.id;
+                            return (
+                              <button
+                                key={filter.id}
+                                type="button"
+                                onClick={() => {
+                                  setQuotesStatusFilter(filter.id as any);
+                                  setActiveTab('quotes');
+                                }}
+                                className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
+                                  active
+                                    ? 'bg-[#0B172C] text-white shadow-sm'
+                                    : 'bg-[#FAF8F5] border border-[#E6E0D4] text-[#4A5568] hover:text-[#0B172C] hover:bg-[#F2EDE4]'
                                 }`}
                               >
-                                {filter.count}
-                              </span>
-                            </button>
-                          );
-                        })}
+                                <span>{filter.label}</span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
+                                    active ? 'bg-white/20 text-white' : 'bg-[#EAE3D7] text-[#4A5568]'
+                                  }`}
+                                >
+                                  {filter.count}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
               ) : activeTab === 'quotes' ? (
                 /* ==================== ÉCRAN DEVIS ==================== */
-                <div className="max-w-5xl mx-auto space-y-5">
+                <div className="max-w-5xl lg:max-w-[1360px] mx-auto space-y-5">
                   <header className="flex items-center justify-between gap-3">
                     <div>
                       <h1 className="text-2xl sm:text-[26px] font-extrabold text-[#0B172C] tracking-tight">
@@ -1442,8 +1467,8 @@ export default function App() {
                   )}
 
                   {/* Search & Filters */}
-                  <div className="space-y-3">
-                    <div className="relative">
+                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                    <div className="relative flex-1 lg:max-w-md">
                       <Search className="w-4 h-4 text-[#718096] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="search"
@@ -1454,7 +1479,7 @@ export default function App() {
                       />
                     </div>
 
-                    <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
                       {[
                         { id: 'all', label: 'Tous' },
                         { id: 'Brouillon', label: 'Brouillons' },
@@ -1509,9 +1534,9 @@ export default function App() {
                   )}
 
                   {/* Quotes List */}
-                  <div data-tour="step-2" className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <div data-tour="step-2" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 lg:gap-4">
                     {filteredAllQuotes.length === 0 ? (
-                      <div className="md:col-span-2 bg-white border border-[#E6E0D4] rounded-3xl p-10 text-center shadow-2xs">
+                      <div className="md:col-span-2 xl:col-span-3 bg-white border border-[#E6E0D4] rounded-3xl p-10 text-center shadow-2xs">
                         <div className="w-12 h-12 rounded-2xl bg-[#FAF8F5] border border-[#E6E0D4] flex items-center justify-center mx-auto mb-3">
                           <FileText className="w-6 h-6 text-[#718096]" />
                         </div>
@@ -1527,11 +1552,23 @@ export default function App() {
                         return (
                           <div
                             key={q.id}
+                            role="button"
+                            tabIndex={0}
                             onClick={() => {
                               if (selectMode) {
                                 toggleQuoteSelection(q.id);
                               } else {
                                 openQuotePreview(q.id);
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                if (selectMode) {
+                                  toggleQuoteSelection(q.id);
+                                } else {
+                                  openQuotePreview(q.id);
+                                }
                               }
                             }}
                             className={`bg-white border rounded-2xl p-4 sm:p-5 shadow-[0_6px_20px_-14px_rgba(11,23,44,0.08)] transition-all cursor-pointer flex items-center justify-between gap-3.5 ${
@@ -1579,7 +1616,7 @@ export default function App() {
                   </div>
                 </div>
               ) : activeTab === 'clients' ? (
-                <div className="max-w-5xl mx-auto space-y-5">
+                <div className="max-w-5xl lg:max-w-[1360px] mx-auto space-y-5">
                   <header className="flex items-center justify-between gap-3">
                     <div>
                       <h1 className="text-2xl sm:text-[26px] font-extrabold text-[#0B172C] tracking-tight">
@@ -1600,7 +1637,7 @@ export default function App() {
                     </button>
                   </header>
 
-                  <div className="relative">
+                  <div className="relative lg:max-w-lg">
                     <Search className="w-[18px] h-[18px] text-[#718096] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="search"
@@ -1611,9 +1648,9 @@ export default function App() {
                     />
                   </div>
 
-                  <section className="grid grid-cols-1 md:grid-cols-2 gap-4" aria-label="Liste des clients">
+                  <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" aria-label="Liste des clients">
                     {filteredClients.length === 0 ? (
-                      <div className="md:col-span-2 bg-white border border-[#E6E0D4] rounded-3xl p-10 text-center shadow-2xs">
+                      <div className="md:col-span-2 xl:col-span-3 bg-white border border-[#E6E0D4] rounded-3xl p-10 text-center shadow-2xs">
                         <p className="text-sm font-bold text-[#0B172C]">Aucun client trouvé</p>
                         <p className="text-xs text-[#718096] mt-1">
                           Ajoutez un client ou dictez son nom lors de la création d&apos;un devis.

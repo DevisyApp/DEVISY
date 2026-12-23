@@ -223,15 +223,15 @@ export function CompanySetupModal({
   const numericHourly = parseFloat(hourlyRateInput.replace(',', '.')) || 0;
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#0B172C] flex flex-col items-center justify-center px-4 py-8 selection:bg-[#FFF1ED] font-sans">
+    <div className="min-h-screen bg-[#FAF8F5] text-[#0B172C] flex flex-col items-center justify-center px-4 py-8 md:px-8 selection:bg-[#FFF1ED] font-sans">
       <motion.div
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-lg bg-white border border-[#E6E0D4] rounded-[28px] shadow-[0_20px_50px_-15px_rgba(11,23,44,0.14)] overflow-hidden flex flex-col"
+        className="w-full max-w-lg md:max-w-2xl lg:max-w-3xl bg-white border border-[#E6E0D4] rounded-[28px] shadow-[0_20px_50px_-15px_rgba(11,23,44,0.14)] overflow-hidden flex flex-col"
       >
         {/* En-tête & Barre de progression */}
-        <div className="px-6 pt-6 pb-4 border-b border-[#E6E0D4] bg-[#FAF8F5]/60 space-y-4">
+        <div className="px-6 md:px-8 pt-6 pb-4 border-b border-[#E6E0D4] bg-[#FAF8F5]/60 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3 min-w-0">
               <div className="w-11 h-11 rounded-2xl bg-[#FFF1ED] text-[#E85D3F] border border-[#FAD8CF] flex items-center justify-center shrink-0">
@@ -270,7 +270,7 @@ export function CompanySetupModal({
         </div>
 
         {/* Formulaire / Wizard */}
-        <form onSubmit={handleSubmit} className="px-6 py-6 space-y-5">
+        <form onSubmit={handleSubmit} className="px-6 md:px-8 py-6 md:py-7 space-y-5">
           {error && (
             <div className="flex items-start gap-2.5 px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 leading-relaxed font-medium">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
@@ -536,7 +536,7 @@ export function CompanySetupModal({
                   <span className="block text-xs font-bold text-[#0B172C] mb-2">
                     Régime / Taux de TVA par défaut
                   </span>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
                     {VAT_OPTIONS.map((opt) => {
                       const selected = defaultVat === opt.rate;
                       return (

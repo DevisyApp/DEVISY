@@ -120,7 +120,7 @@ export function PublicQuoteSignView({ token }: PublicQuoteSignViewProps) {
     <div className="min-h-screen bg-[#FAF8F5] text-[#0B172C] pb-12">
       {/* En-tête client */}
       <header className="sticky top-0 z-30 bg-[#FAF8F5]/95 backdrop-blur-xl border-b border-[#E6E0D4] px-4 sm:px-6 lg:px-10 py-3">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-extrabold font-mono text-[#0B172C] bg-[#F2EDE4] border border-[#E6E0D4] px-2.5 py-1 rounded-lg">
@@ -147,7 +147,7 @@ export function PublicQuoteSignView({ token }: PublicQuoteSignViewProps) {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-5 sm:py-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-5 sm:py-7 grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
         {/* Aperçu A4 du devis */}
         <div className="lg:col-span-7 space-y-3">
           <div className="flex items-center justify-between px-1">

@@ -172,6 +172,24 @@ export function QuoteEditorModal({
     onClose();
   };
 
+  const closeAttemptRef = useRef(handleCloseAttempt);
+  closeAttemptRef.current = handleCloseAttempt;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (showCatalogModal) {
+        setShowCatalogModal(false);
+        return;
+      }
+      if (!saving) {
+        closeAttemptRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showCatalogModal, saving]);
+
   // Recalcule automatiquement HT/TTC dès que les lignes ou la TVA changent
   useEffect(() => {
     if (lines.length > 0) {
@@ -460,7 +478,7 @@ export function QuoteEditorModal({
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-2xl bg-white sm:border border-[#E6E0D4] rounded-t-[28px] sm:rounded-[28px] max-h-[92vh] flex flex-col overflow-hidden shadow-[0_24px_60px_-15px_rgba(11,23,44,0.3)] text-[#0B172C]"
+        className="w-full max-w-2xl lg:max-w-4xl bg-white sm:border border-[#E6E0D4] rounded-t-[28px] sm:rounded-[28px] max-h-[92vh] flex flex-col overflow-hidden shadow-[0_24px_60px_-15px_rgba(11,23,44,0.3)] text-[#0B172C]"
       >
         {/* En-tête professionnel */}
         <div className="flex items-center justify-between px-6 pt-5 pb-3.5 border-b border-[#E6E0D4] shrink-0 bg-white">
@@ -670,15 +688,15 @@ export function QuoteEditorModal({
                 </button>
               </div>
 
-              {/* Taux TVA global */}
-              <div className="space-y-2.5">
-                <div className="bg-[#FAF8F5] border border-[#E6E0D4] rounded-2xl p-3.5 flex items-center justify-between">
+              {/* Taux TVA global, Remise & Sous-traitance */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 lg:gap-3">
+                <div className="bg-[#FAF8F5] border border-[#E6E0D4] rounded-2xl p-3.5 flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#0B172C]">Taux de TVA applicable</span>
                   <select
                     disabled={isSubcontracting}
                     value={String(vatRate)}
                     onChange={(e) => handleVatChange(parseFloat(e.target.value))}
-                    className="custom-select h-9 px-3 rounded-xl bg-white border border-[#E6E0D4] text-xs font-semibold text-[#0B172C] focus:outline-none focus:border-[#E85D3F] cursor-pointer disabled:opacity-50"
+                    className="custom-select h-9 px-3 rounded-xl bg-white border border-[#E6E0D4] text-xs font-semibold text-[#0B172C] focus:outline-none focus:border-[#E85D3F] cursor-pointer disabled:opacity-50 shrink-0"
                   >
                     <option value="0">TVA 0% (Franchise)</option>
                     <option value="5.5">TVA 5.5%</option>
@@ -688,7 +706,7 @@ export function QuoteEditorModal({
                 </div>
 
                 {/* Option Remise (%) */}
-                <div className="bg-[#FAF8F5] border border-[#E6E0D4] rounded-2xl p-3.5 flex items-center justify-between">
+                <div className="bg-[#FAF8F5] border border-[#E6E0D4] rounded-2xl p-3.5 flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#0B172C]">Remise globale (%)</span>
                   <input
                     type="number"
@@ -697,7 +715,7 @@ export function QuoteEditorModal({
                     step="any"
                     value={discountPercent}
                     onChange={(e) => setDiscountPercent(e.target.value)}
-                    className="w-24 h-9 px-2 rounded-xl bg-white border border-[#E6E0D4] text-xs font-bold text-[#0B172C] text-center tabular-nums focus:outline-none focus:border-[#E85D3F]"
+                    className="w-24 h-9 px-2 rounded-xl bg-white border border-[#E6E0D4] text-xs font-bold text-[#0B172C] text-center tabular-nums focus:outline-none focus:border-[#E85D3F] shrink-0"
                   />
                 </div>
 
@@ -715,9 +733,9 @@ export function QuoteEditorModal({
                         setVatRate(Number.isFinite(Number(profile.defaultVat)) ? Number(profile.defaultVat) : 10);
                       }
                     }}
-                    className="w-4 h-4 rounded border-[#C9C0B1] text-[#E85D3F] accent-[#E85D3F] cursor-pointer"
+                    className="w-4 h-4 rounded border-[#C9C0B1] text-[#E85D3F] accent-[#E85D3F] cursor-pointer shrink-0"
                   />
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-xs font-bold text-[#0B172C] block">Sous-traitance (Autoliquidation de la TVA)</span>
                     <span className="text-[11px] text-[#718096] block">TVA à 0% et mention légale obligatoire</span>
                   </div>
@@ -772,70 +790,77 @@ export function QuoteEditorModal({
                   <p className="text-[11px] text-[#718096]">Ajoutez une ligne libre ou utilisez le catalogue par métiers.</p>
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-3 lg:space-y-2.5">
                   {lines.map((line, idx) => {
                     const lineTotal = (Number(line.qty) || 0) * (Number(line.unitPrice) || 0);
                     return (
-                      <div key={idx} className="bg-[#FAF8F5] border border-[#E6E0D4] rounded-2xl p-3.5 space-y-2.5">
-                        <div className="flex items-center gap-2">
+                      <div
+                        key={idx}
+                        className="bg-[#FAF8F5] border border-[#E6E0D4] rounded-2xl p-3.5 grid grid-cols-12 lg:grid-cols-[minmax(0,1fr)_84px_88px_104px_104px_40px] gap-2 lg:gap-2.5 items-end"
+                      >
+                        <div className="col-span-10 lg:col-span-1 order-1 lg:order-none">
+                          <label className="hidden lg:block text-[10px] font-bold text-[#718096] mb-0.5">
+                            Désignation
+                          </label>
                           <input
                             type="text"
                             value={line.designation}
                             onChange={(e) => handleUpdateLine(idx, { designation: e.target.value })}
                             placeholder="Désignation de la prestation..."
-                            className="flex-1 h-10 px-3 rounded-xl bg-white border border-[#E6E0D4] text-xs font-semibold text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:border-[#E85D3F]"
+                            className="w-full h-10 lg:h-9 px-3 rounded-xl bg-white border border-[#E6E0D4] text-xs font-semibold text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:border-[#E85D3F]"
                           />
+                        </div>
+                        <div className="col-span-3 lg:col-span-1 order-3 lg:order-none">
+                          <label className="block text-[10px] font-bold text-[#718096] mb-0.5">Quantité</label>
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            value={line.qty}
+                            onChange={(e) => handleUpdateLine(idx, { qty: parseFloat(e.target.value) || 0 })}
+                            className="w-full h-9 px-2 rounded-xl bg-white border border-[#E6E0D4] text-xs text-[#0B172C] tabular-nums focus:outline-none focus:border-[#E85D3F]"
+                          />
+                        </div>
+                        <div className="col-span-3 lg:col-span-1 order-4 lg:order-none">
+                          <label className="block text-[10px] font-bold text-[#718096] mb-0.5">Unité</label>
+                          <select
+                            value={line.unit || 'u'}
+                            onChange={(e) => handleUpdateLine(idx, { unit: e.target.value })}
+                            className="w-full h-9 px-1.5 rounded-xl bg-white border border-[#E6E0D4] text-xs text-[#0B172C] focus:outline-none focus:border-[#E85D3F] cursor-pointer"
+                          >
+                            <option value="u">u</option>
+                            <option value="h">h</option>
+                            <option value="forfait">forf.</option>
+                            <option value="m²">m²</option>
+                            <option value="ml">ml</option>
+                          </select>
+                        </div>
+                        <div className="col-span-3 lg:col-span-1 order-5 lg:order-none">
+                          <label className="block text-[10px] font-bold text-[#718096] mb-0.5">P.U. HT (€)</label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={line.unitPrice}
+                            onChange={(e) => handleUpdateLine(idx, { unitPrice: parseFloat(e.target.value) || 0 })}
+                            className="w-full h-9 px-2 rounded-xl bg-white border border-[#E6E0D4] text-xs text-[#0B172C] tabular-nums focus:outline-none focus:border-[#E85D3F]"
+                          />
+                        </div>
+                        <div className="col-span-3 lg:col-span-1 order-6 lg:order-none text-right pb-2">
+                          <span className="hidden lg:block text-[10px] font-bold text-[#718096] mb-1">Total HT</span>
+                          <span className="text-xs font-extrabold text-[#0B172C] tabular-nums whitespace-nowrap">
+                            {formatMoney(lineTotal, true)}
+                          </span>
+                        </div>
+                        <div className="col-span-2 lg:col-span-1 order-2 lg:order-none flex justify-end">
                           <button
                             type="button"
                             onClick={() => handleRemoveLine(idx)}
                             aria-label="Supprimer"
-                            className="w-10 h-10 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                            className="w-10 h-10 lg:w-9 lg:h-9 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
-                        </div>
-                        <div className="grid grid-cols-12 gap-2 items-center">
-                          <div className="col-span-3">
-                            <label className="block text-[10px] font-bold text-[#718096] mb-0.5">Quantité</label>
-                            <input
-                              type="number"
-                              step="any"
-                              min="0"
-                              value={line.qty}
-                              onChange={(e) => handleUpdateLine(idx, { qty: parseFloat(e.target.value) || 0 })}
-                              className="w-full h-9 px-2 rounded-xl bg-white border border-[#E6E0D4] text-xs text-[#0B172C] tabular-nums focus:outline-none focus:border-[#E85D3F]"
-                            />
-                          </div>
-                          <div className="col-span-3">
-                            <label className="block text-[10px] font-bold text-[#718096] mb-0.5">Unité</label>
-                            <select
-                              value={line.unit || 'u'}
-                              onChange={(e) => handleUpdateLine(idx, { unit: e.target.value })}
-                              className="w-full h-9 px-1 rounded-xl bg-white border border-[#E6E0D4] text-xs text-[#0B172C] focus:outline-none focus:border-[#E85D3F] cursor-pointer"
-                            >
-                              <option value="u">u</option>
-                              <option value="h">h</option>
-                              <option value="forfait">forf.</option>
-                              <option value="m²">m²</option>
-                              <option value="ml">ml</option>
-                            </select>
-                          </div>
-                          <div className="col-span-3">
-                            <label className="block text-[10px] font-bold text-[#718096] mb-0.5">P.U. HT (€)</label>
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              value={line.unitPrice}
-                              onChange={(e) => handleUpdateLine(idx, { unitPrice: parseFloat(e.target.value) || 0 })}
-                              className="w-full h-9 px-2 rounded-xl bg-white border border-[#E6E0D4] text-xs text-[#0B172C] tabular-nums focus:outline-none focus:border-[#E85D3F]"
-                            />
-                          </div>
-                          <div className="col-span-3 text-right pt-4">
-                            <span className="text-xs font-extrabold text-[#0B172C] tabular-nums">
-                              {formatMoney(lineTotal, true)}
-                            </span>
-                          </div>
                         </div>
                       </div>
                     );
@@ -1187,11 +1212,16 @@ export function QuoteEditorModal({
 
       {/* Modale Catalogue de Templates par catégories */}
       {showCatalogModal && (
-        <div className="fixed inset-0 z-[60] bg-[#0B172C]/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-[60] bg-[#0B172C]/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCatalogModal(false);
+          }}
+        >
           <motion.div
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="w-full max-w-lg bg-white rounded-3xl border border-[#E6E0D4] shadow-2xl overflow-hidden max-h-[85vh] flex flex-col text-[#0B172C]"
+            className="w-full max-w-lg lg:max-w-2xl bg-white rounded-3xl border border-[#E6E0D4] shadow-2xl overflow-hidden max-h-[85vh] flex flex-col text-[#0B172C]"
           >
             <div className="flex items-center justify-between px-5 py-4 border-b border-[#E6E0D4] bg-[#FAF8F5]">
               <div>

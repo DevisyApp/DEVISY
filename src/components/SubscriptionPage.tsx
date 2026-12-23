@@ -89,7 +89,7 @@ export function SubscriptionPage({
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#0B172C] flex flex-col justify-between items-center px-4 py-6 sm:py-10 font-sans selection:bg-[#FFF1ED]">
       {/* Top Header Logo */}
-      <div className="w-full max-w-2xl mx-auto flex items-center justify-between gap-3 pb-5 border-b border-[#E6E0D4]">
+      <div className="w-full max-w-2xl lg:max-w-4xl mx-auto flex items-center justify-between gap-3 pb-5 border-b border-[#E6E0D4]">
         <div className="flex items-center gap-2.5">
           {onClose && (
             <button
@@ -128,7 +128,7 @@ export function SubscriptionPage({
         </div>
       </div>
 
-      <div className="max-w-2xl w-full mx-auto space-y-6 my-auto py-7">
+      <div className="max-w-2xl lg:max-w-4xl w-full mx-auto space-y-6 my-auto py-7">
         {/* Header Title */}
         <div className="text-center space-y-2.5">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#FFF1ED] border border-[#FAD8CF] text-xs font-bold text-[#C84326]">
@@ -312,7 +312,7 @@ export function SubscriptionPage({
       </div>
 
       {/* Footer */}
-      <div className="w-full max-w-2xl mx-auto pt-6 border-t border-[#E6E0D4] flex items-center justify-between text-xs text-[#718096]">
+      <div className="w-full max-w-2xl lg:max-w-4xl mx-auto pt-6 border-t border-[#E6E0D4] flex items-center justify-between text-xs text-[#718096]">
         <span>© 2026 Ardictevo Pro</span>
         <div className="flex items-center gap-1.5 font-medium">
           <ShieldCheck className="w-4 h-4 text-[#E85D3F]" />

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Loader2, X } from 'lucide-react';
 import { api } from '../lib/api.ts';
@@ -26,6 +26,14 @@ export function ClientFormModal({
   const [address, setAddress] = useState(client?.address || '');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [saving, onClose]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,7 +91,7 @@ export function ClientFormModal({
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-md bg-white sm:border border-[#E6E0D4] rounded-t-[28px] sm:rounded-[28px] overflow-hidden shadow-[0_24px_60px_-15px_rgba(11,23,44,0.3)]"
+        className="w-full max-w-md md:max-w-xl bg-white sm:border border-[#E6E0D4] rounded-t-[28px] sm:rounded-[28px] overflow-hidden shadow-[0_24px_60px_-15px_rgba(11,23,44,0.3)]"
       >
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-[#E6E0D4] bg-[#FAF8F5]/70">
           <div>
@@ -120,32 +128,34 @@ export function ClientFormModal({
             />
           </div>
 
-          <div>
-            <label htmlFor="cf-phone" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-              Téléphone
-            </label>
-            <input
-              id="cf-phone"
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="06 00 00 00 00"
-              className="w-full h-11 px-4 rounded-xl bg-[#FAF8F5] border border-[#E6E0D4] text-sm font-medium text-[#0B172C] placeholder:text-[#718096] tabular-nums focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
-            />
-          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="cf-phone" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                Téléphone
+              </label>
+              <input
+                id="cf-phone"
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="06 00 00 00 00"
+                className="w-full h-11 px-4 rounded-xl bg-[#FAF8F5] border border-[#E6E0D4] text-sm font-medium text-[#0B172C] placeholder:text-[#718096] tabular-nums focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
+              />
+            </div>
 
-          <div>
-            <label htmlFor="cf-email" className="block text-xs font-bold text-[#0B172C] mb-1.5">
-              Email
-            </label>
-            <input
-              id="cf-email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="client@email.fr"
-              className="w-full h-11 px-4 rounded-xl bg-[#FAF8F5] border border-[#E6E0D4] text-sm font-medium text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
-            />
+            <div>
+              <label htmlFor="cf-email" className="block text-xs font-bold text-[#0B172C] mb-1.5">
+                Email
+              </label>
+              <input
+                id="cf-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="client@email.fr"
+                className="w-full h-11 px-4 rounded-xl bg-[#FAF8F5] border border-[#E6E0D4] text-sm font-medium text-[#0B172C] placeholder:text-[#718096] focus:outline-none focus:bg-white focus:border-[#0B172C] transition-colors"
+              />
+            </div>
           </div>
 
           <div>

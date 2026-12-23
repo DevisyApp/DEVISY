@@ -254,22 +254,25 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] flex flex-col items-center justify-center px-4 py-8 sm:py-12 selection:bg-[#FFF1ED] text-[#0B172C] font-sans">
-      <div className="w-full max-w-md bg-white border border-[#E6E0D4] rounded-[30px] p-6 sm:p-8 shadow-[0_20px_50px_-15px_rgba(11,23,44,0.12)] space-y-6">
+    <div className="min-h-screen bg-[#FAF8F5] flex flex-col items-center justify-center px-4 py-8 sm:py-12 md:px-8 selection:bg-[#FFF1ED] text-[#0B172C] font-sans">
+      <div className="w-full max-w-md md:max-w-[540px] lg:max-w-[580px] bg-white border border-[#E6E0D4] rounded-[30px] p-6 sm:p-8 md:px-10 md:py-9 shadow-[0_20px_50px_-15px_rgba(11,23,44,0.12)] space-y-6">
         {/* Top Header Logo */}
-        <div className="flex items-center justify-center">
-          <div className="w-14 h-14 rounded-2xl bg-white border border-[#E6E0D4] p-1.5 flex items-center justify-center shadow-xs">
+        <div className="flex items-center justify-center md:gap-3">
+          <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-white border border-[#E6E0D4] p-1.5 flex items-center justify-center shadow-xs">
             <img
               src="/assets/aistudio/IMG_3698_9386ef0c.png"
               alt="Ardictevo"
               className="w-full h-full object-contain"
             />
           </div>
+          <span className="hidden md:inline-block text-xl font-black tracking-[0.14em] text-[#0B172C]">
+            ARDICTEVO
+          </span>
         </div>
 
         {/* Title & Subtitle */}
         <div className="text-center space-y-1.5">
-          <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#0B172C]">
+          <h1 className="text-2xl sm:text-[26px] md:text-[28px] font-extrabold tracking-tight text-[#0B172C]">
             {authTab === 'login' ? 'Connexion à votre espace' : 'Créer votre compte'}
           </h1>
           <p className="text-xs sm:text-sm text-[#4A5568]">
@@ -277,7 +280,7 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
           </p>
         </div>
 
-        <div className="rounded-2xl bg-[#FFF1ED] border border-[#FAD8CF] px-4 py-3 text-xs text-[#0B172C] flex items-start gap-2.5">
+        <div className="rounded-2xl bg-[#FFF1ED] border border-[#FAD8CF] px-4 py-3 md:px-5 md:py-3.5 text-xs md:text-[13px] text-[#0B172C] flex items-start gap-2.5">
           <Sparkles className="w-4 h-4 shrink-0 text-[#E85D3F] mt-0.5" />
           <span className="leading-relaxed font-semibold">{TRIAL_NOTICE_TEXT}</span>
         </div>
@@ -474,12 +477,12 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
         </div>
 
         {/* Social Buttons */}
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
           <button
             type="button"
             onClick={handleGoogleAuth}
             disabled={busy}
-            className="w-full h-12 rounded-2xl bg-[#FAF8F5] hover:bg-[#F2EDE4] border border-[#E6E0D4] text-xs font-bold text-[#0B172C] transition-all flex items-center justify-center gap-3 cursor-pointer"
+            className="w-full h-12 rounded-2xl bg-[#FAF8F5] hover:bg-[#F2EDE4] border border-[#E6E0D4] text-xs md:text-[13px] font-bold text-[#0B172C] transition-all flex items-center justify-center gap-2.5 cursor-pointer whitespace-nowrap px-4"
           >
             <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -494,7 +497,7 @@ export function AuthGate({ loading, initialError = '' }: AuthGateProps) {
             type="button"
             onClick={handleAppleAuth}
             disabled={busy}
-            className="w-full h-12 rounded-2xl bg-[#0B172C] hover:bg-[#142544] text-xs font-bold text-white transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+            className="w-full h-12 rounded-2xl bg-[#0B172C] hover:bg-[#142544] text-xs md:text-[13px] font-bold text-white transition-all flex items-center justify-center gap-2.5 cursor-pointer whitespace-nowrap px-4"
           >
             <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24">
               <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.95 5.1c.58-.7 1.02-1.68.91-2.66-.9 0-2.02.6-2.68 1.34-.55.62-1.03 1.61-.9 2.58 1.01.08 2.03-.59 2.67-1.26z"/>
