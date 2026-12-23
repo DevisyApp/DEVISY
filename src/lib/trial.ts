@@ -34,12 +34,13 @@ export function getTrialQuotaState(
     Number.isFinite(Number(profile?.freeQuotesLimit)) && Number(profile?.freeQuotesLimit) > 0
       ? Number(profile.freeQuotesLimit)
       : FREE_TRIAL_QUOTE_LIMIT;
-  const rawUsed =
+  const profileUsed =
     profile?.freeQuotesUsed !== undefined &&
     profile?.freeQuotesUsed !== null &&
     Number.isFinite(Number(profile.freeQuotesUsed))
       ? Number(profile.freeQuotesUsed)
-      : fallbackQuoteCount;
+      : 0;
+  const rawUsed = Math.max(profileUsed, fallbackQuoteCount);
   const used = Math.max(0, Math.floor(rawUsed));
   const remaining = isSubscribed ? Number.POSITIVE_INFINITY : Math.max(0, limit - used);
   const limitReached = !isSubscribed && used >= limit;

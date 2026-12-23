@@ -512,7 +512,7 @@ export default {
           const quoteRows = quotesRes.ok ? ((await quotesRes.json()) as any[]) : [];
           console.log('[Worker Bootstrap] Loaded quotes count for user:', quoteRows.length);
           const quotes = quoteRows.map(toQuote);
-          const freeQuotesUsed = quoteRows.length;
+          const freeQuotesUsed = Math.max(quoteRows.length, Number(u?.free_quotes_used || 0));
 
           const profile = u
             ? {

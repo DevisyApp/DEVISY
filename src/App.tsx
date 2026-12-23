@@ -412,7 +412,12 @@ export default function App() {
       setProfile(data.profile);
       setDefaultServices(data.defaultServices);
       setClients(data.clients);
-      setQuotes(data.quotes);
+      setQuotes((prevQuotes) => {
+        if (silent && prevQuotes.length > 0 && (!data.quotes || data.quotes.length === 0)) {
+          return prevQuotes;
+        }
+        return data.quotes;
+      });
       setBootstrapLoaded(true);
 
       const hasExistingAccountData =
