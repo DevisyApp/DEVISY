@@ -10,11 +10,19 @@ export function buildClientSignatureUrl(origin: string, token: string): string {
   if (!cleanOrigin || !isValidShareToken(cleanToken)) {
     return '';
   }
-  return `${cleanOrigin}/?sign=${encodeURIComponent(cleanToken)}`;
+  return `${cleanOrigin}/signer/${encodeURIComponent(cleanToken)}`;
 }
 
-export function extractShareTokenFromSearch(search: string): string {
+export function extractShareToken(pathname: string, search: string): string {
+  const match = (pathname || '').match(/^\/signer\/([A-Za-z0-9_-]{16,128})\/?$/);
+  if (match && isValidShareToken(match[1])) {
+    return match[1];
+  }
   const params = new URLSearchParams(search || '');
   const raw = params.get('sign')?.trim() || '';
   return isValidShareToken(raw) ? raw : '';
+}
+
+export function extractShareTokenFromSearch(search: string): string {
+  return extractShareToken('', search);
 }

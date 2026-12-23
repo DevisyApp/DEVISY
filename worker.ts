@@ -511,10 +511,7 @@ export default {
           const defaultServices = servicesRes.ok ? await servicesRes.json() : [];
           const quoteRows = quotesRes.ok ? ((await quotesRes.json()) as any[]) : [];
           const quotes = quoteRows.map(toQuote);
-          const freeQuotesUsed =
-            u && u.free_quotes_used !== undefined && u.free_quotes_used !== null
-              ? Math.max(0, Number(u.free_quotes_used) || 0)
-              : quoteRows.length;
+          const freeQuotesUsed = quoteRows.length;
 
           const profile = u
             ? {
@@ -1025,82 +1022,25 @@ export default {
             subscriptionStatus: u?.subscription_status,
             trialEndsAt: u?.trial_ends_at || null,
           });
-          const hasFreeCountCol = u && u.free_quotes_used !== undefined && u.free_quotes_used !== null;
-          let reservedFrom: number | null = null;
-          let nextFreeUsed = 0;
-
-          if (hasFreeCountCol) {
-            const currentUsed = Math.max(0, Number(u.free_quotes_used) || 0);
-            if (!isSubscribed && currentUsed >= FREE_TRIAL_QUOTE_LIMIT) {
-              return new Response(
-                JSON.stringify({
-                  error: TRIAL_LIMIT_REACHED_MESSAGE,
-                  code: 'TRIAL_LIMIT_REACHED',
-                  freeQuotesUsed: currentUsed,
-                  freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
-                }),
-                { status: 403, headers: { 'Content-Type': 'application/json' } },
-              );
-            }
-            if (!isSubscribed) {
-              const reserveRes = await supabaseRest(
-                env,
-                `users?uid=eq.${encodeURIComponent(uid)}&free_quotes_used=eq.${currentUsed}`,
-                {
-                  method: 'PATCH',
-                  headers: { Prefer: 'return=representation' },
-                  body: JSON.stringify({ free_quotes_used: currentUsed + 1 }),
-                },
-              );
-              const reservedRows = reserveRes.ok ? ((await reserveRes.json()) as any[]) : [];
-              if (!reservedRows[0]) {
-                const recheckRes = await supabaseRest(
-                  env,
-                  `users?uid=eq.${encodeURIComponent(uid)}&select=free_quotes_used`,
-                );
-                const recheckRows = recheckRes.ok ? ((await recheckRes.json()) as any[]) : [];
-                const latestUsed = Number(recheckRows[0]?.free_quotes_used ?? currentUsed);
-                if (latestUsed >= FREE_TRIAL_QUOTE_LIMIT) {
-                  return new Response(
-                    JSON.stringify({
-                      error: TRIAL_LIMIT_REACHED_MESSAGE,
-                      code: 'TRIAL_LIMIT_REACHED',
-                      freeQuotesUsed: latestUsed,
-                      freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
-                    }),
-                    { status: 403, headers: { 'Content-Type': 'application/json' } },
-                  );
-                }
-                return new Response(
-                  JSON.stringify({ error: 'Création simultanée détectée, veuillez réessayer.' }),
-                  { status: 409, headers: { 'Content-Type': 'application/json' } },
-                );
-              }
-              reservedFrom = currentUsed;
-              nextFreeUsed = currentUsed + 1;
-            } else {
-              nextFreeUsed = currentUsed;
-            }
-          } else {
-            const countRes = await supabaseRest(
-              env,
-              `quotes?user_uid=eq.${encodeURIComponent(uid)}&select=id`,
+          const countRes = await supabaseRest(
+            env,
+            `quotes?user_uid=eq.${encodeURIComponent(uid)}&select=id`,
+          );
+          const countRows = countRes.ok ? ((await countRes.json()) as any[]) : [];
+          const currentCount = countRows.length;
+          if (!isSubscribed && currentCount >= FREE_TRIAL_QUOTE_LIMIT) {
+            return new Response(
+              JSON.stringify({
+                error: TRIAL_LIMIT_REACHED_MESSAGE,
+                code: 'TRIAL_LIMIT_REACHED',
+                freeQuotesUsed: currentCount,
+                freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
+              }),
+              { status: 403, headers: { 'Content-Type': 'application/json' } },
             );
-            const countRows = countRes.ok ? ((await countRes.json()) as any[]) : [];
-            const currentCount = countRows.length;
-            if (!isSubscribed && currentCount >= FREE_TRIAL_QUOTE_LIMIT) {
-              return new Response(
-                JSON.stringify({
-                  error: TRIAL_LIMIT_REACHED_MESSAGE,
-                  code: 'TRIAL_LIMIT_REACHED',
-                  freeQuotesUsed: currentCount,
-                  freeQuotesLimit: FREE_TRIAL_QUOTE_LIMIT,
-                }),
-                { status: 403, headers: { 'Content-Type': 'application/json' } },
-              );
-            }
-            nextFreeUsed = isSubscribed ? 0 : currentCount + 1;
           }
+          const nextFreeUsed = isSubscribed ? 0 : currentCount + 1;
+          const reservedFrom = null;
 
           const quoteNumber = await allocateQuoteNumber(env, uid);
           const payload = {

@@ -54,7 +54,7 @@ import { SubscriptionPage } from './components/SubscriptionPage.tsx';
 import { InstallGuideModal } from './components/InstallGuideModal.tsx';
 import { QuoteCreationModeModal } from './components/QuoteCreationModeModal.tsx';
 import { PublicQuoteSignView } from './components/PublicQuoteSignView.tsx';
-import { extractShareTokenFromSearch } from './lib/quoteShare.ts';
+import { extractShareToken } from './lib/quoteShare.ts';
 import { saveDictatedQuoteAsDraft } from './lib/voiceFlow.ts';
 import {
   formatTrialCounterText,
@@ -155,7 +155,7 @@ function cleanAuthUrlParams() {
 export default function App() {
   const shouldReduceMotion = useReducedMotion();
   const [publicSignToken] = useState<string>(() =>
-    extractShareTokenFromSearch(window.location.search),
+    extractShareToken(window.location.pathname, window.location.search),
   );
   const initialAuthCallback = useMemo(() => parseAuthCallbackFromUrl(), []);
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -164,7 +164,7 @@ export default function App() {
   const [dataLoading, setDataLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [showSplash, setShowSplash] = useState<boolean>(() => {
-    if (extractShareTokenFromSearch(window.location.search)) return false;
+    if (extractShareToken(window.location.pathname, window.location.search)) return false;
     const params = new URLSearchParams(window.location.search);
     if (params.get('payment') === 'success') return false;
     if (initialAuthCallback.isCallback || Boolean(initialAuthCallback.authError)) return false;

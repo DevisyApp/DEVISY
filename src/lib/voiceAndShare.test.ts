@@ -8,6 +8,7 @@ import { createQuotePdfBlob } from './pdf.ts';
 import { getInitialQuoteFormState } from './quoteForm.ts';
 import {
   buildClientSignatureUrl,
+  extractShareToken,
   extractShareTokenFromSearch,
   isValidShareToken,
 } from './quoteShare.ts';
@@ -188,7 +189,7 @@ test('2. Bouton Modifier depuis la prévisualisation : réouvre le devis enregis
   assert.equal(formState.lines.length, 2);
 });
 
-test('3. Lien de signature client : rejette les IDs séquentiels et génère une URL /?sign=<token>', () => {
+test('3. Lien de signature client : rejette les IDs séquentiels et génère une URL /signer/<token>', () => {
   assert.equal(isValidShareToken('123'), false);
   assert.equal(isValidShareToken('42'), false);
   assert.equal(isValidShareToken('short_tok'), false);
@@ -197,14 +198,16 @@ test('3. Lien de signature client : rejette les IDs séquentiels et génère une
   const validToken = 'aB3dE6gH9jK2mN5pQ8rT1vX4yZ7cF0hL';
   assert.equal(isValidShareToken(validToken), true);
 
-  const shareUrl = buildClientSignatureUrl('https://devisy.fr/', validToken);
-  assert.equal(shareUrl, `https://devisy.fr/?sign=${validToken}`);
-  assert.equal(buildClientSignatureUrl('https://devisy.fr', '123'), '');
+  const shareUrl = buildClientSignatureUrl('https://ardictevo.fr/', validToken);
+  assert.equal(shareUrl, `https://ardictevo.fr/signer/${validToken}`);
+  assert.equal(buildClientSignatureUrl('https://ardictevo.fr', '123'), '');
 });
 
-test('4. Ouverture du lien public : extrait uniquement les jetons valides et rend le devis A4 signé', () => {
+test('4. Ouverture du lien public : extrait les jetons valides (/signer/TOKEN et ?sign=TOKEN) et rend le devis A4 signé', () => {
   const validToken = 'aB3dE6gH9jK2mN5pQ8rT1vX4yZ7cF0hL';
 
+  assert.equal(extractShareToken(`/signer/${validToken}`, ''), validToken);
+  assert.equal(extractShareToken('', `?sign=${validToken}`), validToken);
   assert.equal(extractShareTokenFromSearch(`?sign=${validToken}`), validToken);
   assert.equal(extractShareTokenFromSearch('?quote=501'), '');
   assert.equal(extractShareTokenFromSearch('?sign=501'), '');

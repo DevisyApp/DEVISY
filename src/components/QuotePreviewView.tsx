@@ -197,16 +197,28 @@ export function QuotePreviewView({
       return;
     }
 
+    // Annuler toute lecture en cours pour éviter les doublons/superpositions
+    window.speechSynthesis.cancel();
+
     const textToRead = generateVoiceSummary();
     const utterance = new SpeechSynthesisUtterance(textToRead);
     utterance.lang = 'fr-FR';
-    utterance.rate = 1.05;
+    utterance.rate = 0.96; // Cadence posée, claire et naturelle
     utterance.pitch = 1.0;
 
     const voices = window.speechSynthesis.getVoices();
-    const frVoice = voices.find((v) => v.lang.startsWith('fr') || v.lang.startsWith('FR'));
-    if (frVoice) {
-      utterance.voice = frVoice;
+    // Privilégier une voix française naturelle fr-FR, ou tout autre voix française de qualité (Google, Microsoft, Siri, etc.)
+    const naturalFrVoice =
+      voices.find(
+        (v) =>
+          (v.lang === 'fr-FR' || v.lang === 'fr_FR' || v.lang.startsWith('fr')) &&
+          /natural|google|microsoft|siri|enhanced|premium|thomas|julie|audrey|amélie/i.test(v.name)
+      ) ||
+      voices.find((v) => v.lang === 'fr-FR' || v.lang === 'fr_FR') ||
+      voices.find((v) => v.lang.startsWith('fr') || v.lang.startsWith('FR'));
+
+    if (naturalFrVoice) {
+      utterance.voice = naturalFrVoice;
     }
 
     utterance.onstart = () => {
